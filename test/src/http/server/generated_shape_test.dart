@@ -39,67 +39,68 @@ Middleware _header(String name) {
   };
 }
 
-Handler _buildRootHandler() {
-  final pipeline = const Pipeline().addMiddleware(_header('x-global'));
-  final router = Router()
-    ..mount('/', (RequestContext context) => _buildHandler()(context))
-    ..mount('/files', (RequestContext context) => _buildFilesHandler()(context))
-    ..mount(
-      '/<user>',
-      (RequestContext context, String user) => _buildUserHandler(user)(context),
-    );
-  return pipeline.addHandler(router.call);
+final class _Text extends Get<void> {
+  _Text(this.text);
+
+  final String Function(RequestContext<void> context) text;
+
+  @override
+  Result<String> call(RequestContext<void> context) => Ok(text(context));
 }
 
-Handler _buildHandler() {
-  final router = Router()
-    ..all('/', (RequestContext context) => Response(body: 'index'))
-    ..all('/about', (RequestContext context) => Response(body: 'about'));
-  return const Pipeline().addHandler(router.call);
-}
+Endpoints _answering(String Function(RequestContext<void> context) text) =>
+    Endpoints([_Text(text)]);
 
-Handler _buildFilesHandler() {
-  final router = Router()
-    ..all('/readme', (RequestContext context) => Response(body: 'readme'))
-    ..mount(
-      '/',
-      (RequestContext context) =>
-          Response(body: 'rest ${context.request.url.path}'),
-    );
-  return const Pipeline().addHandler(router.call);
-}
-
-Handler _buildUserHandler(String user) {
-  final pipeline = const Pipeline().addMiddleware(_header('x-user'));
-  final router = Router()
-    ..all('/<id>', (RequestContext context, String id) {
-      return Response(body: '$user/$id');
-    });
-  return pipeline.addHandler(router.call);
+List<ScribeRoute> _buildRoutes() {
+  final global = _header('x-global');
+  final user = _header('x-user');
+  final index = _answering((context) => 'index');
+  final about = _answering((context) => 'about');
+  final files = _answering((context) => 'files ${context.request.url}');
+  final readme = _answering((context) => 'readme');
+  final post = _answering(
+    (context) => '${context.param('user')}/${context.param('id')}',
+  );
+  return [
+    ScribeRoute(
+      '/<user>/<id>',
+      post,
+      folder: '/<user>',
+      middleware: [global, user],
+    ),
+    ScribeRoute('/files/', files, folder: '/files', middleware: [global]),
+    ScribeRoute(
+      '/files/readme',
+      readme,
+      folder: '/files',
+      middleware: [global],
+    ),
+    ScribeRoute('/about', about, middleware: [global]),
+    ScribeRoute('/files', files, folder: '/files', middleware: [global]),
+    ScribeRoute('/', index, middleware: [global]),
+  ];
 }
 
 void main() {
   group('the shape of the server scribe generates', () {
     final handler = Cascade()
         .add((context) => Response(statusCode: 404))
-        .add(_buildRootHandler())
+        .add(RouteTable(_buildRoutes()).call)
         .handler;
 
     test('answers the routes of the root directory', () async {
       final index = await send(handler, 'GET', '/');
-      final about = await send(handler, 'POST', '/about');
+      final about = await send(handler, 'GET', '/about');
 
       expect(index.body, 'index');
       expect(index.headers['x-global'], '1');
       expect(about.body, 'about');
     });
 
-    test('answers a mounted handler with the rest of the path', () async {
+    test('answers the index of a folder with and without its slash', () async {
+      expect((await send(handler, 'GET', '/files')).body, 'files ');
+      expect((await send(handler, 'GET', '/files/')).body, 'files ');
       expect((await send(handler, 'GET', '/files/readme')).body, 'readme');
-      expect(
-        (await send(handler, 'GET', '/files/a/b.txt')).body,
-        'rest a/b.txt',
-      );
     });
 
     test('passes directory and file parameters to a nested route', () async {
@@ -110,11 +111,13 @@ void main() {
       expect(reply.headers['x-global'], '1');
     });
 
-    test('answers Route not found when no directory has the path', () async {
+    test('answers Route not found, past every middleware, when no route has '
+        'the path', () async {
       final reply = await send(handler, 'GET', '/ada/42/more');
 
       expect(reply.status, 404);
       expect(reply.body, 'Route not found');
+      expect(reply.headers['x-global'], isNull);
     });
   });
 }
