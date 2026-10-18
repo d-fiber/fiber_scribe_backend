@@ -1,0 +1,89 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'package:scribe/scribe.dart';
+import 'package:test/test.dart';
+
+import '../../support/serving.dart';
+
+final class _Count extends Get<void> {
+  int value = 1;
+
+  @override
+  Result<Map<String, Object?>> call(RequestContext<void> context) =>
+      Ok({'count': value});
+}
+
+final class _Text extends Get<void> {
+  @override
+  Result<String> call(RequestContext<void> context) => const Ok('hello');
+}
+
+final class _Add extends Post<void> {
+  @override
+  Result<Map<String, Object?>> call(RequestContext<void> context) =>
+      const Ok({'added': true});
+}
+
+void main() {
+  test('tags a JSON read, and answers 304 to a client that holds it', () async {
+    final route = _Count();
+    final handler = Endpoints([route]).call;
+
+    final first = await send(handler, 'GET', '/');
+    final tag = first.headers['etag']!;
+    final held = await send(
+      handler,
+      'GET',
+      '/',
+      headers: {'if-none-match': tag},
+    );
+    route.value = 2;
+    final changed = await send(
+      handler,
+      'GET',
+      '/',
+      headers: {'if-none-match': tag},
+    );
+
+    expect(tag, matches(RegExp(r'^"[0-9a-f]{64}"$')));
+    expect((held.status, held.body, held.headers['etag']), (304, '', tag));
+    expect(changed.status, 200);
+    expect(changed.body, '{"count":2}');
+    expect(changed.headers['etag'], isNot(tag));
+  });
+
+  test('tags neither a text answer nor a write', () async {
+    final text = await send(Endpoints([_Text()]).call, 'GET', '/');
+    final added = await send(Endpoints([_Add()]).call, 'POST', '/');
+
+    expect(text.headers['etag'], isNull);
+    expect(added.headers['etag'], isNull);
+  });
+}

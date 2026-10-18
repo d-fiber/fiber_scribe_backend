@@ -1,0 +1,247 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:scribe/src/http/routing/pipeline.dart';
+import 'package:scribe/src/http/runtime.dart';
+import 'package:scribe/src/http/server/static_files.dart';
+
+/// The path under which `scribe dev` serves alchemy, `/_alchemy`, which
+/// no route of a project answers, in development as in production.
+///
+/// Alchemy answers in front of the routes under `scribe dev`, so a route
+/// that took this path would answer only once deployed, and differently
+/// from what its developer saw. [withoutAlchemy] keeps every request for
+/// it away from the routes in both modes, and `scribe build` refuses a
+/// route file whose path is this one or below it.
+const alchemyPath = '/_alchemy';
+
+/// [project], with every request for [alchemyPath] or a path below it
+/// answered 404 before it reaches the routes.
+///
+/// A route with a parameter at the root, such as `routes/[id].dart`, would
+/// otherwise answer `/_alchemy` once deployed while alchemy hides it under
+/// `scribe dev`: the same request would give two answers. Both modes of the
+/// server wrap their routes in this, and the development server puts
+/// [withAlchemy] in front for the machine that runs it. The path is
+/// compared as a [Router] compares it, the requested path that Dart
+/// already normalized, so `/%5Falchemy/`, read as `/_alchemy/`, is
+/// reserved too, and `/_Alchemy` is not, since paths are case-sensitive.
+///
+/// ```dart
+/// final handler = withoutAlchemy(routes);
+/// // GET /_alchemy/ answers 404, GET /todos goes to routes
+/// ```
+Handler withoutAlchemy(Handler project) {
+  return (context) =>
+      _isReserved(context.request.uri.path) ? _notFound : project(context);
+}
+
+/// Whether [path], a requested path as Dart normalized it, is
+/// [alchemyPath] or below it.
+///
+/// ```dart
+/// _isReserved('/_alchemy/main.dart.js'); // true
+/// _isReserved('/_alchemyx'); // false
+/// ```
+bool _isReserved(String path) {
+  return path == alchemyPath || path.startsWith('$alchemyPath/');
+}
+
+/// The answer to a request for [alchemyPath] that alchemy does not serve,
+/// one instance for every such request.
+final _notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
+
+/// [project], with alchemy served under [alchemyPath] in front of it, to
+/// the machine that runs the server only.
+///
+/// Alchemy is the development tool of scribe, a Flutter web site whose
+/// sources live in `alchemy` of the scribe repository and whose
+/// compiled files ship inside this package, in `site/` next to this
+/// library. Serving it from the server of the project puts it on the
+/// same origin as the routes it looks at, so it calls them without any
+/// cross-origin header. Only the development server mounts it, so a
+/// deployed server never answers under [alchemyPath].
+///
+/// Each developer opens it on their own machine, as the DevTools of
+/// Flutter: a request reaches alchemy only when it comes from a loopback
+/// address, names the machine in its `Host` header (`localhost`,
+/// `127.0.0.1` or `[::1]`, with or without a port), and was not sent by
+/// a page of another origin ([_fromThisMachine]). The development server
+/// may listen on every address, so the first check keeps another machine
+/// of the network out; the second keeps out a web page open in the
+/// browser of the developer whose domain resolves to `127.0.0.1`, which
+/// would otherwise read alchemy as a page of its own origin; the third
+/// keeps out a page of another site or of another port of the machine,
+/// which a browser lets send a plain request. Any other request goes to
+/// [project] as if alchemy did not exist; the server wraps its routes in
+/// [withoutAlchemy], so such a request for [alchemyPath] answers 404.
+///
+/// Every request alchemy accepts whose path is [alchemyPath] or below it
+/// gets the file of `site/` at the rest of the path, `index.html` for the
+/// path itself, with the protections of [createStaticFileHandler]; a path
+/// with no file there goes on to [project]. When the files of this
+/// package cannot be found, as in a compiled executable that carries no
+/// package configuration, [project] is returned as it is.
+///
+/// The site reads and writes the variables of the project through the API
+/// of `scribe_cli`, which knows the project on the disk; `scribe dev`
+/// serves that API on [api], a port of the loopback address, and each
+/// request under `/_alchemy/api/` is passed to it as it came, without its
+/// `Host` and the headers of a proxy ([_notForwarded]), its answer sent
+/// back as it left. Without [api], those requests answer 503, and
+/// the site says to run `scribe alchemy`.
+///
+/// ```dart
+/// final handler = withAlchemy(server.handler, api: 49152);
+/// // GET http://localhost:8080/_alchemy/ answers the page of alchemy
+/// // GET http://192.168.1.20:8080/_alchemy/ goes to the project
+/// ```
+Handler withAlchemy(Handler project, {int? api}) {
+  final site = Isolate.resolvePackageUriSync(_site);
+  if (site == null) return project;
+  final router = Router()
+    ..mount(
+      '$alchemyPath/api',
+      (RequestContext context) => _forward(context.request, api),
+    )
+    ..mount(
+      alchemyPath,
+      createStaticFileHandler(
+        path: site.toFilePath(),
+        defaultDocument: 'index.html',
+      ),
+    );
+  final withSite = Cascade().add(router.call).add(project).handler;
+  return (context) =>
+      _fromThisMachine(context.request) ? withSite(context) : project(context);
+}
+
+/// The folder of the compiled files of alchemy, as a package URI.
+final _site = Uri.parse('package:scribe/src/http/alchemy/site/');
+
+/// The `Host` headers a request for alchemy may carry, the names of the
+/// machine itself with or without a port, in any case.
+final _localHost = RegExp(
+  r'^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$',
+  caseSensitive: false,
+);
+
+/// The values of `Sec-Fetch-Site` a request for alchemy may carry: a
+/// request of its own page, or one the developer typed or opened from a
+/// bookmark.
+const _ownFetches = {'same-origin', 'none'};
+
+/// Whether [request] comes from a loopback address, names this machine in
+/// its `Host` header, and was not sent by a page of another origin.
+///
+/// The header is read as the client wrote it, never through
+/// [Request.uri]: dart:io builds the host of that address from
+/// `X-Forwarded-Host` before `Host`, so a page of `evil.example` that
+/// resolves to `127.0.0.1` and adds `X-Forwarded-Host: localhost` would
+/// pass for the machine. A browser writes `Origin` on every request a page
+/// sends but a plain `GET` of its own origin, and `Sec-Fetch-Site` on
+/// every request; either one that names another origin, another port of
+/// the machine included, keeps the request out, while a client that
+/// sends neither, `curl` say, is let in on the first two checks alone.
+///
+/// ```dart
+/// // GET http://localhost:8080/ from the same machine
+/// _fromThisMachine(request); // true
+/// // the same, with Origin: http://localhost:3000
+/// _fromThisMachine(request); // false
+/// ```
+bool _fromThisMachine(Request request) {
+  final headers = request.headers;
+  final host = headers['host'];
+  if (host == null || !_localHost.hasMatch(host)) return false;
+  if (headers['sec-fetch-site'] case final site?
+      when !_ownFetches.contains(site)) {
+    return false;
+  }
+  if (headers['origin'] case final origin?
+      when origin.toLowerCase() != 'http://${host.toLowerCase()}') {
+    return false;
+  }
+  return request.connectionInfo.remoteAddress.isLoopback;
+}
+
+/// Whether [name], a request header, is one [_forward] keeps from the API
+/// of `scribe_cli`: `Host`, which names the server of the project rather
+/// than the API, and the headers of a proxy, which a client writes as it
+/// likes and the API must not read as the address of the request.
+bool _notForwarded(String name) {
+  final lower = name.toLowerCase();
+  return lower == HttpHeaders.hostHeader ||
+      lower == 'forwarded' ||
+      lower.startsWith('x-forwarded-');
+}
+
+/// The answer the API of `scribe_cli` on [port] of the loopback address
+/// gives to [request], or 503 when there is no such API.
+Future<Response> _forward(Request request, int? port) async {
+  if (port == null) {
+    return Response(
+      statusCode: HttpStatus.serviceUnavailable,
+      body: 'Run `scribe alchemy` to edit the project.',
+    );
+  }
+  final client = HttpClient();
+  try {
+    final forwarded = await client.openUrl(
+      request.method.value,
+      request.uri.replace(scheme: 'http', host: '127.0.0.1', port: port),
+    );
+    for (final MapEntry(:key, :value) in request.headers.entries) {
+      if (!_notForwarded(key)) forwarded.headers.set(key, value);
+    }
+    await forwarded.addStream(request.bytes());
+    final answer = await forwarded.close();
+    final body = BytesBuilder(copy: false);
+    await answer.forEach(body.add);
+    return Response.bytes(
+      statusCode: answer.statusCode,
+      body: body.takeBytes(),
+      headers: {
+        if (answer.headers.contentType case final type?)
+          HttpHeaders.contentTypeHeader: '$type',
+      },
+    );
+  } on SocketException {
+    return Response(
+      statusCode: HttpStatus.badGateway,
+      body: 'The alchemy API of scribe dev did not answer.',
+    );
+  } finally {
+    client.close();
+  }
+}

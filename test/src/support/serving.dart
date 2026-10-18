@@ -1,0 +1,98 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:scribe/scribe.dart';
+
+/// What a client received from a server started by [send].
+final class Reply {
+  /// The reply with [status], [headers] and [body].
+  const Reply(this.status, this.headers, this.body);
+
+  /// The status code of the response.
+  final int status;
+
+  /// The headers of the response, by lower-case name, repeated values
+  /// joined by commas.
+  final Map<String, String> headers;
+
+  /// The body of the response, decoded as UTF-8.
+  final String body;
+}
+
+/// Serves [handler] on a free loopback port, sends it one [method] request
+/// for [path], and returns what came back once the server is closed.
+///
+/// Going through shelf_io is the only way a test reaches a
+/// [RequestContext], whose constructor is private, and it exercises what a
+/// real client sees: the status, the headers shelf_io adds, the body as it
+/// was written.
+///
+/// ```dart
+/// final reply = await send((context) => Response(body: 'hi'), 'GET', '/');
+/// reply.body; // hi
+/// ```
+Future<Reply> send(
+  Handler handler,
+  String method,
+  String path, {
+  Map<String, String> headers = const {},
+  String? body,
+  String? poweredByHeader,
+}) async {
+  final server = await serve(
+    handler,
+    InternetAddress.loopbackIPv4,
+    0,
+    poweredByHeader: poweredByHeader,
+  );
+  final client = HttpClient();
+  try {
+    final request = await client.open(
+      method,
+      server.address.host,
+      server.port,
+      path,
+    );
+    headers.forEach(request.headers.set);
+    if (body != null) request.write(body);
+    final response = await request.close();
+    final text = await utf8.decodeStream(response);
+    final received = <String, String>{};
+    response.headers.forEach(
+      (name, values) => received[name] = values.join(','),
+    );
+    return Reply(response.statusCode, received, text);
+  } finally {
+    client.close(force: true);
+    await server.close(force: true);
+  }
+}

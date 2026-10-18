@@ -1,0 +1,355 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:scribe/scribe.dart';
+import 'package:scribe/src/http/alchemy/alchemy.dart';
+import 'package:test/test.dart';
+
+import '../../support/serving.dart';
+
+Future<String> _getFromNetwork(Handler handler, String path) async {
+  final interfaces = await NetworkInterface.list(
+    type: InternetAddressType.IPv4,
+  );
+  final address = interfaces
+      .expand((interface) => interface.addresses)
+      .firstWhere(
+        (address) => !address.isLoopback,
+        orElse: () => fail('this machine has no network address'),
+      );
+  final server = await serve(handler, InternetAddress.anyIPv4, 0);
+  final client = HttpClient();
+  try {
+    final request = await client.get(address.address, server.port, path);
+    request.headers.host = 'localhost';
+    final response = await request.close();
+    return await utf8.decodeStream(response);
+  } finally {
+    client.close(force: true);
+    await server.close(force: true);
+  }
+}
+
+void main() {
+  final handler = withAlchemy((context) => Response(body: 'project'));
+
+  group('withAlchemy', () {
+    test('answers the page of alchemy at its path', () async {
+      for (final path in ['/_alchemy', '/_alchemy/']) {
+        final reply = await send(handler, 'GET', path);
+
+        expect(reply.status, 200, reason: path);
+        expect(reply.headers['content-type'], startsWith('text/html'));
+        expect(reply.body, contains('<base href="/_alchemy/">'), reason: path);
+      }
+    });
+
+    test('answers the compiled files below its path', () async {
+      final reply = await send(
+        handler,
+        'GET',
+        '/_alchemy/flutter_bootstrap.js',
+      );
+
+      expect(reply.status, 200);
+      expect(
+        reply.body,
+        endsWith(
+          '\n_flutter.loader.load({config: {canvasKitVariant: "full"}});\n',
+        ),
+      );
+    });
+
+    test('names no source map, which the site does not carry', () async {
+      for (final file in ['flutter.js', 'flutter_bootstrap.js']) {
+        final reply = await send(handler, 'GET', '/_alchemy/$file');
+
+        expect(reply.body, isNot(contains('sourceMappingURL')), reason: file);
+      }
+    });
+
+    test('answers CanvasKit as WebAssembly, so it works offline', () async {
+      final reply = await send(
+        handler,
+        'HEAD',
+        '/_alchemy/canvaskit/canvaskit.wasm',
+      );
+
+      expect(reply.status, 200);
+      expect(reply.headers['content-type'], 'application/wasm');
+    });
+
+    test('leaves every other path to the project', () async {
+      for (final path in ['/', '/todos', '/_alchemyx', '/index.html']) {
+        expect((await send(handler, 'GET', path)).body, 'project');
+      }
+    });
+
+    test('leaves a path below it with no file to the project', () async {
+      expect((await send(handler, 'GET', '/_alchemy/missing')).body, 'project');
+    });
+
+    test('never serves a file outside its folder', () async {
+      final reply = await send(handler, 'GET', '/_alchemy/../alchemy.dart');
+
+      expect(reply.body, isNot(contains('withAlchemy')));
+    });
+
+    test('answers every local name of the machine', () async {
+      for (final host in ['localhost', '127.0.0.1', '[::1]']) {
+        final reply = await send(
+          handler,
+          'GET',
+          '/_alchemy/',
+          headers: {'host': '$host:8080'},
+        );
+
+        expect(reply.body, contains('<base href="/_alchemy/">'), reason: host);
+      }
+    });
+
+    test('leaves a request naming another host to the project', () async {
+      for (final host in [
+        'evil.example',
+        'evil.example:8080',
+        '192.168.1.20',
+      ]) {
+        final reply = await send(
+          handler,
+          'GET',
+          '/_alchemy/',
+          headers: {'host': host},
+        );
+
+        expect(reply.body, 'project', reason: host);
+      }
+    });
+
+    test('leaves a request whose X-Forwarded-Host names this machine '
+        'to the project', () async {
+      for (final forwarded in ['localhost', '127.0.0.1']) {
+        final reply = await send(
+          handler,
+          'GET',
+          '/_alchemy/',
+          headers: {
+            'host': 'evil.example:8098',
+            'x-forwarded-host': forwarded,
+          },
+        );
+
+        expect(reply.body, 'project', reason: forwarded);
+      }
+    });
+
+    test(
+      'leaves a request sent by a page of another origin to the project',
+      () async {
+        for (final headers in [
+          {'origin': 'http://evil.example'},
+          {'origin': 'http://localhost:3000'},
+          {'origin': 'null'},
+          {'sec-fetch-site': 'cross-site'},
+          {'sec-fetch-site': 'same-site'},
+        ]) {
+          final reply = await send(
+            handler,
+            'GET',
+            '/_alchemy/',
+            headers: {'host': 'localhost:8080', ...headers},
+          );
+
+          expect(reply.body, 'project', reason: '$headers');
+        }
+      },
+    );
+
+    test('answers a request its own page sends', () async {
+      for (final headers in [
+        {'origin': 'http://localhost:8080'},
+        {'sec-fetch-site': 'same-origin'},
+        {'sec-fetch-site': 'none'},
+      ]) {
+        final reply = await send(
+          handler,
+          'GET',
+          '/_alchemy/',
+          headers: {'host': 'localhost:8080', ...headers},
+        );
+
+        expect(
+          reply.body,
+          contains('<base href="/_alchemy/">'),
+          reason: '$headers',
+        );
+      }
+    });
+
+    test('leaves a request from another address to the project', () async {
+      expect(await _getFromNetwork(handler, '/_alchemy/'), 'project');
+    });
+
+    test('answers HEAD without a body', () async {
+      final reply = await send(handler, 'HEAD', '/_alchemy/');
+
+      expect(reply.status, HttpStatus.ok);
+      expect(reply.body, isEmpty);
+    });
+  });
+
+  group('withoutAlchemy', () {
+    final handler = withoutAlchemy((context) => Response(body: 'project'));
+
+    test('answers 404 at the path of alchemy and below it', () async {
+      for (final path in [
+        '/_alchemy',
+        '/_alchemy/',
+        '/_alchemy/index.html',
+        '/%5Falchemy/',
+      ]) {
+        final reply = await send(handler, 'GET', path);
+
+        expect(reply.status, HttpStatus.notFound, reason: path);
+        expect(reply.body, isNot('project'), reason: path);
+      }
+    });
+
+    test('leaves every other path to the project', () async {
+      for (final path in ['/', '/todos', '/_alchemyx', '/_Alchemy']) {
+        expect(
+          (await send(handler, 'GET', path)).body,
+          'project',
+          reason: path,
+        );
+      }
+    });
+  });
+
+  group('the development server', () {
+    final handler = withAlchemy(
+      withoutAlchemy((context) => Response(body: 'route of every path')),
+    );
+
+    test('answers the page of alchemy to this machine', () async {
+      final reply = await send(handler, 'GET', '/_alchemy/');
+
+      expect(reply.body, contains('<base href="/_alchemy/">'));
+    });
+
+    test('never lets a route answer below alchemy', () async {
+      final missing = await send(handler, 'GET', '/_alchemy/missing');
+      final otherHost = await send(
+        handler,
+        'GET',
+        '/_alchemy/',
+        headers: {'host': 'evil.example'},
+      );
+
+      expect(missing.status, HttpStatus.notFound);
+      expect(otherHost.status, HttpStatus.notFound);
+      expect(await _getFromNetwork(handler, '/_alchemy/'), 'Not Found');
+    });
+  });
+
+  group('withAlchemy and the API of scribe_cli', () {
+    test('answers 503 when scribe dev serves no API', () async {
+      final reply = await send(handler, 'GET', '/_alchemy/api/variables');
+
+      expect(reply.status, HttpStatus.serviceUnavailable);
+      expect(reply.body, 'Run `scribe alchemy` to edit the project.');
+    });
+
+    test('passes a request under /_alchemy/api/ on as it came', () async {
+      final api = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => api.close(force: true));
+      api.listen((request) async {
+        final body = await utf8.decodeStream(request);
+        request.response
+          ..statusCode = HttpStatus.created
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode({
+              'method': request.method,
+              'path': request.uri.path,
+              'header': request.headers.value('x-scribe-alchemy'),
+              'forwarded': request.headers.value('x-forwarded-host'),
+              'body': body,
+            }),
+          );
+        await request.response.close();
+      });
+      final forwarding = withAlchemy(
+        (context) => Response(body: 'project'),
+        api: api.port,
+      );
+
+      final reply = await send(
+        forwarding,
+        'PUT',
+        '/_alchemy/api/variables',
+        headers: {'x-scribe-alchemy': '1', 'x-forwarded-host': 'localhost'},
+        body: '{"values": {}}',
+      );
+
+      expect(reply.status, HttpStatus.created);
+      expect(reply.headers['content-type'], startsWith('application/json'));
+      expect(jsonDecode(reply.body), {
+        'method': 'PUT',
+        'path': '/_alchemy/api/variables',
+        'header': '1',
+        'forwarded': null,
+        'body': '{"values": {}}',
+      });
+    });
+
+    test('answers 502 when the API does not answer', () async {
+      final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = closed.port;
+      await closed.close();
+      final forwarding = withAlchemy(
+        (context) => Response(body: 'project'),
+        api: port,
+      );
+
+      final reply = await send(forwarding, 'GET', '/_alchemy/api/variables');
+
+      expect(reply.status, HttpStatus.badGateway);
+    });
+
+    test('keeps the API from another machine', () async {
+      expect(
+        await _getFromNetwork(handler, '/_alchemy/api/variables'),
+        'project',
+      );
+    });
+  });
+}
