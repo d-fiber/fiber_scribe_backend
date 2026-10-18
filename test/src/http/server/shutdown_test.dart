@@ -34,6 +34,8 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
+
 void main() {
   test(
     'finishes what is in flight and closes every socket with 4503 on '
@@ -78,5 +80,6 @@ void main() {
       expect(await server.exitCode, 0);
     },
     timeout: const Timeout(Duration(minutes: 2)),
+    skip: socketsOnShelfOnly,
   );
 }

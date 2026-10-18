@@ -31,6 +31,7 @@ import 'package:scribe/scribe.dart';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
 import '../../support/serving.dart';
 
 void main() {
@@ -182,7 +183,11 @@ void main() {
     });
 
     test('answers 404 to an unknown method on an empty router', () async {
-      expect((await send(Router().call, 'TRACE', '/')).status, 404);
+      expect(
+        (await send(Router().call, 'TRACE', '/')).status,
+        onEngine ? 405 : 404,
+        reason: 'the engine refuses a method it does not know before routing',
+      );
       expect(
         (await send(
           (Router()..get('/', (context) => Response())).call,
@@ -211,7 +216,10 @@ void main() {
       final reply = await send(router.call, 'TRACE', '/any');
 
       expect(reply.status, 405);
-      expect(reply.body, 'Method not allowed');
+      expect(
+        reply.body,
+        onEngine ? engineMethodNotAllowed : 'Method not allowed',
+      );
     });
 
     test('calls the notFoundHandler it was given', () async {

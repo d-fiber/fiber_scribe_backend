@@ -196,17 +196,19 @@ final class _App extends ScribeServer {
       : super.listen(handler, address, port);
 
   @override
-  Handler routes() =>
-      (Router()
-            ..all('/state', Endpoints([_State()]).call)
-            ..all('/migrations', Endpoints([_Migrations()]).call)
-            ..all('/auth', Endpoints([_Auth()]).call)
-            ..all('/database', Endpoints([_Database()]).call)
-            ..all('/wiring', Endpoints([_Wiring()]).call)
-            ..all('/isolate', Endpoints([_Isolate()]).call)
-            ..all('/slow', Endpoints([_Slow()]).call)
-            ..all('/<name>', Endpoints([_Isolate()]).call))
-          .call;
+  List<ScribeRoute> scribeRoutes() => [
+    ScribeRoute('/state', Endpoints([_State()])),
+    ScribeRoute('/migrations', Endpoints([_Migrations()])),
+    ScribeRoute('/auth', Endpoints([_Auth()])),
+    ScribeRoute('/database', Endpoints([_Database()])),
+    ScribeRoute('/wiring', Endpoints([_Wiring()])),
+    ScribeRoute('/isolate', Endpoints([_Isolate()])),
+    ScribeRoute('/slow', Endpoints([_Slow()])),
+    ScribeRoute('/<name>', Endpoints([_Isolate()])),
+  ];
+
+  @override
+  Handler routes() => RouteTable(scribeRoutes()).call;
 }
 
 Future<void> main(List<String> arguments) {

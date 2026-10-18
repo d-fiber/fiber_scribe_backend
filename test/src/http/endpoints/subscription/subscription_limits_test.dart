@@ -35,6 +35,8 @@ import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
 import 'package:test/test.dart';
 
+import '../../../support/engine_mode.dart';
+
 final class _Echo extends Subscription {
   @override
   Object? receive(ReceiveContext<Object?> context) => context.message;
@@ -186,188 +188,204 @@ void main() {
     });
   });
 
-  group('Subscription.allowedOrigins', () {
-    test(
-      'lets a page of the same origin in, and no other by default',
-      () async {
+  group(
+    'Subscription.allowedOrigins',
+    () {
+      test(
+        'lets a page of the same origin in, and no other by default',
+        () async {
+          final self = 'http://127.0.0.1:${server.port}';
+
+          expect(
+            await _handshake(server, '/echo', {'origin': self}),
+            _switching,
+          );
+          expect(
+            await _handshake(server, '/echo', {'origin': 'https://evil.test'}),
+            _forbidden,
+          );
+          expect(
+            await _handshake(server, '/echo', {'origin': 'null'}),
+            _forbidden,
+          );
+          expect(await _handshake(server, '/echo', const {}), _switching);
+        },
+      );
+
+      test('compares the scheme and the port a browser sends', () async {
+        Future<String> from(String origin, String host, [String? proto]) =>
+            _handshake(server, '/echo', {
+              'origin': origin,
+              'host': host,
+              'x-forwarded-proto': ?proto,
+            });
+
+        expect(await from('http://app.test', 'app.test'), _switching);
+        expect(await from('http://app.test', 'app.test:80'), _switching);
+        expect(await from('https://app.test', 'app.test', 'https'), _switching);
+        expect(
+          await from('https://app.test', 'app.test:443', 'https'),
+          _switching,
+        );
+        expect(await from('http://app.test:8080', 'app.test:8080'), _switching);
+        expect(await from('HTTP://App.Test', 'app.TEST'), _switching);
+        expect(await from('https://app.test', 'app.test'), _forbidden);
+        expect(await from('http://app.test', 'app.test', 'https'), _forbidden);
+        expect(await from('http://app.test:8080', 'app.test'), _forbidden);
+        expect(await from('http://app.test.evil', 'app.test'), _forbidden);
+        expect(await from('http://evil.test', 'app.test'), _forbidden);
+      });
+
+      test('keeps the list a route names, and * for any origin', () async {
         final self = 'http://127.0.0.1:${server.port}';
 
-        expect(await _handshake(server, '/echo', {'origin': self}), _switching);
         expect(
-          await _handshake(server, '/echo', {'origin': 'https://evil.test'}),
+          await _handshake(server, '/listed', {'origin': 'https://app.test'}),
+          _switching,
+        );
+        expect(
+          await _handshake(server, '/listed', {'origin': self}),
           _forbidden,
         );
         expect(
-          await _handshake(server, '/echo', {'origin': 'null'}),
-          _forbidden,
+          await _handshake(server, '/anywhere', {
+            'origin': 'https://evil.test',
+          }),
+          _switching,
         );
-        expect(await _handshake(server, '/echo', const {}), _switching);
-      },
-    );
+      });
+    },
+    skip: socketsOnShelfOnly,
+  );
 
-    test('compares the scheme and the port a browser sends', () async {
-      Future<String> from(String origin, String host, [String? proto]) =>
-          _handshake(server, '/echo', {
-            'origin': origin,
-            'host': host,
-            'x-forwarded-proto': ?proto,
-          });
+  group(
+    'Subscription limits',
+    () {
+      test('closes with 4429 a socket past maxMessagesPerSecond', () async {
+        final socket = await _open(server, '/hasty');
+        final replies = <Object?>[];
+        final done = socket.listen(replies.add).asFuture<void>();
 
-      expect(await from('http://app.test', 'app.test'), _switching);
-      expect(await from('http://app.test', 'app.test:80'), _switching);
-      expect(await from('https://app.test', 'app.test', 'https'), _switching);
-      expect(
-        await from('https://app.test', 'app.test:443', 'https'),
-        _switching,
-      );
-      expect(await from('http://app.test:8080', 'app.test:8080'), _switching);
-      expect(await from('HTTP://App.Test', 'app.TEST'), _switching);
-      expect(await from('https://app.test', 'app.test'), _forbidden);
-      expect(await from('http://app.test', 'app.test', 'https'), _forbidden);
-      expect(await from('http://app.test:8080', 'app.test'), _forbidden);
-      expect(await from('http://app.test.evil', 'app.test'), _forbidden);
-      expect(await from('http://evil.test', 'app.test'), _forbidden);
-    });
-
-    test('keeps the list a route names, and * for any origin', () async {
-      final self = 'http://127.0.0.1:${server.port}';
-
-      expect(
-        await _handshake(server, '/listed', {'origin': 'https://app.test'}),
-        _switching,
-      );
-      expect(
-        await _handshake(server, '/listed', {'origin': self}),
-        _forbidden,
-      );
-      expect(
-        await _handshake(server, '/anywhere', {'origin': 'https://evil.test'}),
-        _switching,
-      );
-    });
-  });
-
-  group('Subscription limits', () {
-    test('closes with 4429 a socket past maxMessagesPerSecond', () async {
-      final socket = await _open(server, '/hasty');
-      final replies = <Object?>[];
-      final done = socket.listen(replies.add).asFuture<void>();
-
-      for (var i = 0; i < 20; i++) {
-        socket.add('$i');
-      }
-      await done.timeout(const Duration(seconds: 5));
-
-      expect(socket.closeCode, Subscription.tooManyMessagesCode);
-      expect(replies.length, lessThanOrEqualTo(5));
-    });
-
-    test('answers every message of a client within the rate', () async {
-      final socket = await _open(server, '/hasty');
-      final replies = StreamIterator(socket);
-
-      for (var round = 0; round < 3; round++) {
-        for (var i = 0; i < 4; i++) {
+        for (var i = 0; i < 20; i++) {
           socket.add('$i');
         }
-        for (var i = 0; i < 4; i++) {
-          expect(await replies.moveNext(), isTrue);
+        await done.timeout(const Duration(seconds: 5));
+
+        expect(socket.closeCode, Subscription.tooManyMessagesCode);
+        expect(replies.length, lessThanOrEqualTo(5));
+      });
+
+      test('answers every message of a client within the rate', () async {
+        final socket = await _open(server, '/hasty');
+        final replies = StreamIterator(socket);
+
+        for (var round = 0; round < 3; round++) {
+          for (var i = 0; i < 4; i++) {
+            socket.add('$i');
+          }
+          for (var i = 0; i < 4; i++) {
+            expect(await replies.moveNext(), isTrue);
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 900));
         }
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-      }
 
-      expect(socket.closeCode, isNull);
-    });
+        expect(socket.closeCode, isNull);
+      });
 
-    test('refuses with 429 a caller past maxSocketsPerCaller', () async {
-      final ana = {'x-account': 'ana'};
-      final first = await _open(server, '/few', headers: ana);
-      await _open(server, '/few', headers: ana);
+      test('refuses with 429 a caller past maxSocketsPerCaller', () async {
+        final ana = {'x-account': 'ana'};
+        final first = await _open(server, '/few', headers: ana);
+        await _open(server, '/few', headers: ana);
 
-      expect(await _closeOfOpening(server, '/few', ana), 4429);
-      expect(
-        await _handshake(server, '/few', {'x-account': 'bob'}),
-        _switching,
+        expect(await _closeOfOpening(server, '/few', ana), 4429);
+        expect(
+          await _handshake(server, '/few', {'x-account': 'bob'}),
+          _switching,
+        );
+        expect(
+          await _closeOfOpening(server, '/few', {'x-account': 'bob'}),
+          isNull,
+        );
+
+        await first.close();
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        int? code = 4429;
+        while (code != null && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          code = await _closeOfOpening(server, '/few', ana);
+        }
+        expect(code, isNull);
+      });
+
+      test(
+        'counts the sockets of an anonymous caller on its address',
+        () async {
+          await _open(server, '/few');
+          await _open(server, '/few');
+
+          expect(await _closeOfOpening(server, '/few'), 4429);
+        },
       );
-      expect(
-        await _closeOfOpening(server, '/few', {'x-account': 'bob'}),
-        isNull,
+
+      test('closes with 4503 a socket older than maxSocketAge', () async {
+        final socket = await _open(server, '/brief');
+        final watch = Stopwatch()..start();
+
+        await socket.drain<void>().timeout(const Duration(seconds: 5));
+
+        expect(socket.closeCode, Subscription.goingAwayCode);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      });
+
+      test(
+        'closes a socket whose client reads slower than events come',
+        () async {
+          final raw = await Socket.connect('127.0.0.1', server.port);
+          addTearDown(raw.destroy);
+          raw
+            ..write(
+              'GET /followed HTTP/1.1\r\nhost: 127.0.0.1:${server.port}\r\n'
+              'upgrade: websocket\r\nconnection: Upgrade\r\n'
+              'sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
+              'sec-websocket-version: 13\r\n\r\n',
+            )
+            ..listen(null).pause();
+          while (hub.followedTopics < 1) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+          final event = {'text': 'x' * (60 * 1024)};
+
+          for (var i = 0; i < 2000 && hub.followedTopics > 0; i++) {
+            await hub.publish(Topic('feed'), event);
+            if (i % 16 == 0) await Future<void>.delayed(Duration.zero);
+          }
+
+          expect(hub.followedTopics, 0);
+        },
       );
 
-      await first.close();
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
-      int? code = 4429;
-      while (code != null && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        code = await _closeOfOpening(server, '/few', ana);
-      }
-      expect(code, isNull);
-    });
-
-    test('counts the sockets of an anonymous caller on its address', () async {
-      await _open(server, '/few');
-      await _open(server, '/few');
-
-      expect(await _closeOfOpening(server, '/few'), 4429);
-    });
-
-    test('closes with 4503 a socket older than maxSocketAge', () async {
-      final socket = await _open(server, '/brief');
-      final watch = Stopwatch()..start();
-
-      await socket.drain<void>().timeout(const Duration(seconds: 5));
-
-      expect(socket.closeCode, Subscription.goingAwayCode);
-      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
-    });
-
-    test(
-      'closes a socket whose client reads slower than events come',
-      () async {
-        final raw = await Socket.connect('127.0.0.1', server.port);
-        addTearDown(raw.destroy);
-        raw
-          ..write(
-            'GET /followed HTTP/1.1\r\nhost: 127.0.0.1:${server.port}\r\n'
-            'upgrade: websocket\r\nconnection: Upgrade\r\n'
-            'sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
-            'sec-websocket-version: 13\r\n\r\n',
-          )
-          ..listen(null).pause();
+      test('keeps a socket whose client reads every event', () async {
+        final socket = await _open(server, '/followed');
+        final received = <Object?>[];
+        socket.listen(received.add);
         while (hub.followedTopics < 1) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
-        final event = {'text': 'x' * (60 * 1024)};
 
-        for (var i = 0; i < 2000 && hub.followedTopics > 0; i++) {
-          await hub.publish(Topic('feed'), event);
-          if (i % 16 == 0) await Future<void>.delayed(Duration.zero);
+        for (var i = 0; i < 200; i++) {
+          await hub.publish(Topic('feed'), {'text': 'x' * 8 * 1024});
+          if (i % 8 == 0) await Future<void>.delayed(Duration.zero);
+        }
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (received.length < 201 && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
         }
 
-        expect(hub.followedTopics, 0);
-      },
-    );
-
-    test('keeps a socket whose client reads every event', () async {
-      final socket = await _open(server, '/followed');
-      final received = <Object?>[];
-      socket.listen(received.add);
-      while (hub.followedTopics < 1) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-
-      for (var i = 0; i < 200; i++) {
-        await hub.publish(Topic('feed'), {'text': 'x' * 8 * 1024});
-        if (i % 8 == 0) await Future<void>.delayed(Duration.zero);
-      }
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
-      while (received.length < 201 && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-
-      expect(received.first, '{"type":"open"}');
-      expect(received, hasLength(201));
-      expect(socket.closeCode, isNull);
-    });
-  });
+        expect(received.first, '{"type":"open"}');
+        expect(received, hasLength(201));
+        expect(socket.closeCode, isNull);
+      });
+    },
+    skip: socketsOnShelfOnly,
+  );
 }

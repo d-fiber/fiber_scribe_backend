@@ -30,6 +30,7 @@
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
 import '../../support/serving.dart';
 
 Handler _serving({Map<String, Object> headers = const {}}) {
@@ -73,22 +74,28 @@ void main() {
       expect(reply.headers['x-frame-options'], 'DENY');
     });
 
-    test('keeps a browser on HTTPS when a proxy saw HTTPS', () async {
-      Future<Reply> forwarded(String protocol) => send(
-        _serving(),
-        'GET',
-        '/',
-        headers: {'x-forwarded-proto': protocol},
-      );
+    test(
+      'keeps a browser on HTTPS when a proxy saw HTTPS',
+      () async {
+        Future<Reply> forwarded(String protocol) => send(
+          _serving(),
+          'GET',
+          '/',
+          headers: {'x-forwarded-proto': protocol},
+        );
 
-      expect(
-        (await forwarded('https')).headers['strict-transport-security'],
-        'max-age=31536000',
-      );
-      expect(
-        (await forwarded('http')).headers['strict-transport-security'],
-        isNull,
-      );
-    });
+        expect(
+          (await forwarded('https')).headers['strict-transport-security'],
+          'max-age=31536000',
+        );
+        expect(
+          (await forwarded('http')).headers['strict-transport-security'],
+          isNull,
+        );
+      },
+      skip: shelfOnly(
+        'the engine reads X-Forwarded-Proto only behind TRUSTED_PROXY_HOPS',
+      ),
+    );
   });
 }

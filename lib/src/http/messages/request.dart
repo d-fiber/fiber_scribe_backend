@@ -293,9 +293,11 @@ class Request with _MessageBody {
   /// was not read whole. A request without a body, every `GET` in
   /// practice, costs two header lookups. A body that code outside scribe
   /// read, shelf code that held the request, shows only as a [StateError]
-  /// on a second read, which is why it is caught.
+  /// on a second read, which is why it is caught. A request the engine
+  /// received is never drained here: the engine reads and drops an unread
+  /// body itself while the answer goes, within its own bounds.
   Future<void>? _discardUnread() {
-    if (!_source.carriesBody) return null;
+    if (_source is _EngineSource || !_source.carriesBody) return null;
     if (_source.bodyTaken) return null;
     final Stream<List<int>> rest;
     try {

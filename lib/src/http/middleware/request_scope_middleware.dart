@@ -64,7 +64,10 @@ import 'package:shelf/shelf.dart' show HijackException;
 /// log of the proxy and the log of the server name the request the same
 /// way. Anything else, or any of them sent straight to the server, which a
 /// client writes as it likes, is ignored: the request gets a new
-/// identifier ([Identifier.next]) and a new trace.
+/// identifier ([Identifier.next]) and a new trace. A request the engine
+/// received (`SCRIBE_ENGINE=1`) takes the identifier and the client
+/// address the engine gave it by the same rules ([engineIdentityOf]),
+/// since the engine writes its own identifier in `x-request-id`.
 ///
 /// A handler that throws is answered 500 here, inside the scope, so the
 /// failure is logged masked with the identifier of the request, which the
@@ -79,7 +82,8 @@ import 'package:shelf/shelf.dart' show HijackException;
 /// it before it sends the response, with no bound and no deadline, so a
 /// client that sends a body a byte at a time to any route, one that
 /// answers 404 included, would hold its connection for as long as it
-/// liked.
+/// liked. The engine reads and drops such a body itself, within its own
+/// bounds, so a request it received is not waited on.
 ///
 /// Throws an [ArgumentError] when `TRUSTED_PROXY_HOPS` is negative.
 ///
@@ -103,11 +107,13 @@ Middleware requestScope() {
               )
             : null) ??
         TraceContext.start();
+    final identity = engineIdentityOf(context.request);
     final scope = RequestScope(
       requestId:
+          identity?.requestId ??
           (trusted ? forwardedRequestId(headers['x-request-id']) : null) ??
           Identifier.next(),
-      ip: clientAddress(context.request, hops: hops),
+      ip: identity?.clientIp ?? clientAddress(context.request, hops: hops),
       userAgent: agent == null || agent.length <= 256
           ? agent
           : agent.substring(0, 256),

@@ -34,6 +34,7 @@ import 'package:scribe/src/http/metrics/metrics_endpoint.dart';
 import 'package:scribe/src/http/metrics/request_metrics.dart';
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
 import '../../support/serving.dart';
 
 void main() {
@@ -132,14 +133,20 @@ void main() {
       });
     });
 
-    test('labels a method outside the known ones as other', () async {
-      await send(measured((context) => Response()), 'TRACE', '/');
+    test(
+      'labels a method outside the known ones as other',
+      () async {
+        await send(measured((context) => Response()), 'TRACE', '/');
 
-      expect(
-        seriesOf('scribe_http_requests_total').keys.single,
-        '{method="other",route="unmatched",status="2xx"}',
-      );
-    });
+        expect(
+          seriesOf('scribe_http_requests_total').keys.single,
+          '{method="other",route="unmatched",status="2xx"}',
+        );
+      },
+      skip: shelfOnly(
+        'the engine answers 405 to a method it does not know, and counts it itself',
+      ),
+    );
 
     test('names at most its most routes, then other', () async {
       final router = Router();

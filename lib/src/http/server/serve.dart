@@ -73,6 +73,14 @@ part of '../runtime.dart';
 /// `X-Forwarded-Host` or `X-Forwarded-Proto` header is answered 400
 /// before any handler ([_misaddressed]).
 ///
+/// With `SCRIBE_ENGINE=1` ([servesOnEngine]), the engine of `scribe/core/`
+/// serves instead of shelf_io, every request going to [handler], and the
+/// [HttpServer] returned stands for it: its port and address, and its
+/// `close`, which shuts the engine down. The engine gives the same
+/// answers in front of [handler], the 503 of the cap, the 400 of a bad
+/// `Host`, the 405 of an unknown method, with a JSON body where shelf_io
+/// writes text, and takes no [securityContext].
+///
 /// ```dart
 /// final server = await serve(
 ///   (context) => Response(body: 'hi'),
@@ -89,6 +97,17 @@ Future<HttpServer> serve(
   bool shared = false,
   int? maxConcurrentRequests = defaultMaxConcurrentRequests,
 }) async {
+  if (servesOnEngine()) {
+    return _serveOnEngine(
+      handler,
+      address,
+      port,
+      poweredByHeader: poweredByHeader,
+      securityContext: securityContext,
+      shared: shared,
+      maxConcurrentRequests: maxConcurrentRequests,
+    );
+  }
   final gate = _RequestGate(maxConcurrentRequests);
   final server = await (securityContext == null
       ? HttpServer.bind(address, port, shared: shared)
@@ -509,21 +528,36 @@ final _internalError = sharedResponse(
 /// // a 500 Internal Server Error
 /// ```
 shelf.Response _sendable(shelf.Response response) {
-  String? refused;
-  response.headersAll.forEach((name, values) {
-    if (refused != null) return;
-    if (!_isToken(name)) {
-      refused = 'an invalid name';
-    } else if (!values.every(_isFieldValue)) {
-      refused = name;
-    }
-  });
+  final refused = _unsendableHeader(response.headersAll);
   if (refused == null) return response;
+  _logUnsendable(refused);
+  return shelf.Response.internalServerError();
+}
+
+/// The name of the first of [headers] a server cannot write, `an invalid
+/// name` for a name that is not a token, or null when it can write them
+/// all: the check of [_sendable], which the engine path makes too, before
+/// the engine sees a header it would refuse with a 500 that says nothing
+/// to the log of scribe.
+///
+/// ```dart
+/// _unsendableHeader({'x-v': ['a\r\nb']}); // x-v
+/// ```
+String? _unsendableHeader(Map<String, List<String>> headers) {
+  for (final MapEntry(key: name, value: values) in headers.entries) {
+    if (!_isToken(name)) return 'an invalid name';
+    if (!values.every(_isFieldValue)) return name;
+  }
+  return null;
+}
+
+/// Logs that the header [refused] could not be sent and the answer became
+/// a 500, naming the header and never its value.
+void _logUnsendable(String refused) {
   _serveLog.error(
     'a response header cannot be sent, answered 500 instead',
     fields: {'header': refused},
   );
-  return shelf.Response.internalServerError();
 }
 
 /// Whether dart:io writes [name] as a header name: every character an

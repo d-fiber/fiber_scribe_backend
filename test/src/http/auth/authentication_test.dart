@@ -33,6 +33,7 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
 import '../../support/serving.dart';
 
 final class _User {
@@ -144,6 +145,7 @@ void main() {
           401,
         );
       },
+      skip: socketsOnShelfOnly,
     );
 
     test('answers 401 without or with a wrong token', () async {
@@ -246,14 +248,15 @@ void main() {
         ('PUT', {'sec-fetch-site': 'cross-site', 'origin': 'null'}),
         ('PATCH', {'sec-fetch-site': 'cross-site'}),
         ('POST', {'origin': 'https://evil.test', 'host': 'api.example.com'}),
-        (
-          'GET',
-          {
-            'sec-fetch-site': 'cross-site',
-            'origin': 'https://evil.test',
-            'upgrade': 'websocket',
-          },
-        ),
+        if (!onEngine)
+          (
+            'GET',
+            {
+              'sec-fetch-site': 'cross-site',
+              'origin': 'https://evil.test',
+              'upgrade': 'websocket',
+            },
+          ),
       ]) {
         expect(await status(method, headers), 403, reason: '$method $headers');
       }

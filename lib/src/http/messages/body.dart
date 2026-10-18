@@ -126,6 +126,25 @@ final class _Body {
     return bytes!.isEmpty ? const Stream.empty() : Stream.value(bytes);
   }
 
+  /// The bytes of this body, handed out whole when they are known in
+  /// advance, or null for a stream or a body already read, which this call
+  /// leaves as it was.
+  ///
+  /// A server that writes a whole body in one call, as the engine does,
+  /// takes it this way and falls back on [read] for a stream.
+  ///
+  /// ```dart
+  /// _Body('hi').takeBytes(); // [104, 105]
+  /// _Body(Stream.value([1])).takeBytes(); // null
+  /// ```
+  List<int>? takeBytes() {
+    final bytes = _bytes;
+    if (_taken || bytes == null) return null;
+    _taken = true;
+    _bytes = null;
+    return bytes;
+  }
+
   /// Whether [bytes], the UTF-8 encoding of [text], is plain ASCII: as many
   /// bytes as code units, none with its high bit set.
   static bool _isPlainAscii(List<int> bytes, String text) {

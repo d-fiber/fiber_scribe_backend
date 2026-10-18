@@ -38,6 +38,7 @@ import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
 import 'package:scribe/src/http/runtime.dart' show refusedSocketOpenings;
 import 'package:test/test.dart';
 import '../../support/clients.dart';
+import '../../support/engine_mode.dart';
 
 final class _TodoLive extends Subscription {
   @override
@@ -342,510 +343,529 @@ void main() {
     });
   });
 
-  group('Subscription', () {
-    late RealtimeBus hub;
-    late HttpServer server;
+  group(
+    'Subscription',
+    () {
+      late RealtimeBus hub;
+      late HttpServer server;
 
-    setUp(() async {
-      hub = RealtimeBus.memory();
-      server = await _serve(hub);
-      addTearDown(() async {
-        await server.close(force: true);
-        await hub.close();
-      });
-    });
-
-    test('sends the events of the topics send chose', () async {
-      final (_, frames) = await _connect(server, '/todos/7/live');
-      while (hub.followedTopics < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-
-      await hub.publish(Topic('todo', '8'), 'other');
-      await hub.publish(Topic('todo', '7'), {'id': 7, 'done': true});
-      await hub.publish(Topic('todos'), 'list changed');
-
-      expect(await _next(frames), {
-        'type': 'event',
-        'topic': 'todo:7',
-        'data': {'id': 7, 'done': true},
-      });
-      expect(await _next(frames), {
-        'type': 'event',
-        'topic': 'todos',
-        'data': 'list changed',
-      });
-    });
-
-    test(
-      'opens once the family of its topics is ready to send its events',
-      () async {
-        final ready = Completer<void>();
-        RealtimeBus.prepareWith('todos', () => ready.future);
-        addTearDown(() => RealtimeBus.prepareWith('todos', () async {}));
-        var opened = false;
-        final connecting = _connect(server, '/todos/7/live').then((socket) {
-          opened = true;
-          return socket;
+      setUp(() async {
+        hub = RealtimeBus.memory();
+        server = await _serve(hub);
+        addTearDown(() async {
+          await server.close(force: true);
+          await hub.close();
         });
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
 
-        expect(opened, isFalse, reason: 'the family is not ready yet');
-        ready.complete();
-        await connecting;
-      },
-    );
-
-    test(
-      'refuses with a 503 before opening when its topics cannot be followed',
-      () async {
-        RealtimeBus.prepareWith(
-          'todos',
-          () async => throw StateError('database down'),
-        );
-        addTearDown(() => RealtimeBus.prepareWith('todos', () async {}));
-
-        final response = await _get(server, '/todos/7/live');
-
-        expect(response.statusCode, 503);
-        await response.drain<void>();
-      },
-    );
-
-    test(
-      'sends an event of a family with a view as its view shows it, in order',
-      () async {
-        RealtimeBus.viewWith('todo', (event, caller, topic) async {
-          await Future<void>.delayed(
-            Duration(milliseconds: event.data == '1' ? 50 : 0),
-          );
-          return event.data == '2'
-              ? null
-              : RealtimeEvent(event.topicId, '"${event.data} for $caller"');
-        });
-        addTearDown(
-          () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
-        );
+      test('sends the events of the topics send chose', () async {
         final (_, frames) = await _connect(server, '/todos/7/live');
         while (hub.followedTopics < 2) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
 
-        for (final data in [1, 2, 3]) {
-          await hub.publish(Topic('todo', '7'), data);
-        }
+        await hub.publish(Topic('todo', '8'), 'other');
+        await hub.publish(Topic('todo', '7'), {'id': 7, 'done': true});
+        await hub.publish(Topic('todos'), 'list changed');
 
-        final caller = '${Caller.anonymous}';
         expect(await _next(frames), {
           'type': 'event',
           'topic': 'todo:7',
-          'data': '1 for $caller',
+          'data': {'id': 7, 'done': true},
         });
         expect(await _next(frames), {
           'type': 'event',
-          'topic': 'todo:7',
-          'data': '3 for $caller',
+          'topic': 'todos',
+          'data': 'list changed',
         });
-      },
-    );
+      });
 
-    test('closes with 4503 a socket whose view fails', () async {
-      RealtimeBus.viewWith(
-        'todo',
-        (event, caller, topic) async => throw StateError('database down'),
+      test(
+        'opens once the family of its topics is ready to send its events',
+        () async {
+          final ready = Completer<void>();
+          RealtimeBus.prepareWith('todos', () => ready.future);
+          addTearDown(() => RealtimeBus.prepareWith('todos', () async {}));
+          var opened = false;
+          final connecting = _connect(server, '/todos/7/live').then((socket) {
+            opened = true;
+            return socket;
+          });
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+
+          expect(opened, isFalse, reason: 'the family is not ready yet');
+          ready.complete();
+          await connecting;
+        },
       );
-      addTearDown(
-        () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
+
+      test(
+        'refuses with a 503 before opening when its topics cannot be followed',
+        () async {
+          RealtimeBus.prepareWith(
+            'todos',
+            () async => throw StateError('database down'),
+          );
+          addTearDown(() => RealtimeBus.prepareWith('todos', () async {}));
+
+          final response = await _get(server, '/todos/7/live');
+
+          expect(response.statusCode, 503);
+          await response.drain<void>();
+        },
       );
-      final (socket, frames) = await _connect(server, '/todos/7/live');
-      while (hub.followedTopics < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
 
-      await hub.publish(Topic('todo', '7'), 1);
-      while (await frames.moveNext()) {}
+      test(
+        'sends an event of a family with a view as its view shows it, in order',
+        () async {
+          RealtimeBus.viewWith('todo', (event, caller, topic) async {
+            await Future<void>.delayed(
+              Duration(milliseconds: event.data == '1' ? 50 : 0),
+            );
+            return event.data == '2'
+                ? null
+                : RealtimeEvent(event.topicId, '"${event.data} for $caller"');
+          });
+          addTearDown(
+            () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
+          );
+          final (_, frames) = await _connect(server, '/todos/7/live');
+          while (hub.followedTopics < 2) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
 
-      expect(socket.closeCode, Subscription.goingAwayCode);
-    });
+          for (final data in [1, 2, 3]) {
+            await hub.publish(Topic('todo', '7'), data);
+          }
 
-    test(
-      'replays to a socket the events it missed, then the new ones, each once',
-      () async {
-        RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
-        final (first, frames) = await _connect(server, '/kept/live');
-        while (hub.followedTopics < 1) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        await hub.publish(Topic('kept-live'), 1);
-        final id = (await _next(frames))! as Map<String, Object?>;
-        await first.close();
-        while (hub.followedTopics > 0) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        await hub.publish(Topic('kept-live'), 2);
-        await hub.publish(Topic('kept-live'), 3);
+          final caller = '${Caller.anonymous}';
+          expect(await _next(frames), {
+            'type': 'event',
+            'topic': 'todo:7',
+            'data': '1 for $caller',
+          });
+          expect(await _next(frames), {
+            'type': 'event',
+            'topic': 'todo:7',
+            'data': '3 for $caller',
+          });
+        },
+      );
 
-        final (_, again) = await _connect(
-          server,
-          '/kept/live?since=kept-live:${id['id']}',
+      test('closes with 4503 a socket whose view fails', () async {
+        RealtimeBus.viewWith(
+          'todo',
+          (event, caller, topic) async => throw StateError('database down'),
         );
-        final replayed = [
-          for (var count = 0; count < 2; count++)
-            ((await _next(again))! as Map<String, Object?>)['data'],
-        ];
-        await hub.publish(Topic('kept-live'), 4);
+        addTearDown(
+          () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
+        );
+        final (socket, frames) = await _connect(server, '/todos/7/live');
+        while (hub.followedTopics < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
 
-        expect(replayed, [2, 3]);
-        expect(((await _next(again))! as Map<String, Object?>)['data'], 4);
-      },
-    );
+        await hub.publish(Topic('todo', '7'), 1);
+        while (await frames.moveNext()) {}
 
-    test('sends a gap to a socket whose missed events are gone', () async {
-      RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
-      final (_, frames) = await _connect(
-        server,
-        '/kept/live?since=kept-live:1-0',
+        expect(socket.closeCode, Subscription.goingAwayCode);
+      });
+
+      test(
+        'replays to a socket the events it missed, then the new ones, each once',
+        () async {
+          RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
+          final (first, frames) = await _connect(server, '/kept/live');
+          while (hub.followedTopics < 1) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+          await hub.publish(Topic('kept-live'), 1);
+          final id = (await _next(frames))! as Map<String, Object?>;
+          await first.close();
+          while (hub.followedTopics > 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+          await hub.publish(Topic('kept-live'), 2);
+          await hub.publish(Topic('kept-live'), 3);
+
+          final (_, again) = await _connect(
+            server,
+            '/kept/live?since=kept-live:${id['id']}',
+          );
+          final replayed = [
+            for (var count = 0; count < 2; count++)
+              ((await _next(again))! as Map<String, Object?>)['data'],
+          ];
+          await hub.publish(Topic('kept-live'), 4);
+
+          expect(replayed, [2, 3]);
+          expect(((await _next(again))! as Map<String, Object?>)['data'], 4);
+        },
       );
 
-      expect(await _next(frames), {'type': 'gap', 'family': 'kept-live'});
-    });
+      test('sends a gap to a socket whose missed events are gone', () async {
+        RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
+        final (_, frames) = await _connect(
+          server,
+          '/kept/live?since=kept-live:1-0',
+        );
 
-    test(
-      'lists who is on the topic, then tells each arrival and departure',
-      () async {
-        final (_, ana) = await _connect(server, '/room?who=ana');
-        expect(await _next(ana), {
-          'type': 'presence',
-          'topic': 'room:1',
-          'state': {
-            'ana': [
+        expect(await _next(frames), {'type': 'gap', 'family': 'kept-live'});
+      });
+
+      test(
+        'lists who is on the topic, then tells each arrival and departure',
+        () async {
+          final (_, ana) = await _connect(server, '/room?who=ana');
+          expect(await _next(ana), {
+            'type': 'presence',
+            'topic': 'room:1',
+            'state': {
+              'ana': [
+                {
+                  'ref': isA<String>(),
+                  'state': {'name': 'ana'},
+                },
+              ],
+            },
+          });
+
+          final (bob, bobFrames) = await _connect(server, '/room?who=bob');
+          final arrival = (await _next(ana))! as Map<String, Object?>;
+          final listed = (await _next(bobFrames))! as Map<String, Object?>;
+          await bob.close();
+          final departure = (await _next(ana))! as Map<String, Object?>;
+          final bobRef = switch (arrival['joins']) {
+            {'bob': [{'ref': final String ref}]} => ref,
+            _ => fail('no reference for bob'),
+          };
+
+          expect(arrival['joins'], {
+            'bob': [
               {
                 'ref': isA<String>(),
-                'state': {'name': 'ana'},
+                'state': {'name': 'bob'},
               },
             ],
-          },
-        });
+          });
+          expect((listed['state']! as Map<String, Object?>).keys, {
+            'ana',
+            'bob',
+          });
+          expect(departure['joins'], isEmpty);
+          expect(departure['leaves'], {
+            'bob': [
+              {'ref': bobRef},
+            ],
+          });
+        },
+      );
 
-        final (bob, bobFrames) = await _connect(server, '/room?who=bob');
-        final arrival = (await _next(ana))! as Map<String, Object?>;
-        final listed = (await _next(bobFrames))! as Map<String, Object?>;
-        await bob.close();
-        final departure = (await _next(ana))! as Map<String, Object?>;
-        final bobRef = switch (arrival['joins']) {
-          {'bob': [{'ref': final String ref}]} => ref,
-          _ => fail('no reference for bob'),
-        };
+      test(
+        'replaces the state a client tracks, and refuses one too large',
+        () async {
+          final (anaSocket, ana) = await _connect(server, '/room?who=ana');
+          await _next(ana);
+          final (_, bob) = await _connect(server, '/room?who=bob');
+          await _next(ana);
+          await _next(bob);
 
-        expect(arrival['joins'], {
-          'bob': [
-            {
-              'ref': isA<String>(),
-              'state': {'name': 'bob'},
-            },
-          ],
-        });
-        expect((listed['state']! as Map<String, Object?>).keys, {'ana', 'bob'});
-        expect(departure['joins'], isEmpty);
-        expect(departure['leaves'], {
-          'bob': [
-            {'ref': bobRef},
-          ],
-        });
-      },
-    );
-
-    test(
-      'replaces the state a client tracks, and refuses one too large',
-      () async {
-        final (anaSocket, ana) = await _connect(server, '/room?who=ana');
-        await _next(ana);
-        final (_, bob) = await _connect(server, '/room?who=bob');
-        await _next(ana);
-        await _next(bob);
-
-        anaSocket.add(
-          jsonEncode({
-            'type': 'track',
-            'state': {'typing': true},
-          }),
-        );
-        final tracked = (await _next(bob))! as Map<String, Object?>;
-        anaSocket.add(
-          jsonEncode({'type': 'track', 'state': 'x' * Presence.maxStateBytes}),
-        );
-
-        expect(tracked['joins'], {
-          'ana': [
-            {
-              'ref': isA<String>(),
+          anaSocket.add(
+            jsonEncode({
+              'type': 'track',
               'state': {'typing': true},
-            },
-          ],
-        });
-        expect(await _next(ana), {
-          'type': 'presence',
-          'topic': 'room:1',
-          'joins': {
+            }),
+          );
+          final tracked = (await _next(bob))! as Map<String, Object?>;
+          anaSocket.add(
+            jsonEncode({
+              'type': 'track',
+              'state': 'x' * Presence.maxStateBytes,
+            }),
+          );
+
+          expect(tracked['joins'], {
             'ana': [
               {
                 'ref': isA<String>(),
                 'state': {'typing': true},
               },
             ],
-          },
-          'leaves': <String, Object?>{},
-        });
-        expect(((await _next(ana))! as Map<String, Object?>)['type'], 'error');
-      },
-    );
-
-    test('refuses before opening when send fails', () async {
-      final response = await _get(server, '/todos/secret/live');
-
-      expect(response.statusCode, 403);
-      expect(jsonDecode(await utf8.decodeStream(response)), {
-        'error': {'kind': 'denied', 'message': 'Not yours.'},
-      });
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}/todos/secret/live',
-      );
-      expect(await socket.toList(), isEmpty);
-      expect(socket.closeCode, 4403);
-      expect(socket.closeReason, 'Not yours.');
-    });
-
-    test('agrees on scribe alone, never the token offered beside it', () async {
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}/chat',
-        protocols: ['scribe', 'bearer.abc'],
-      );
-      addTearDown(socket.close);
-
-      expect(socket.protocol, 'scribe');
-    });
-
-    test(
-      'closes with 4401 an upgrade a middleware refuses, opens with a token',
-      () async {
-        final refused = await WebSocket.connect(
-          'ws://127.0.0.1:${server.port}/members/chat',
-        );
-        expect(await refused.toList(), isEmpty);
-        expect(refused.closeCode, 4401);
-
-        final socket = await WebSocket.connect(
-          'ws://127.0.0.1:${server.port}/members/chat',
-          protocols: ['scribe', 'bearer.good'],
-        );
-        addTearDown(socket.close);
-        expect(jsonDecode('${await socket.first}'), {'type': 'open'});
-      },
-    );
-
-    test('closes with 4401 an upgrade its caller check refuses', () async {
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}/private',
-      );
-
-      expect(await socket.toList(), isEmpty);
-      expect(socket.closeCode, 4401);
-      expect(socket.closeReason, startsWith('This route allows'));
-    });
-
-    test('fails with a 500 when send throws something else', () async {
-      final response = await _get(server, '/todos/broken/live');
-      await response.drain<void>();
-
-      expect(response.statusCode, 500);
-    });
-
-    test('answers each message with one reply or error, in order', () async {
-      final (socket, frames) = await _connect(server, '/chat');
-
-      socket
-        ..add('{"say":"hi"}')
-        ..add('{"quiet":true}')
-        ..add('{"refuse":true}')
-        ..add('{"throw":true}')
-        ..add('not json')
-        ..add('{"say":"still open"}');
-
-      expect(await _next(frames), {
-        'type': 'reply',
-        'data': {'heard': 'hi'},
-      });
-      expect(await _next(frames), {'type': 'reply', 'data': null});
-      expect(await _next(frames), {
-        'type': 'error',
-        'error': {'kind': 'conflict', 'message': 'Taken.'},
-      });
-      expect(await _next(frames), {
-        'type': 'error',
-        'error': {'kind': 'invalid', 'message': 'Bad.', 'field': 'throw'},
-      });
-      expect(
-        await _next(frames),
-        containsPair('error', containsPair('kind', 'invalid')),
-      );
-      expect(await _next(frames), {
-        'type': 'reply',
-        'data': {'heard': 'still open'},
-      });
-    });
-
-    test('publishes from receive on a RealtimeClient family', () async {
-      final events = hub.listen([Topic('todos')]);
-      final (socket, _) = await _connect(server, '/chat');
-
-      socket.add('{"shout":"hello"}');
-
-      final event = await events.first;
-      expect(event.topicId, 'todos');
-      expect(event.data, '{"shouted":"hello"}');
-    });
-
-    test('decodes each message as the type receive names', () async {
-      final (socket, frames) = await _connect(server, '/count');
-
-      socket
-        ..add('41')
-        ..add('"forty"')
-        ..add('1');
-
-      expect(await _next(frames), {'type': 'reply', 'data': 42});
-      expect(await _next(frames), {
-        'type': 'error',
-        'error': {
-          'kind': 'invalid',
-          'message': 'Expected a value of type int.',
+          });
+          expect(await _next(ana), {
+            'type': 'presence',
+            'topic': 'room:1',
+            'joins': {
+              'ana': [
+                {
+                  'ref': isA<String>(),
+                  'state': {'typing': true},
+                },
+              ],
+            },
+            'leaves': <String, Object?>{},
+          });
+          expect(
+            ((await _next(ana))! as Map<String, Object?>)['type'],
+            'error',
+          );
         },
-      });
-      expect(await _next(frames), {'type': 'reply', 'data': 2});
-    });
-
-    test('closes with 4500 when receive fails otherwise', () async {
-      final (socket, frames) = await _connect(server, '/chat');
-
-      socket.add('{"other":1}');
-
-      expect(await frames.moveNext(), isFalse);
-      expect(socket.closeCode, Subscription.internalErrorCode);
-    });
-
-    test('refuses messages on a route that only sends', () async {
-      final (socket, frames) = await _connect(server, '/todos/7/live');
-
-      socket.add('{"say":"hi"}');
-
-      expect(await _next(frames), {
-        'type': 'error',
-        'error': {'kind': 'invalid', 'message': 'This route takes no message.'},
-      });
-    });
-
-    test('closes with 4429 a client that sends too far ahead', () async {
-      final (socket, frames) = await _connect(server, '/slow');
-
-      for (var i = 0; i <= Subscription.maxPendingMessages + 1; i++) {
-        socket.add('$i');
-      }
-      while (await frames.moveNext()) {}
-
-      expect(socket.closeCode, Subscription.tooManyMessagesCode);
-    });
-
-    test('closes with 1009 a message past maxMessageBytes', () async {
-      final (socket, frames) = await _connect(server, '/chat');
-
-      socket.add(jsonEncode({'say': 'x' * (70 * 1024)}));
-      while (await frames.moveNext()) {}
-
-      expect(socket.closeCode, 1009);
-    });
-
-    test('takes a larger message on a route that raises the bound', () async {
-      final (socket, frames) = await _connect(server, '/roomy');
-
-      socket.add(jsonEncode('x' * (100 * 1024)));
-
-      expect(await _next(frames), {'type': 'reply', 'data': 100 * 1024});
-    });
-
-    test('closes its sockets with 4503 when the bus closes', () async {
-      final (socket, frames) = await _connect(server, '/todos/7/live');
-      while (hub.followedTopics < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-
-      await hub.close();
-      while (await frames.moveNext()) {}
-
-      expect(socket.closeCode, Subscription.goingAwayCode);
-    });
-
-    test('refuses before opening a socket of too many topics', () async {
-      final response = await _get(server, '/crowd');
-      await response.drain<void>();
-
-      expect(response.statusCode, 400);
-    });
-
-    test('refuses a page of an origin it does not allow', () async {
-      final url = 'ws://127.0.0.1:${server.port}/guarded';
-
-      await expectLater(
-        WebSocket.connect(url, headers: {'origin': 'https://evil.test'}),
-        throwsA(isA<WebSocketException>()),
       );
-      final allowed = await WebSocket.connect(
-        url,
-        headers: {'origin': 'https://app.test'},
+
+      test('refuses before opening when send fails', () async {
+        final response = await _get(server, '/todos/secret/live');
+
+        expect(response.statusCode, 403);
+        expect(jsonDecode(await utf8.decodeStream(response)), {
+          'error': {'kind': 'denied', 'message': 'Not yours.'},
+        });
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}/todos/secret/live',
+        );
+        expect(await socket.toList(), isEmpty);
+        expect(socket.closeCode, 4403);
+        expect(socket.closeReason, 'Not yours.');
+      });
+
+      test(
+        'agrees on scribe alone, never the token offered beside it',
+        () async {
+          final socket = await WebSocket.connect(
+            'ws://127.0.0.1:${server.port}/chat',
+            protocols: ['scribe', 'bearer.abc'],
+          );
+          addTearDown(socket.close);
+
+          expect(socket.protocol, 'scribe');
+        },
       );
-      await allowed.close();
-    });
 
-    test('drops an answer still running when the client left', () async {
-      final (socket, _) = await _connect(server, '/slow');
+      test(
+        'closes with 4401 an upgrade a middleware refuses, opens with a token',
+        () async {
+          final refused = await WebSocket.connect(
+            'ws://127.0.0.1:${server.port}/members/chat',
+          );
+          expect(await refused.toList(), isEmpty);
+          expect(refused.closeCode, 4401);
 
-      socket.add('"late"');
-      await socket.close();
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
+          final socket = await WebSocket.connect(
+            'ws://127.0.0.1:${server.port}/members/chat',
+            protocols: ['scribe', 'bearer.good'],
+          );
+          addTearDown(socket.close);
+          expect(jsonDecode('${await socket.first}'), {'type': 'open'});
+        },
+      );
 
-    test('drops a client that stops answering its pings', () async {
-      final socket = await _silentClient(server, '/todos/7/live');
-      final closed = Completer<void>();
-      socket.listen((_) {}, onDone: closed.complete);
-      while (hub.followedTopics < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      test('closes with 4401 an upgrade its caller check refuses', () async {
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}/private',
+        );
 
-      await closed.future.timeout(const Duration(seconds: 5));
-      socket.destroy();
-      final deadline = DateTime.now().add(const Duration(seconds: 2));
-      while (hub.followedTopics > 0 && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+        expect(await socket.toList(), isEmpty);
+        expect(socket.closeCode, 4401);
+        expect(socket.closeReason, startsWith('This route allows'));
+      });
 
-      expect(hub.followedTopics, 0);
-    });
+      test('fails with a 500 when send throws something else', () async {
+        final response = await _get(server, '/todos/broken/live');
+        await response.drain<void>();
 
-    test('stops following its topics when the client leaves', () async {
-      final (socket, _) = await _connect(server, '/todos/7/live');
-      while (hub.followedTopics < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+        expect(response.statusCode, 500);
+      });
 
-      await socket.close();
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
-      while (hub.followedTopics > 0 && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
+      test('answers each message with one reply or error, in order', () async {
+        final (socket, frames) = await _connect(server, '/chat');
 
-      expect(hub.followedTopics, 0);
-    });
-  });
+        socket
+          ..add('{"say":"hi"}')
+          ..add('{"quiet":true}')
+          ..add('{"refuse":true}')
+          ..add('{"throw":true}')
+          ..add('not json')
+          ..add('{"say":"still open"}');
+
+        expect(await _next(frames), {
+          'type': 'reply',
+          'data': {'heard': 'hi'},
+        });
+        expect(await _next(frames), {'type': 'reply', 'data': null});
+        expect(await _next(frames), {
+          'type': 'error',
+          'error': {'kind': 'conflict', 'message': 'Taken.'},
+        });
+        expect(await _next(frames), {
+          'type': 'error',
+          'error': {'kind': 'invalid', 'message': 'Bad.', 'field': 'throw'},
+        });
+        expect(
+          await _next(frames),
+          containsPair('error', containsPair('kind', 'invalid')),
+        );
+        expect(await _next(frames), {
+          'type': 'reply',
+          'data': {'heard': 'still open'},
+        });
+      });
+
+      test('publishes from receive on a RealtimeClient family', () async {
+        final events = hub.listen([Topic('todos')]);
+        final (socket, _) = await _connect(server, '/chat');
+
+        socket.add('{"shout":"hello"}');
+
+        final event = await events.first;
+        expect(event.topicId, 'todos');
+        expect(event.data, '{"shouted":"hello"}');
+      });
+
+      test('decodes each message as the type receive names', () async {
+        final (socket, frames) = await _connect(server, '/count');
+
+        socket
+          ..add('41')
+          ..add('"forty"')
+          ..add('1');
+
+        expect(await _next(frames), {'type': 'reply', 'data': 42});
+        expect(await _next(frames), {
+          'type': 'error',
+          'error': {
+            'kind': 'invalid',
+            'message': 'Expected a value of type int.',
+          },
+        });
+        expect(await _next(frames), {'type': 'reply', 'data': 2});
+      });
+
+      test('closes with 4500 when receive fails otherwise', () async {
+        final (socket, frames) = await _connect(server, '/chat');
+
+        socket.add('{"other":1}');
+
+        expect(await frames.moveNext(), isFalse);
+        expect(socket.closeCode, Subscription.internalErrorCode);
+      });
+
+      test('refuses messages on a route that only sends', () async {
+        final (socket, frames) = await _connect(server, '/todos/7/live');
+
+        socket.add('{"say":"hi"}');
+
+        expect(await _next(frames), {
+          'type': 'error',
+          'error': {
+            'kind': 'invalid',
+            'message': 'This route takes no message.',
+          },
+        });
+      });
+
+      test('closes with 4429 a client that sends too far ahead', () async {
+        final (socket, frames) = await _connect(server, '/slow');
+
+        for (var i = 0; i <= Subscription.maxPendingMessages + 1; i++) {
+          socket.add('$i');
+        }
+        while (await frames.moveNext()) {}
+
+        expect(socket.closeCode, Subscription.tooManyMessagesCode);
+      });
+
+      test('closes with 1009 a message past maxMessageBytes', () async {
+        final (socket, frames) = await _connect(server, '/chat');
+
+        socket.add(jsonEncode({'say': 'x' * (70 * 1024)}));
+        while (await frames.moveNext()) {}
+
+        expect(socket.closeCode, 1009);
+      });
+
+      test('takes a larger message on a route that raises the bound', () async {
+        final (socket, frames) = await _connect(server, '/roomy');
+
+        socket.add(jsonEncode('x' * (100 * 1024)));
+
+        expect(await _next(frames), {'type': 'reply', 'data': 100 * 1024});
+      });
+
+      test('closes its sockets with 4503 when the bus closes', () async {
+        final (socket, frames) = await _connect(server, '/todos/7/live');
+        while (hub.followedTopics < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        await hub.close();
+        while (await frames.moveNext()) {}
+
+        expect(socket.closeCode, Subscription.goingAwayCode);
+      });
+
+      test('refuses before opening a socket of too many topics', () async {
+        final response = await _get(server, '/crowd');
+        await response.drain<void>();
+
+        expect(response.statusCode, 400);
+      });
+
+      test('refuses a page of an origin it does not allow', () async {
+        final url = 'ws://127.0.0.1:${server.port}/guarded';
+
+        await expectLater(
+          WebSocket.connect(url, headers: {'origin': 'https://evil.test'}),
+          throwsA(isA<WebSocketException>()),
+        );
+        final allowed = await WebSocket.connect(
+          url,
+          headers: {'origin': 'https://app.test'},
+        );
+        await allowed.close();
+      });
+
+      test('drops an answer still running when the client left', () async {
+        final (socket, _) = await _connect(server, '/slow');
+
+        socket.add('"late"');
+        await socket.close();
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+
+      test('drops a client that stops answering its pings', () async {
+        final socket = await _silentClient(server, '/todos/7/live');
+        final closed = Completer<void>();
+        socket.listen((_) {}, onDone: closed.complete);
+        while (hub.followedTopics < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        await closed.future.timeout(const Duration(seconds: 5));
+        socket.destroy();
+        final deadline = DateTime.now().add(const Duration(seconds: 2));
+        while (hub.followedTopics > 0 && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+
+        expect(hub.followedTopics, 0);
+      });
+
+      test('stops following its topics when the client leaves', () async {
+        final (socket, _) = await _connect(server, '/todos/7/live');
+        while (hub.followedTopics < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        await socket.close();
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (hub.followedTopics > 0 && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+
+        expect(hub.followedTopics, 0);
+      });
+    },
+    skip: socketsOnShelfOnly,
+  );
 
   group('RealtimeBus over Valkey', () {
     Future<RealtimeBus> over(String url) async {
@@ -1035,23 +1055,29 @@ void main() {
       expect(received.first, '"again"');
     });
 
-    test('closes its sockets with 4503 when the subscription broke', () async {
-      final hub = await over(_valkeyUrl);
-      await hub.ready;
-      final server = await _serve(hub);
-      addTearDown(() => server.close(force: true));
-      final (socket, frames) = await _connect(server, '/todos/7/live');
-      while (hub.followedTopics < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      final admin = ValkeyClient(ValkeyUrl.parse(_valkeyUrl));
-      addTearDown(admin.close);
+    test(
+      'closes its sockets with 4503 when the subscription broke',
+      () async {
+        final hub = await over(_valkeyUrl);
+        await hub.ready;
+        final server = await _serve(hub);
+        addTearDown(() => server.close(force: true));
+        final (socket, frames) = await _connect(server, '/todos/7/live');
+        while (hub.followedTopics < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        final admin = ValkeyClient(ValkeyUrl.parse(_valkeyUrl));
+        addTearDown(admin.close);
 
-      await admin.command(['CLIENT', 'KILL', 'TYPE', 'pubsub']);
-      await Future.doWhile(frames.moveNext).timeout(const Duration(seconds: 5));
+        await admin.command(['CLIENT', 'KILL', 'TYPE', 'pubsub']);
+        await Future.doWhile(
+          frames.moveNext,
+        ).timeout(const Duration(seconds: 5));
 
-      expect(socket.closeCode, Subscription.goingAwayCode);
-    });
+        expect(socket.closeCode, Subscription.goingAwayCode);
+      },
+      skip: socketsOnShelfOnly,
+    );
 
     test('is not ready when Valkey refuses the password', () async {
       final wrong = Uri.parse(_valkeyUrl).replace(userInfo: ':wrong');

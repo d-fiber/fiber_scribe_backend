@@ -52,8 +52,9 @@ enum MetricKind {
 /// final text = process.render();
 /// ```
 final class MetricsSnapshot {
-  /// The snapshot of [families], in the order they are written.
-  const MetricsSnapshot(this.families);
+  /// The snapshot of [families], in the order they are written, followed
+  /// by [appended].
+  const MetricsSnapshot(this.families, {this.appended = ''});
 
   /// [snapshots] added up: the series that carry the same name and labels
   /// are summed, number by number, and the others are kept as they are.
@@ -80,9 +81,17 @@ final class MetricsSnapshot {
   /// The metrics of this snapshot, in the order they are written.
   final List<MetricFamily> families;
 
+  /// Text already in the format of Prometheus that [render] writes after
+  /// [families], empty by default: the metrics of the engine, which counts
+  /// its own requests and writes them itself, with names no family of
+  /// scribe takes. [MetricsSnapshot.merge] keeps none of it, since only the isolate that
+  /// started the engine adds it.
+  final String appended;
+
   /// The text format of Prometheus, version 0.0.4, of every metric: its
   /// `# HELP` and `# TYPE` lines, then one line per series, and for a
-  /// histogram its cumulative buckets, its sum and its count.
+  /// histogram its cumulative buckets, its sum and its count, then
+  /// [appended].
   ///
   /// ```dart
   /// snapshot.render();
@@ -95,7 +104,7 @@ final class MetricsSnapshot {
     for (final family in families) {
       family._render(text);
     }
-    return text.toString();
+    return (text..write(appended)).toString();
   }
 }
 

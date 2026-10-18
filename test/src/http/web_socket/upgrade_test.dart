@@ -34,6 +34,8 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
+
 Future<HttpServer> _serve(Handler handler) {
   return serve(handler, InternetAddress.loopbackIPv4, 0);
 }
@@ -66,240 +68,245 @@ Handler _echo({int maxMessageBytes = 64 * 1024}) => webSocketHandler(
 );
 
 void main() {
-  group('webSocketHandler', () {
-    test('echoes what the client sends, with the agreed protocol', () async {
-      final server = await _serve(
-        webSocketHandler(
-          (channel, protocol) {
-            channel.stream.listen(
-              (message) => channel.sink.add('$protocol:$message'),
-            );
-          },
-          protocols: ['chat'],
-        ),
-      );
-      addTearDown(() => server.close(force: true));
-
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}',
-        protocols: ['chat'],
-      );
-      socket.add('hello');
-
-      expect(await socket.first, 'chat:hello');
-      expect(socket.protocol, 'chat');
-      await socket.close();
-    });
-
-    test('agrees on scribe beside a token, without sending the token back, '
-        'when it is given no protocols', () async {
-      final server = await _serve(_echo());
-      addTearDown(() => server.close(force: true));
-
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}',
-        protocols: ['scribe', 'bearer.secret-token'],
-      );
-
-      expect(socket.protocol, 'scribe');
-      await socket.close();
-    });
-
-    test(
-      'refuses an origin it does not allow, and accepts one it does',
-      () async {
+  group(
+    'webSocketHandler',
+    () {
+      test('echoes what the client sends, with the agreed protocol', () async {
         final server = await _serve(
           webSocketHandler(
-            (channel, protocol) {},
-            allowedOrigins: ['https://ok.test'],
+            (channel, protocol) {
+              channel.stream.listen(
+                (message) => channel.sink.add('$protocol:$message'),
+              );
+            },
+            protocols: ['chat'],
           ),
         );
         addTearDown(() => server.close(force: true));
-        final url = 'ws://127.0.0.1:${server.port}';
 
-        await expectLater(
-          WebSocket.connect(url, headers: {'Origin': 'https://evil.test'}),
-          throwsA(isA<WebSocketException>()),
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}',
+          protocols: ['chat'],
         );
-        final accepted = await WebSocket.connect(
-          url,
-          headers: {'Origin': 'https://OK.test'},
-        );
-        await accepted.close();
-      },
-    );
+        socket.add('hello');
 
-    test(
-      'lets in the pages of its own origin alone, and clients without one, '
-      'by default',
-      () async {
+        expect(await socket.first, 'chat:hello');
+        expect(socket.protocol, 'chat');
+        await socket.close();
+      });
+
+      test('agrees on scribe beside a token, without sending the token back, '
+          'when it is given no protocols', () async {
         final server = await _serve(_echo());
         addTearDown(() => server.close(force: true));
-        final url = 'ws://127.0.0.1:${server.port}';
 
-        await expectLater(
-          WebSocket.connect(url, headers: {'Origin': 'https://evil.test'}),
-          throwsA(isA<WebSocketException>()),
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}',
+          protocols: ['scribe', 'bearer.secret-token'],
         );
-        final same = await WebSocket.connect(
-          url,
-          headers: {'Origin': 'http://127.0.0.1:${server.port}'},
+
+        expect(socket.protocol, 'scribe');
+        await socket.close();
+      });
+
+      test(
+        'refuses an origin it does not allow, and accepts one it does',
+        () async {
+          final server = await _serve(
+            webSocketHandler(
+              (channel, protocol) {},
+              allowedOrigins: ['https://ok.test'],
+            ),
+          );
+          addTearDown(() => server.close(force: true));
+          final url = 'ws://127.0.0.1:${server.port}';
+
+          await expectLater(
+            WebSocket.connect(url, headers: {'Origin': 'https://evil.test'}),
+            throwsA(isA<WebSocketException>()),
+          );
+          final accepted = await WebSocket.connect(
+            url,
+            headers: {'Origin': 'https://OK.test'},
+          );
+          await accepted.close();
+        },
+      );
+
+      test(
+        'lets in the pages of its own origin alone, and clients without one, '
+        'by default',
+        () async {
+          final server = await _serve(_echo());
+          addTearDown(() => server.close(force: true));
+          final url = 'ws://127.0.0.1:${server.port}';
+
+          await expectLater(
+            WebSocket.connect(url, headers: {'Origin': 'https://evil.test'}),
+            throwsA(isA<WebSocketException>()),
+          );
+          final same = await WebSocket.connect(
+            url,
+            headers: {'Origin': 'http://127.0.0.1:${server.port}'},
+          );
+          await same.close();
+          final outside = await WebSocket.connect(url);
+          await outside.close();
+        },
+      );
+
+      test('lets every origin in when its origins hold *', () async {
+        final server = await _serve(
+          webSocketHandler((channel, protocol) {}, allowedOrigins: ['*']),
         );
-        await same.close();
-        final outside = await WebSocket.connect(url);
-        await outside.close();
-      },
-    );
+        addTearDown(() => server.close(force: true));
 
-    test('lets every origin in when its origins hold *', () async {
-      final server = await _serve(
-        webSocketHandler((channel, protocol) {}, allowedOrigins: ['*']),
-      );
-      addTearDown(() => server.close(force: true));
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}',
+          headers: {'Origin': 'https://elsewhere.test'},
+        );
+        await socket.close();
+      });
 
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}',
-        headers: {'Origin': 'https://elsewhere.test'},
-      );
-      await socket.close();
-    });
+      test('closes with 1009 a message past 64 KiB by default', () async {
+        final server = await _serve(
+          webSocketHandler(
+            (channel, protocol) => channel.stream.listen(channel.sink.add),
+          ),
+        );
+        addTearDown(() => server.close(force: true));
+        final socket = await WebSocket.connect('ws://127.0.0.1:${server.port}');
+        final replies = StreamIterator(socket);
 
-    test('closes with 1009 a message past 64 KiB by default', () async {
-      final server = await _serve(
-        webSocketHandler(
-          (channel, protocol) => channel.stream.listen(channel.sink.add),
-        ),
-      );
-      addTearDown(() => server.close(force: true));
-      final socket = await WebSocket.connect('ws://127.0.0.1:${server.port}');
-      final replies = StreamIterator(socket);
+        socket.add('x' * (64 * 1024));
+        expect(await replies.moveNext(), isTrue);
+        expect((replies.current as String).length, 64 * 1024);
+        socket.add('x' * (64 * 1024 + 1));
+        while (await replies.moveNext()) {}
 
-      socket.add('x' * (64 * 1024));
-      expect(await replies.moveNext(), isTrue);
-      expect((replies.current as String).length, 64 * 1024);
-      socket.add('x' * (64 * 1024 + 1));
-      while (await replies.moveNext()) {}
+        expect(socket.closeCode, 1009);
+      });
 
-      expect(socket.closeCode, 1009);
-    });
+      test('answers 404 to a request that is not an upgrade', () async {
+        final server = await _serve(webSocketHandler((channel, protocol) {}));
+        addTearDown(() => server.close(force: true));
+        final client = HttpClient();
+        addTearDown(() => client.close(force: true));
 
-    test('answers 404 to a request that is not an upgrade', () async {
-      final server = await _serve(webSocketHandler((channel, protocol) {}));
-      addTearDown(() => server.close(force: true));
-      final client = HttpClient();
-      addTearDown(() => client.close(force: true));
+        final response = await (await client.get(
+          '127.0.0.1',
+          server.port,
+          '/',
+        )).close();
 
-      final response = await (await client.get(
-        '127.0.0.1',
-        server.port,
-        '/',
-      )).close();
+        expect(response.statusCode, 404);
+      });
 
-      expect(response.statusCode, 404);
-    });
-
-    test('closes a connection that stops answering pings', () async {
-      final closed = Completer<void>();
-      final server = await _serve(
-        webSocketHandler(
-          (channel, protocol) =>
-              channel.stream.listen(null, onDone: closed.complete),
-          pingInterval: const Duration(milliseconds: 50),
-        ),
-      );
-      addTearDown(() => server.close(force: true));
-      final raw = await Socket.connect('127.0.0.1', server.port);
-      addTearDown(raw.destroy);
-      raw.write(
-        'GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
-        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
-      );
-
-      await closed.future.timeout(const Duration(seconds: 5));
-    });
-
-    test('refuses an upgrade that misses or mistakes a header', () async {
-      final server = await _serve(_echo());
-      addTearDown(() => server.close(force: true));
-      const upgrade =
-          'Host: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n';
-      const key = 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n';
-
-      expect(
-        await _statusOf(
-          server,
-          'POST / HTTP/1.1\r\n$upgrade${key}Sec-WebSocket-Version: 13\r\n'
-          'Content-Length: 0\r\n\r\n',
-        ),
-        contains('404'),
-      );
-      expect(
-        await _statusOf(server, 'GET / HTTP/1.1\r\n$upgrade$key\r\n'),
-        contains('400'),
-      );
-      expect(
-        await _statusOf(
-          server,
-          'GET / HTTP/1.1\r\n$upgrade${key}Sec-WebSocket-Version: 12\r\n\r\n',
-        ),
-        contains('404'),
-      );
-      expect(
-        await _statusOf(
-          server,
-          'GET / HTTP/1.1\r\n${upgrade}Sec-WebSocket-Version: 13\r\n\r\n',
-        ),
-        contains('400'),
-      );
-    });
-
-    test('closes with 1009 a message past maxMessageBytes', () async {
-      final server = await _serve(_echo(maxMessageBytes: 1024));
-      addTearDown(() => server.close(force: true));
-      final socket = await WebSocket.connect('ws://127.0.0.1:${server.port}');
-
-      socket.add('small');
-      final replies = StreamIterator(socket);
-      expect(await replies.moveNext(), isTrue);
-      expect(replies.current, 'small');
-      socket.add('x' * 2000);
-      while (await replies.moveNext()) {}
-
-      expect(socket.closeCode, 1009);
-    });
-
-    test('cuts off a huge frame before the server holds it', () async {
-      final server = await _serve(_echo());
-      addTearDown(() => server.close(force: true));
-      final raw = await Socket.connect('127.0.0.1', server.port);
-      addTearDown(raw.destroy);
-      final received = <int>[];
-      final closed = Completer<void>();
-      raw
-        ..listen(received.addAll, onDone: closed.complete, onError: (_) {})
-        ..write(
+      test('closes a connection that stops answering pings', () async {
+        final closed = Completer<void>();
+        final server = await _serve(
+          webSocketHandler(
+            (channel, protocol) =>
+                channel.stream.listen(null, onDone: closed.complete),
+            pingInterval: const Duration(milliseconds: 50),
+          ),
+        );
+        addTearDown(() => server.close(force: true));
+        final raw = await Socket.connect('127.0.0.1', server.port);
+        addTearDown(raw.destroy);
+        raw.write(
           'GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
           'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
         );
-      const declared = 100 << 20;
-      final before = ProcessInfo.currentRss;
-      raw.add(<int>[
-        0x81,
-        0xff,
-        for (var shift = 56; shift >= 0; shift -= 8) (declared >> shift) & 0xff,
-        0,
-        0,
-        0,
-        0,
-      ]);
-      await _flood(raw, declared, closed);
-      await closed.future.timeout(const Duration(seconds: 5));
 
-      expect(ProcessInfo.currentRss - before, lessThan(64 << 20));
-      expect(
-        latin1.decode(received).contains('message too big'),
-        isTrue,
-      );
-    });
-  });
+        await closed.future.timeout(const Duration(seconds: 5));
+      });
+
+      test('refuses an upgrade that misses or mistakes a header', () async {
+        final server = await _serve(_echo());
+        addTearDown(() => server.close(force: true));
+        const upgrade =
+            'Host: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n';
+        const key = 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n';
+
+        expect(
+          await _statusOf(
+            server,
+            'POST / HTTP/1.1\r\n$upgrade${key}Sec-WebSocket-Version: 13\r\n'
+            'Content-Length: 0\r\n\r\n',
+          ),
+          contains('404'),
+        );
+        expect(
+          await _statusOf(server, 'GET / HTTP/1.1\r\n$upgrade$key\r\n'),
+          contains('400'),
+        );
+        expect(
+          await _statusOf(
+            server,
+            'GET / HTTP/1.1\r\n$upgrade${key}Sec-WebSocket-Version: 12\r\n\r\n',
+          ),
+          contains('404'),
+        );
+        expect(
+          await _statusOf(
+            server,
+            'GET / HTTP/1.1\r\n${upgrade}Sec-WebSocket-Version: 13\r\n\r\n',
+          ),
+          contains('400'),
+        );
+      });
+
+      test('closes with 1009 a message past maxMessageBytes', () async {
+        final server = await _serve(_echo(maxMessageBytes: 1024));
+        addTearDown(() => server.close(force: true));
+        final socket = await WebSocket.connect('ws://127.0.0.1:${server.port}');
+
+        socket.add('small');
+        final replies = StreamIterator(socket);
+        expect(await replies.moveNext(), isTrue);
+        expect(replies.current, 'small');
+        socket.add('x' * 2000);
+        while (await replies.moveNext()) {}
+
+        expect(socket.closeCode, 1009);
+      });
+
+      test('cuts off a huge frame before the server holds it', () async {
+        final server = await _serve(_echo());
+        addTearDown(() => server.close(force: true));
+        final raw = await Socket.connect('127.0.0.1', server.port);
+        addTearDown(raw.destroy);
+        final received = <int>[];
+        final closed = Completer<void>();
+        raw
+          ..listen(received.addAll, onDone: closed.complete, onError: (_) {})
+          ..write(
+            'GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+            'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
+          );
+        const declared = 100 << 20;
+        final before = ProcessInfo.currentRss;
+        raw.add(<int>[
+          0x81,
+          0xff,
+          for (var shift = 56; shift >= 0; shift -= 8)
+            (declared >> shift) & 0xff,
+          0,
+          0,
+          0,
+          0,
+        ]);
+        await _flood(raw, declared, closed);
+        await closed.future.timeout(const Duration(seconds: 5));
+
+        expect(ProcessInfo.currentRss - before, lessThan(64 << 20));
+        expect(
+          latin1.decode(received).contains('message too big'),
+          isTrue,
+        );
+      });
+    },
+    skip: socketsOnShelfOnly,
+  );
 }

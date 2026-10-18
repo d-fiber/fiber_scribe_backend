@@ -35,6 +35,8 @@ import 'package:crypto/crypto.dart';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
+import '../../support/engine_mode.dart';
+
 final class _Echo extends Post<Map<String, Object?>> {
   @override
   int get maxBodyBytes => 1024;
@@ -429,32 +431,44 @@ void main() {
       await server.close(force: true);
     });
 
-    test('cuts off a body a route reads past its bodyTimeout', () async {
-      final exchange = await _rawExchange(server, [
-        _head('/slow', 100),
-        'x' * 10,
-      ]);
-
-      expect(exchange.closed, isTrue);
-      expect(exchange.elapsed, lessThan(const Duration(seconds: 3)));
-      expect(exchange.text, isNot(contains('200 OK')));
-    });
-
-    test('cuts off a body nothing reads past the default deadline', () async {
-      for (final path in ['/ignores', '/missing']) {
+    test(
+      'cuts off a body a route reads past its bodyTimeout',
+      () async {
         final exchange = await _rawExchange(server, [
-          _head(path, 100),
+          _head('/slow', 100),
           'x' * 10,
         ]);
 
-        expect(exchange.closed, isTrue, reason: path);
-        expect(
-          exchange.elapsed,
-          lessThan(const Duration(seconds: 3)),
-          reason: path,
-        );
-      }
-    });
+        expect(exchange.closed, isTrue);
+        expect(exchange.elapsed, lessThan(const Duration(seconds: 3)));
+        expect(exchange.text, isNot(contains('200 OK')));
+      },
+      skip: shelfOnly(
+        'the engine bounds a body by its route, and reads and drops what is left itself',
+      ),
+    );
+
+    test(
+      'cuts off a body nothing reads past the default deadline',
+      () async {
+        for (final path in ['/ignores', '/missing']) {
+          final exchange = await _rawExchange(server, [
+            _head(path, 100),
+            'x' * 10,
+          ]);
+
+          expect(exchange.closed, isTrue, reason: path);
+          expect(
+            exchange.elapsed,
+            lessThan(const Duration(seconds: 3)),
+            reason: path,
+          );
+        }
+      },
+      skip: shelfOnly(
+        'the engine bounds a body by its route, and reads and drops what is left itself',
+      ),
+    );
 
     test('answers a body nothing reads, and keeps the connection', () async {
       final exchange = await _rawExchange(server, [

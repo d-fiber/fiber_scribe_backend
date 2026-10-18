@@ -122,10 +122,10 @@ shelf.Request _stashed(shelf.Request request, _ContextState state) {
 /// left, and holding the text [Request.body] kept, so scribe code it hands
 /// the request back to reads it.
 ///
-/// A request the server received keeps its shelf request, which knows
-/// its connection and can be hijacked for a WebSocket; one built in memory
-/// becomes a shelf request whose body is read only when shelf code reads
-/// it.
+/// A request shelf_io received keeps its shelf request, which knows its
+/// connection and can be hijacked for a WebSocket; one built in memory or
+/// received by the engine becomes a shelf request whose body is read only
+/// when shelf code reads it, and which cannot be hijacked.
 shelf.Request _shelfRequestOf(Request request) {
   final handlerPath = request._handlerPath;
   final kept = request._keptText;
@@ -136,7 +136,8 @@ shelf.Request _shelfRequestOf(Request request) {
         path: handlerPath?.substring(received.handlerPath.length),
         context: kept == null ? null : {_requestBodyKey: kept},
       );
-    case final _MemorySource source:
+    case _MemorySource() || _EngineSource():
+      final source = request._source;
       return shelf.Request(
         source.method,
         source.requestedUri,

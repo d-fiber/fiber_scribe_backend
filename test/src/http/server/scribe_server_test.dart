@@ -39,6 +39,7 @@ import '../../capabilities/messages/smtp/support/mail_environment.dart'
 import '../../capabilities/storage/bucket/support/environment.dart'
     show createS3Buckets, s3TestUrl;
 import '../../support/clients.dart';
+import '../../support/engine_mode.dart';
 
 String _required(String name) =>
     Platform.environment[name] ?? (throw StateError('$name is not set'));
@@ -143,6 +144,7 @@ Future<Process> _launch(
       'HOME': ?Platform.environment['HOME'],
       'PUB_CACHE': ?Platform.environment['PUB_CACHE'],
       'PATH': ?Platform.environment['PATH'],
+      'SCRIBE_ENGINE': ?Platform.environment['SCRIBE_ENGINE'],
       'PORT': '$port',
       'VALKEY_URL': _required('VALKEY_TEST_URL'),
       'DATABASE_URL': _required('DATABASE_TEST_URL'),
@@ -693,8 +695,10 @@ void main() {
       final server = await _start({'ISOLATES': '4'});
 
       final isolates = {
-        for (var request = 0; request < 200; request++)
-          await server.isolateOf('/isolate'),
+        ...await Future.wait([
+          for (var request = 0; request < 200; request++)
+            server.isolateOf('/isolate'),
+        ]),
       };
 
       expect(isolates, hasLength(4));
@@ -721,8 +725,10 @@ void main() {
         'METRICS_TOKEN': _metricsToken,
       });
       final isolates = {
-        for (var request = 0; request < 40; request++)
-          await server.isolateOf('/todos'),
+        ...await Future.wait([
+          for (var request = 0; request < 40; request++)
+            server.isolateOf('/todos'),
+        ]),
       };
 
       final (status, metrics) = await server.fetch(
@@ -761,7 +767,7 @@ void main() {
         );
         request.headers
           ..set('origin', origin)
-          ..set('access-control-request-method', 'POST');
+          ..set('access-control-request-method', 'GET');
         final response = await request.close();
         await response.drain<void>();
         return response;
@@ -833,6 +839,32 @@ void main() {
       expect(await server.stop(), 0, reason: '${server.output}');
     }, timeout: _slow);
 
+    test(
+      'answers a path no route serves and a method a route does not with the '
+      'JSON of the engine',
+      () async {
+        final server = await _start({'ISOLATES': '1'});
+        final client = HttpClient();
+        addTearDown(() => client.close(force: true));
+        final post = await (await client.post(
+          '127.0.0.1',
+          server.port,
+          '/isolate',
+        )).close();
+
+        expect(await server.fetch('/a/b'), (
+          404,
+          '{"error":{"kind":"missing","message":"Route not found."}}',
+        ));
+        expect(post.statusCode, 405);
+        expect(post.headers.value('allow'), 'GET, HEAD');
+        expect(await utf8.decodeStream(post), engineMethodNotAllowed);
+        expect(await server.stop(), 0, reason: '${server.output}');
+      },
+      timeout: _slow,
+      skip: engineOnly('the routes of scribe answer these themselves'),
+    );
+
     test('serves on one isolate with ISOLATES=1', () async {
       final server = await _start({'ISOLATES': '1'});
 
@@ -845,20 +877,27 @@ void main() {
       expect(await server.stop(), 0, reason: '${server.output}');
     }, timeout: _slow);
 
-    test('serves on one isolate, with a warning, when the project binds '
-        'its port without sharing it', () async {
-      final server = await _start({'ISOLATES': '4'}, unshared: true);
+    test(
+      'serves on one isolate, with a warning, when the project binds '
+      'its port without sharing it',
+      () async {
+        final server = await _start({'ISOLATES': '4'}, unshared: true);
 
-      final isolates = {
-        for (var request = 0; request < 20; request++)
-          await server.isolateOf('/isolate'),
-      };
+        final isolates = {
+          for (var request = 0; request < 20; request++)
+            await server.isolateOf('/isolate'),
+        };
 
-      expect(isolates, hasLength(1));
-      expect(server.output.toString(), contains('without shared: true'));
-      expect(server.output.toString(), contains('"isolates":1'));
-      expect(await server.stop(), 0, reason: '${server.output}');
-    }, timeout: _slow);
+        expect(isolates, hasLength(1));
+        expect(server.output.toString(), contains('without shared: true'));
+        expect(server.output.toString(), contains('"isolates":1'));
+        expect(await server.stop(), 0, reason: '${server.output}');
+      },
+      timeout: _slow,
+      skip: shelfOnly(
+        'every isolate attaches to the engine the first started, and listen is not called',
+      ),
+    );
 
     test('finishes the requests in flight on every isolate, then exits 0 on '
         'SIGTERM', () async {

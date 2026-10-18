@@ -112,7 +112,7 @@ abstract final class MetricsHub {
   /// process as if it were the whole.
   static Future<MetricsSnapshot> gather() async {
     final hub = _hub;
-    if (hub == null) return Metrics.snapshot();
+    if (hub == null) return _withAppended(Metrics.snapshot());
     if (_isHub) return _gatherAtHub();
     final reply = ReceivePort('metrics reply');
     try {
@@ -123,9 +123,37 @@ abstract final class MetricsHub {
     }
   }
 
-  /// Closes the port of this isolate and forgets the hub, so the isolate
-  /// can end and gathers its own metrics alone from then on.
+  /// What every gathering made in this isolate, at the hub or alone, ends
+  /// with: the text of the metrics of the engine this isolate started, read
+  /// from it at each gathering, or null for nothing.
+  ///
+  /// The engine counts the requests it serves for every isolate attached
+  /// to it, so its text is read once, where it was started, and the other
+  /// isolates receive it with the snapshot of the hub. A source that
+  /// throws a [StateError], an engine already stopped, adds nothing.
+  ///
+  /// ```dart
+  /// MetricsHub.appended = server.metrics;
+  /// ```
+  static String Function()? appended;
+
+  /// [snapshot] followed by the text of [appended], when it gives one.
+  static MetricsSnapshot _withAppended(MetricsSnapshot snapshot) {
+    final source = appended;
+    if (source == null) return snapshot;
+    try {
+      return MetricsSnapshot(snapshot.families, appended: source());
+      // ignore: avoid_catching_errors
+    } on StateError {
+      return snapshot;
+    }
+  }
+
+  /// Closes the port of this isolate and forgets the hub and [appended],
+  /// so the isolate can end and gathers its own metrics alone
+  /// from then on.
   static void close() {
+    appended = null;
     _inbox?.close();
     _inbox = null;
     _hub = null;
@@ -161,7 +189,9 @@ abstract final class MetricsHub {
     for (var index = 0; index < members.length; index++) {
       if (answers[index] == null) _members.remove(members[index]);
     }
-    return MetricsSnapshot.merge([Metrics.snapshot(), ...answers.nonNulls]);
+    return _withAppended(
+      MetricsSnapshot.merge([Metrics.snapshot(), ...answers.nonNulls]),
+    );
   }
 
   /// The snapshot [member] sends back, or null when it does not within

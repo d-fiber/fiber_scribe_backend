@@ -31,9 +31,10 @@
 ///
 /// A request and a response hold what they carry in representations of
 /// scribe's own, private, so a project writes its routes against scribe
-/// alone, whatever server writes the messages: shelf_io still serves them,
-/// and only the boundary with it (`server/serve.dart`,
-/// `server/shelf_bridge.dart`) touches shelf. The parts share those private
+/// alone, whatever server writes the messages: shelf_io serves them by
+/// default, the engine of `scribe/core/` with `SCRIBE_ENGINE=1`, and only
+/// the boundary with each (`server/serve.dart`, `server/shelf_bridge.dart`,
+/// `server/engine_bridge.dart`, `server/engine_serve.dart`) touches it. The parts share those private
 /// fields, which is why they form a single library: a router rewrites the
 /// path of a request, a cascade reads the status of a response, and
 /// neither is something a route should do.
@@ -47,6 +48,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:engine/engine.dart' as engine;
 import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 import 'package:scribe/src/capabilities/realtime/realtime_capability.dart';
@@ -112,6 +114,8 @@ part 'routing/route.dart';
 part 'routing/route_pattern.dart';
 part 'routing/route_table.dart';
 part 'routing/router.dart';
+part 'server/engine_bridge.dart';
+part 'server/engine_serve.dart';
 part 'server/serve.dart';
 part 'server/shelf_bridge.dart';
 

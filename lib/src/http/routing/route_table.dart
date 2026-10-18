@@ -116,6 +116,42 @@ final class ScribeRoute {
     endpoints.call,
     (inner, wrap) => wrap(inner),
   );
+
+  /// The response of this route to [context], whose path [routingPath]
+  /// gave the parameters [values], in the order of the pattern's names:
+  /// [RouteTable] matches them in Dart, the engine hands them over.
+  ///
+  /// The request is moved below [folder], as a mounted router moved it,
+  /// so that [Request.url] starts after the folder; the values of the
+  /// folder's parameters join [RequestContext.mountedParams], and the
+  /// others are [Request.params].
+  Future<Response> _answer(
+    RequestContext context,
+    List<String> values,
+    String routingPath,
+  ) async {
+    final names = _pattern.names;
+    final own = <String, String>{};
+    final mounted = <String, String>{};
+    for (var index = 0; index < names.length; index++) {
+      final name = names[index];
+      (_folderNames.contains(name) ? mounted : own)[name] = values[index];
+    }
+    final request = context.request;
+    final moved = _folderSegments == 0
+        ? request._routedWith(own)
+        : request._mountedAt(
+            request.uri.path.length -
+                routingPath.length +
+                RouteTable._folderLength(routingPath, _folderSegments),
+            own,
+          );
+    final state = mounted.isEmpty
+        ? context._state.withParams(own)
+        : context._state.mountedWith(own, mounted);
+    MatchedRoute._current?._matched(pattern);
+    return _handler(RequestContext._sharing(moved, state));
+  }
 }
 
 /// The handler of a project's routes: the first [ScribeRoute] whose pattern
@@ -176,50 +212,14 @@ final class RouteTable {
     }
     final path = request._routingPath;
     if (_literal[path] case final route?) {
-      return _answer(route, context, const [], path);
+      return route._answer(context, const [], path);
     }
     for (final route in _dynamic) {
       if (route._pattern.match(path) case final values?) {
-        return _answer(route, context, values, path);
+        return route._answer(context, values, path);
       }
     }
     return Router.routeNotFound;
-  }
-
-  /// The response of [route] to [context], whose path [routingPath] gave
-  /// the parameters [values].
-  ///
-  /// The request is moved below the folder of the route, as a mounted
-  /// router moved it, so that [Request.url] starts after the folder; the
-  /// values of the folder's parameters join [RequestContext.mountedParams],
-  /// and the others are [Request.params].
-  Future<Response> _answer(
-    ScribeRoute route,
-    RequestContext context,
-    List<String> values,
-    String routingPath,
-  ) async {
-    final names = route._pattern.names;
-    final own = <String, String>{};
-    final mounted = <String, String>{};
-    for (var index = 0; index < names.length; index++) {
-      final name = names[index];
-      (route._folderNames.contains(name) ? mounted : own)[name] = values[index];
-    }
-    final request = context.request;
-    final moved = route._folderSegments == 0
-        ? request._routedWith(own)
-        : request._mountedAt(
-            request.uri.path.length -
-                routingPath.length +
-                _folderLength(routingPath, route._folderSegments),
-            own,
-          );
-    final state = mounted.isEmpty
-        ? context._state.withParams(own)
-        : context._state.mountedWith(own, mounted);
-    MatchedRoute._current?._matched(route.pattern);
-    return route._handler(RequestContext._sharing(moved, state));
   }
 
   /// The length of the first [segments] segments of [path], its leading
