@@ -131,7 +131,7 @@ Future<void> _handle(
 ///
 /// shelf_io drops the `Transfer-Encoding` header of the requests it hands
 /// over, so a chunked body, which has no `Content-Length` either, looks
-/// like no body at all ([_carriesBody]): a client that sends one a chunk
+/// like no body at all (`_ShelfSource.carriesBody`): a client that sends one a chunk
 /// at a time, to a `GET` say, would hold its connection while dart:io
 /// drains it without bound. Only a chunked request pays for the zone.
 final _chunkedKey = Object();
@@ -214,7 +214,8 @@ shelf.Handler _answering(Handler handler, _RequestGate gate) {
         () => _checked(shelfHandler, request),
         zoneValues: {_slotKey: slot},
       );
-      if (Request._(request)._discardUnread() case final reading?) {
+      if (Request._(_ShelfSource(request))._discardUnread()
+          case final reading?) {
         await reading;
       }
       return response;
@@ -304,9 +305,13 @@ Future<shelf.Response> _checked(
     return _sendable(response);
   } on shelf.HijackException catch (error, stackTrace) {
     if (!request.canHijack) rethrow;
-    return failedRequest(Request._(request), error, stackTrace)._response;
+    return _shelfResponseOf(
+      failedRequest(Request._(_ShelfSource(request)), error, stackTrace),
+    );
   } on Object catch (error, stackTrace) {
-    return failedRequest(Request._(request), error, stackTrace)._response;
+    return _shelfResponseOf(
+      failedRequest(Request._(_ShelfSource(request)), error, stackTrace),
+    );
   }
 }
 
@@ -323,7 +328,7 @@ Future<shelf.Response> _checked(
 /// refuses would spend on it what the cap is there to save. A request
 /// without a body, every `GET` in practice, keeps its connection.
 void _leaveUnread(shelf.Request request) {
-  if (_carriesBody(request)) {
+  if (_ShelfSource(request).carriesBody) {
     request.read().listen(null, onError: (Object _) {});
   }
 }
@@ -472,7 +477,7 @@ const _serveLog = Logger('http');
 Response failedRequest(Request request, Object error, StackTrace stackTrace) {
   _serveLog.error(
     'a handler failed, answered 500',
-    fields: {'method': request._request.method, 'path': request.uri.path},
+    fields: {'method': request._source.method, 'path': request.uri.path},
     error: error,
     stackTrace: stackTrace,
   );

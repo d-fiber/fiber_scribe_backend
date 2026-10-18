@@ -73,7 +73,7 @@ class Router {
   static final Response routeNotFound = _FixedResponse(
     HttpStatus.notFound,
     'Route not found',
-    context: {_routeNotFoundKey: true},
+    routeNotFound: true,
   );
 
   /// The 405 response a router answers for a method outside [HttpMethod],

@@ -146,8 +146,7 @@ final class _IdempotencyLedger {
     if (request._keptText case final kept?) {
       return ('${sha256.convert(utf8.encode(await kept.future))}', context);
     }
-    if (!_carriesBody(request._request) ||
-        (Request._taken[request._request] ?? false)) {
+    if (!request._source.carriesBody || request._source.bodyTaken) {
       return ('${sha256.convert(const [])}', context);
     }
     final maxBytes = request._maxBodyBytes ?? Request.defaultMaxBodyBytes;

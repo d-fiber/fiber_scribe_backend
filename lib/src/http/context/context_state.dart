@@ -34,11 +34,10 @@ part of '../runtime.dart';
 /// values middleware provided.
 ///
 /// It is immutable and shared: a route, a mount or a [RequestContext.provide]
-/// makes a new state that points at the old one, instead of copying the
-/// context map of the shelf request, which the server would otherwise do
+/// makes a new state that points at the old one, instead of copying a map
 /// several times per request. The state only enters the shelf context when
-/// a request crosses into shelf code, with [stash], and comes back out with
-/// [_ContextState.of].
+/// a request crosses into shelf code (`_stashed`), and comes back out with
+/// `_stateOf`.
 final class _ContextState {
   /// The state of the given parts.
   const _ContextState({
@@ -46,16 +45,6 @@ final class _ContextState {
     this.mountedParams = const {},
     this.provided,
   });
-
-  /// The state a request carries in its shelf context, set by [stash], or
-  /// an empty state for a request that comes straight from the server.
-  factory _ContextState.of(shelf.Request request) {
-    final stashed = request.context[_stateKey];
-    return stashed is _ContextState ? stashed : const _ContextState();
-  }
-
-  /// The key of the shelf context under which [stash] puts the state.
-  static const _stateKey = 'scribe/state';
 
   /// The parameters the innermost route captured, by name.
   final Map<String, String> params;
@@ -105,13 +94,6 @@ final class _ContextState {
       if (link.type == T) return link.create;
     }
     return null;
-  }
-
-  /// The shelf [request] carrying this state, for shelf code that hands it
-  /// back to scribe code, and the route parameters under the key
-  /// `package:shelf_router` uses, for shelf code that reads them.
-  shelf.Request stash(shelf.Request request) {
-    return request.change(context: {_stateKey: this, _routeParamsKey: params});
   }
 }
 

@@ -61,15 +61,6 @@ part of '../runtime.dart';
 /// }
 /// ```
 class RequestContext<T extends Object?> {
-  /// A context for the shelf [request] that shelf_io or shelf code handed
-  /// over, with the state it carries, if any.
-  RequestContext._(shelf.Request request)
-    : this._with(request, _ContextState.of(request));
-
-  /// A context for the shelf [request] with [_state].
-  RequestContext._with(shelf.Request request, this._state)
-    : request = Request._(request, _state.params);
-
   /// A context for [request] itself with [_state], whose parameters are
   /// the ones [request] already carries.
   RequestContext._sharing(this.request, this._state);

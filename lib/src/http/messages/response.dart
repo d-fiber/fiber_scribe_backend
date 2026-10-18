@@ -39,6 +39,11 @@ part of '../runtime.dart';
 /// [copyWith]. A test mocking a route's collaborators may also implement
 /// it, which is why it stays open.
 ///
+/// scribe holds the status, the headers, each with all its values, and the
+/// body itself, bytes known in advance or a stream; the server it is sent
+/// through writes them as they are, announcing the length of a body whose
+/// bytes are known.
+///
 /// ```dart
 /// Response onRequest(RequestContext context) {
 ///   return Response.json(statusCode: 201, body: {'id': 42});
@@ -56,14 +61,7 @@ class Response with _MessageBody implements Result<Never> {
     String? body,
     Map<String, Object>? headers,
     Encoding? encoding,
-  }) : this._(
-         shelf.Response(
-           statusCode,
-           body: body,
-           headers: headers,
-           encoding: encoding,
-         ),
-       );
+  }) : this._(statusCode, _Body(body, encoding), _expandedHeaders(headers));
 
   /// A response whose [body] is sent as its chunks arrive.
   ///
@@ -77,14 +75,10 @@ class Response with _MessageBody implements Result<Never> {
     Map<String, Object>? headers,
     bool bufferOutput = true,
   }) : this._(
-         shelf.Response(
-           statusCode,
-           body: body,
-           headers: headers,
-           context: bufferOutput
-               ? null
-               : {Response.shelfBufferOutputContextKey: false},
-         ),
+         statusCode,
+         _Body(body),
+         _expandedHeaders(headers),
+         bufferOutput: bufferOutput,
        );
 
   /// A response with the bytes of [body].
@@ -92,7 +86,7 @@ class Response with _MessageBody implements Result<Never> {
     int statusCode = 200,
     List<int>? body,
     Map<String, Object>? headers,
-  }) : this._(shelf.Response(statusCode, body: body, headers: headers));
+  }) : this._(statusCode, _Body(body), _expandedHeaders(headers));
 
   /// A response with [body] encoded as JSON, an empty object by default.
   ///
@@ -107,7 +101,7 @@ class Response with _MessageBody implements Result<Never> {
     int statusCode = 200,
     Object? body = const <String, Object?>{},
     Map<String, Object> headers = const <String, Object>{},
-  }) : this._(_jsonResponse(statusCode, body, headers));
+  }) : this._(statusCode, _jsonBody(body, headers), _jsonHeaders(headers));
 
   /// A 301 response that sends the client to [location], set as the
   /// `Location` header.
@@ -123,37 +117,53 @@ class Response with _MessageBody implements Result<Never> {
          encoding: encoding,
        );
 
-  /// A response around the shelf [_response].
-  Response._(this._response);
+  /// A response of [statusCode] with [body] and [headers], completed with
+  /// what the body tells of itself ([_framed]), written at once unless
+  /// [_bufferOutput] is false.
+  ///
+  /// [_routeNotFound] marks [Router.routeNotFound] and its copies, and
+  /// [_shelfContext] holds what a response built by shelf code carried for
+  /// shelf_io, handed back to it as it was. Throws an [ArgumentError] for a
+  /// status under 100.
+  Response._(
+    this.statusCode,
+    _Body body,
+    Map<String, List<String>>? headers, {
+    bool bufferOutput = true,
+    bool routeNotFound = false,
+    Map<String, Object> shelfContext = const {},
+  }) : _body = body,
+       _headers = _framed(headers, body),
+       _bufferOutput = bufferOutput,
+       _routeNotFound = routeNotFound,
+       _shelfContext = shelfContext {
+    if (statusCode < 100) {
+      throw ArgumentError('Invalid status code: $statusCode.');
+    }
+  }
 
-  /// The shelf response of [Response.json], encoded to UTF-8 bytes in one
+  /// The body of [Response.json], [body] encoded to UTF-8 bytes in one
   /// pass by [_jsonUtf8].
   ///
-  /// `jsonEncode` builds a string that shelf then encodes to bytes, a
-  /// second pass over every reply; writing the bytes directly gives the
-  /// same bytes in about 40 % less time for a page of a hundred items. The
+  /// `jsonEncode` builds a string that is then encoded to bytes, a second
+  /// pass over every reply; writing the bytes directly gives the same
+  /// bytes in about 40 % less time for a page of a hundred items. The
   /// string path stays only when [headers] set their own content type, so
-  /// that shelf still adds its charset there.
-  static shelf.Response _jsonResponse(
-    int statusCode,
-    Object? body,
-    Map<String, Object> headers,
-  ) {
-    if (_namesContentType(headers)) {
-      return shelf.Response(
-        statusCode,
-        body: body == null ? null : jsonEncode(body),
-        headers: headers,
-      );
-    }
-    return shelf.Response(
-      statusCode,
-      body: body == null ? null : _jsonUtf8.convert(body),
-      headers: {
-        HttpHeaders.contentTypeHeader: ContentType.json.value,
-        ...headers,
-      },
-    );
+  /// that its charset is still added there.
+  static _Body _jsonBody(Object? body, Map<String, Object> headers) {
+    if (body == null) return _Body(null);
+    if (_namesContentType(headers)) return _Body(jsonEncode(body));
+    return _Body(_jsonUtf8.convert(body));
+  }
+
+  /// The headers of [Response.json]: [headers], with the content type of
+  /// JSON first unless they set their own.
+  static Map<String, List<String>>? _jsonHeaders(Map<String, Object> headers) {
+    if (_namesContentType(headers)) return _expandedHeaders(headers);
+    return _expandedHeaders({
+      HttpHeaders.contentTypeHeader: ContentType.json.value,
+      ...headers,
+    });
   }
 
   /// The encoder of JSON straight to UTF-8 bytes, shared by every reply.
@@ -165,70 +175,103 @@ class Response with _MessageBody implements Result<Never> {
   Response toResponse() => this;
 
   /// The key of the shelf response context that shelf_io reads to decide
-  /// whether to buffer what it writes.
+  /// whether to buffer what it writes, set in [context] when
+  /// [Response.stream] was told not to buffer.
   @visibleForTesting
   static const shelfBufferOutputContextKey = 'shelf.io.buffer_output';
 
-  /// The key of the shelf context that holds the body once [body] read it.
-  static const _responseBodyKey = 'scribe.response.body';
+  /// The body of this response, read once.
+  final _Body _body;
 
-  /// The shelf response this one wraps.
-  ///
-  /// [body] replaces it with a copy that remembers the text it read, which
-  /// is why it is not final.
-  shelf.Response _response;
+  /// The headers of this response, its length among them when its body
+  /// knows it.
+  final _Headers _headers;
 
-  @override
-  Stream<List<int>> _readBody() => _response.read();
-
-  @override
-  Future<String> _readBodyText() => _response.readAsString();
-
-  /// The text an earlier [body] kept in the context of the wrapped
-  /// response, which a copy made by [copyWith] keeps too.
-  @override
-  Completer<String>? get _kept =>
-      _response.context[_responseBodyKey] as Completer<String>?;
-
-  @override
-  void _keepBody(Completer<String> body) {
-    _response = _response.change(context: {_responseBodyKey: body});
-  }
+  /// Whether the server may buffer what it writes of the body, false for a
+  /// stream whose chunks must go out as they come.
+  final bool _bufferOutput;
 
   /// Whether this response is [Router.routeNotFound] or a copy of it, which
   /// an enclosing router answers by trying its next route.
-  bool get _isRouteNotFound => _response.context[_routeNotFoundKey] == true;
+  final bool _routeNotFound;
+
+  /// What a response built by shelf code carried in its context for
+  /// shelf_io, handed back to shelf as it was; empty for a response scribe
+  /// built.
+  final Map<String, Object> _shelfContext;
+
+  /// The text [body] read and keeps, null before the first read; a copy
+  /// with the same body keeps it too.
+  Completer<String>? _keptText;
+
+  @override
+  Stream<List<int>> _readBody() => _body.read();
+
+  @override
+  Future<String> _readBodyText() =>
+      (_charsetOf(headers) ?? utf8).decodeStream(_body.read());
+
+  @override
+  Completer<String>? get _kept => _keptText;
+
+  @override
+  void _keepBody(Completer<String> body) => _keptText = body;
+
+  /// Whether this response is [Router.routeNotFound] or a copy of it, which
+  /// an enclosing router answers by trying its next route.
+  bool get _isRouteNotFound => _routeNotFound;
 
   /// The status code of this response.
-  int get statusCode => _response.statusCode;
+  final int statusCode;
 
-  /// The headers of this response, with case-insensitive names.
+  /// The headers of this response, with case-insensitive names, and values
+  /// of a repeated header joined by commas.
   ///
   /// The map cannot be modified; [copyWith] makes a response with other
   /// headers.
   @override
-  Map<String, String> get headers => _response.headers;
+  Map<String, String> get headers => _headers.single;
 
-  /// What middleware attached to this response for the server, such as
-  /// [shelfBufferOutputContextKey]. It cannot be modified.
+  /// What this response asks of a shelf server: [shelfBufferOutputContextKey]
+  /// set to false for a stream that must not be buffered, and what shelf
+  /// code that built it attached. It cannot be modified.
   @visibleForTesting
-  Map<String, Object> get context => _response.context;
+  Map<String, Object> get context => UnmodifiableMapView({
+    ..._shelfContext,
+    if (!_bufferOutput) shelfBufferOutputContextKey: false,
+  });
 
   /// A copy of this response with [headers] added or replaced, or another
-  /// [body]. A header set to null is removed.
+  /// [body]. A header set to null is removed, whatever the case of its
+  /// name.
   ///
   /// A copy with another [body] forgets the text [body] kept, so a
   /// middleware that reads the body and rewrites it hands the new text to
-  /// whoever reads it next.
+  /// whoever reads it next. A copy with the same body shares it, so it can
+  /// be read once between the two, and keeps the text it kept.
   Response copyWith({Map<String, Object?>? headers, Object? body}) {
-    return Response._(
-      _response.change(
-        headers: headers,
-        body: body,
-        context: body == null ? null : {_responseBodyKey: null},
-      ),
+    final copy = Response._(
+      statusCode,
+      body == null ? _body : _Body(body),
+      _changedHeaders(_headers, headers),
+      bufferOutput: _bufferOutput,
+      routeNotFound: _routeNotFound,
+      shelfContext: _shelfContext,
     );
+    if (body == null) copy._keptText = _keptText;
+    return copy;
   }
+
+  /// A copy of this response without its body, and with every header it
+  /// has, `Content-Length` included when it set one.
+  Response _withoutBody() => Response._(
+    statusCode,
+    _Body.unannounced(),
+    _headers,
+    bufferOutput: _bufferOutput,
+    routeNotFound: _routeNotFound,
+    shelfContext: _shelfContext,
+  );
 
   /// Whether [headers] set a content type, whatever the case of its name.
   static bool _namesContentType(Map<String, Object> headers) {
@@ -241,19 +284,16 @@ class Response with _MessageBody implements Result<Never> {
 /// A response that one instance answers many requests with, such as
 /// [Router.routeNotFound].
 ///
-/// A shelf body is a stream that can be read once, so a response kept in a
-/// static field gives each reader a fresh body built from [_text]
-/// instead of the stream the first reader drained.
+/// A body can be read once, so a response kept in a static field gives
+/// each reader a fresh body built from [_textBytes] instead of the one the
+/// first reader drained; its status and headers are the ones built once.
 final class _FixedResponse extends Response {
-  /// A response with [statusCode] and the text [message] as its body, and
-  /// [context] for the server and the routers.
-  _FixedResponse(
-    int statusCode,
-    String message, {
-    Map<String, Object>? context,
-  }) : _text = message,
-       _textBytes = utf8.encode(message),
-       super._(shelf.Response(statusCode, body: message, context: context));
+  /// A response with [statusCode] and the text [message] as its body,
+  /// marked as [Router.routeNotFound] when [routeNotFound] is true.
+  _FixedResponse(int statusCode, String message, {super.routeNotFound})
+    : _text = message,
+      _textBytes = utf8.encode(message),
+      super._(statusCode, _Body(message), null);
 
   /// The text this response always carries.
   final String _text;
@@ -261,28 +301,9 @@ final class _FixedResponse extends Response {
   /// [_text] encoded once, in UTF-8.
   final List<int> _textBytes;
 
-  /// The wrapped response with a body no one has read yet.
-  ///
-  /// Each read builds a shelf response, so the members that do not touch
-  /// the body, [statusCode], [headers], [context] and [_isRouteNotFound],
-  /// read the one built once instead: a router asks [_isRouteNotFound] of
-  /// every mount that found nothing, and a [Cascade] the [statusCode] of
-  /// every response that falls through.
+  /// A body no one has read yet, for each reader.
   @override
-  shelf.Response get _response => super._response.change(body: _textBytes);
-
-  @override
-  int get statusCode => super._response.statusCode;
-
-  @override
-  Map<String, String> get headers => super._response.headers;
-
-  @override
-  Map<String, Object> get context => super._response.context;
-
-  @override
-  bool get _isRouteNotFound =>
-      super._response.context[_routeNotFoundKey] == true;
+  _Body get _body => _Body(_textBytes);
 
   @override
   Stream<List<int>> bytes() => Stream.value(_textBytes);
@@ -303,7 +324,7 @@ final class _FixedResponse extends Response {
 ///
 /// A handler that answers most requests the same way, such as the static
 /// files answering 404 to every path that is a route, keeps one rather
-/// than building a shelf response, its body encoded, for each request.
+/// than building a response, its body encoded, for each request.
 ///
 /// ```dart
 /// final notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
@@ -316,13 +337,8 @@ Response sharedResponse(int statusCode, String message) =>
 /// would send among them, and no body.
 ///
 /// RFC 9110 lets a `HEAD` announce a `Content-Length` only when it is the
-/// one GET would send. A response that declares one keeps it, which shelf
-/// takes as an explicit length for the empty body; one that declares none,
-/// a stream, is marked chunked so that shelf adds no length of zero, and
-/// dart:io sends no body for a `HEAD` and never reads the stream.
-Response _headOf(Response response) => response.copyWith(
-  headers: response.headers.containsKey(HttpHeaders.contentLengthHeader)
-      ? const <String, Object?>{}
-      : {HttpHeaders.transferEncodingHeader: 'chunked'},
-  body: <int>[],
-);
+/// one GET would send. A response that declares one keeps it; one that
+/// declares none, a stream, gets none, and no `Transfer-Encoding` either:
+/// framing is the business of the server that writes the response, which
+/// sends no body for a `HEAD` whatever the headers say.
+Response _headOf(Response response) => response._withoutBody();

@@ -51,8 +51,9 @@ ${HttpMethod.values.map((method) => method.value).join(', ')}.''';
 
 /// An HTTP request, as a route reads it.
 ///
-/// It wraps the shelf request a server or a router handed over, and adds
-/// what a route needs on top: the [method] as an [HttpMethod], the path
+/// It reads the message a server received or a test built from its source
+/// (`_RequestSource`), and adds what a route needs on top: the [method]
+/// as an [HttpMethod], the path
 /// parameters a router captured, and a body that can be read as text,
 /// JSON or a form more than once. A route receives it through
 /// [RequestContext.request]; a test builds one with a constructor and
@@ -78,7 +79,7 @@ class Request with _MessageBody {
     Object? body,
     Encoding? encoding,
   }) : this._(
-         shelf.Request(
+         _MemorySource(
            method,
            uri,
            headers: headers,
@@ -157,46 +158,37 @@ class Request with _MessageBody {
          encoding: encoding,
        );
 
-  /// A request around the shelf [_request], whose route captured
-  /// [_params], and which every [Router.mount] above it moved to
-  /// [_handlerPath].
-  Request._(this._request, [this._params = const {}, this._handlerPath]);
+  /// A request read from [_source], whose route captured [_params], and
+  /// which every [Router.mount] above it moved to [_handlerPath].
+  Request._(this._source, [this._params = const {}, this._handlerPath]);
 
   /// The parameters the innermost route captured, by name.
   final Map<String, String> _params;
 
   /// The part of the requested path the mounts above this request took,
-  /// as shelf writes a handler path, such as `/users/` or `/users`, or
-  /// null when it is the one of [_request].
+  /// written as shelf writes a handler path, such as `/users/` or
+  /// `/users`, or null when it is the one of [_source].
   ///
-  /// Building a shelf request computes and checks its URL and copies its
-  /// headers, about a microsecond, and the server scribe generates mounts
-  /// every folder of `routes/` and tries them in turn; so a mount builds
-  /// none, it notes the path here, and [url], [_routingPath] and
-  /// [_shelfRequest] read it.
+  /// A mount does not build a request of its own, which would copy the
+  /// headers of the source: it notes the path here, and [url],
+  /// [_routingPath] and the request shelf code receives read it.
   final String? _handlerPath;
 
-  /// The [url] a mount computed, kept once read.
-  Uri? _mountedUrl;
+  /// The [url] of this request, kept once read.
+  Uri? _url;
 
-  /// The key of the shelf context that holds the body once [body] read it,
-  /// for the shelf code that hands the request back to scribe.
-  static const _requestBodyKey = 'scribe.request.body';
-
-  /// The shelf request this one wraps.
-  final shelf.Request _request;
+  /// What this request reads of the message the client sent.
+  final _RequestSource _source;
 
   /// The text [body] read and keeps, null before the first read.
   ///
-  /// It lives here rather than in the context of [_request], which would
-  /// mean building a shelf request for every body read; the requests a
-  /// router derives from this one carry it, and so does [_shelfRequest],
-  /// in the context of the shelf request it builds.
+  /// The requests a router derives from this one carry it, and so does the
+  /// request shelf code receives (`_shelfRequestOf`), so that shelf code
+  /// which hands the request back to scribe leaves it readable.
   Completer<String>? _keptText;
 
   @override
-  Completer<String>? get _kept =>
-      _keptText ?? _request.context[_requestBodyKey] as Completer<String>?;
+  Completer<String>? get _kept => _keptText ?? _source.keptText;
 
   /// The largest body a read of a request may take before an endpoint
   /// sets its own bound, 16 MiB unless a project changes it.
@@ -248,8 +240,8 @@ class Request with _MessageBody {
 
   /// The body within [_maxBodyBytes] and [_bodyTimeout], as its bytes
   /// arrive: refused at once when the declared `Content-Length` is over the
-  /// bound, and counted as it arrives otherwise, since a shelf middleware
-  /// may have replaced the body and left the length it declared.
+  /// bound, and counted as it arrives otherwise, since a middleware may have
+  /// replaced the body and left the length it declared.
   @override
   Stream<List<int>> _readBody() {
     final maxBytes = _maxBodyBytes ?? defaultMaxBodyBytes;
@@ -274,25 +266,12 @@ class Request with _MessageBody {
   /// Whether the `Content-Length` this request declares is over
   /// [maxBytes], which refuses it before a byte is read.
   bool _declaredOver(int maxBytes) {
-    final length = _request.contentLength;
+    final length = _source.contentLength;
     return length != null && length > maxBytes;
   }
 
-  /// The shelf requests whose body [_takeBody] handed out, so that
-  /// [_discardUnread] knows it was read without asking shelf, which only
-  /// tells by throwing a [StateError], about two microseconds.
-  ///
-  /// The requests a router derives from this one wrap the same shelf
-  /// request, so a body a route read is marked for the request
-  /// `requestScope` holds; a read that went through shelf code, on another
-  /// shelf request, is found by the [StateError].
-  static final _taken = Expando<bool>('scribe.request.bodyTaken');
-
-  /// The body of [_request], marked as read in [_taken].
-  Stream<List<int>> _takeBody() {
-    _taken[_request] = true;
-    return _request.read();
-  }
+  /// The body of [_source], which then knows it was handed out.
+  Stream<List<int>> _takeBody() => _source.read();
 
   /// Reads and drops what is left of the body when nothing read it,
   /// within [_maxBodyBytes] and [_bodyTimeout]: the reading, which
@@ -312,12 +291,12 @@ class Request with _MessageBody {
   /// A body declared over the bound is not waited for: the response goes
   /// at once, and dart:io closes the connection after it, since the body
   /// was not read whole. A request without a body, every `GET` in
-  /// practice, costs two header lookups. shelf says that the body was read
-  /// only by refusing a second read with a [StateError], which is why it
-  /// is caught.
+  /// practice, costs two header lookups. A body that code outside scribe
+  /// read, shelf code that held the request, shows only as a [StateError]
+  /// on a second read, which is why it is caught.
   Future<void>? _discardUnread() {
-    if (!_carriesBody(_request)) return null;
-    if (_taken[_request] ?? false) return null;
+    if (!_source.carriesBody) return null;
+    if (_source.bodyTaken) return null;
     final Stream<List<int>> rest;
     try {
       rest = _takeBody();
@@ -340,11 +319,9 @@ class Request with _MessageBody {
   /// The connection this request arrived on: the remote address and port,
   /// and the local port.
   ///
-  /// Only a request served by shelf_io has one; reading it on a request
+  /// Only a request a server received has one; reading it on a request
   /// built by a test throws.
-  HttpConnectionInfo get connectionInfo {
-    return _request.context['shelf.io.connection_info']! as HttpConnectionInfo;
-  }
+  HttpConnectionInfo get connectionInfo => _source.connectionInfo!;
 
   /// The part of the requested URL that the current handler sees: the path
   /// after every mount prefix, without its leading slash, and the query.
@@ -352,11 +329,11 @@ class Request with _MessageBody {
   /// For `GET /users/42?full=true` reaching a router mounted at `/users`,
   /// this is `42?full=true`.
   Uri get url {
-    final handlerPath = _handlerPath;
-    if (handlerPath == null) return _request.url;
-    final requested = _request.requestedUri;
-    return _mountedUrl ??= Uri(
-      path: requested.path.substring(handlerPath.length),
+    final requested = _source.requestedUri;
+    return _url ??= Uri(
+      path: requested.path.substring(
+        (_handlerPath ?? _source.handlerPath).length,
+      ),
       query: requested.query,
     );
   }
@@ -373,24 +350,10 @@ class Request with _MessageBody {
   /// request._routingPath; // /42
   /// ```
   String get _routingPath {
-    final path = _request.requestedUri.path;
-    final handlerPath = _handlerPath ?? _request.handlerPath;
+    final path = _source.requestedUri.path;
+    final handlerPath = _handlerPath ?? _source.handlerPath;
     if (handlerPath.length >= path.length) return '/';
     return path.substring(handlerPath.length - 1);
-  }
-
-  /// This request as shelf code reads it: [_request] moved to
-  /// [_handlerPath] when a mount took part of its path, so its `url` and
-  /// `handlerPath` are the ones the mounts left, and holding the text
-  /// [body] kept, so scribe code it hands the request back to reads it.
-  shelf.Request get _shelfRequest {
-    final handlerPath = _handlerPath;
-    final kept = _keptText;
-    if (handlerPath == null && kept == null) return _request;
-    return _request.change(
-      path: handlerPath?.substring(_request.handlerPath.length),
-      context: kept == null ? null : {_requestBodyKey: kept},
-    );
   }
 
   /// This request with [bytes], its body read whole, as a body to read
@@ -401,14 +364,14 @@ class Request with _MessageBody {
   /// say, hands the route this copy, since the body of this one can be
   /// read only once.
   Request _withBody(List<int> bytes) =>
-      Request._(_shelfRequest.change(body: bytes), _params)
+      Request._(_source.changed(body: bytes), _params, _handlerPath)
         .._maxBodyBytes = _maxBodyBytes
         .._bodyTimeout = _bodyTimeout;
 
   /// This request with the [params] of a route, still under the mounts
   /// above it, with the text [body] kept.
   Request _routedWith(Map<String, String> params) =>
-      Request._(_request, params, _handlerPath).._keptText = _keptText;
+      Request._(_source, params, _handlerPath).._keptText = _keptText;
 
   /// This request inside a mount that took the requested path up to
   /// [length], with [params] as the parameters of its pattern.
@@ -417,17 +380,34 @@ class Request with _MessageBody {
   /// unless it is the whole requested path. The text [body] kept goes
   /// along.
   Request _mountedAt(int length, Map<String, String> params) {
-    final path = _request.requestedUri.path;
-    final taken = path.substring(0, length);
+    final path = _source.requestedUri.path;
+    return Request._(
+      _source,
+      params,
+      _handlerPathOf(path, path.substring(0, length)),
+    ).._keptText = _keptText;
+  }
+
+  /// [taken], the part of the requested [path] a mount or a copy took, as
+  /// a handler path: with a slash at its end unless it is the whole path.
+  ///
+  /// Throws an [ArgumentError] when [taken] is not a prefix of [path].
+  static String _handlerPathOf(String path, String taken) {
     final handlerPath = taken.length == path.length || taken.endsWith('/')
         ? taken
         : '$taken/';
-    return Request._(_request, params, handlerPath).._keptText = _keptText;
+    if (!path.startsWith(handlerPath)) {
+      throw ArgumentError(
+        'handlerPath "$handlerPath" must be a prefix of requestedUri path '
+        '"$path"',
+      );
+    }
+    return handlerPath;
   }
 
   /// The URL the client requested, whole, whatever mount the request went
   /// through.
-  Uri get uri => _request.requestedUri;
+  Uri get uri => _source.requestedUri;
 
   /// The headers of this request, with case-insensitive names, and values
   /// of a repeated header joined by commas.
@@ -435,7 +415,7 @@ class Request with _MessageBody {
   /// The map cannot be modified; [copyWith] makes a request with other
   /// headers.
   @override
-  Map<String, String> get headers => _request.headers;
+  Map<String, String> get headers => _source.headers;
 
   /// The method of this request.
   ///
@@ -443,11 +423,11 @@ class Request with _MessageBody {
   /// `TRACE`; a [Router] answers those with 405 before any route reads
   /// this.
   HttpMethod get method {
-    return _supportedMethod ?? (throw _UnsupportedHttpMethod(_request.method));
+    return _supportedMethod ?? (throw _UnsupportedHttpMethod(_source.method));
   }
 
   /// The method of this request, or null when it is outside [HttpMethod].
-  HttpMethod? get _supportedMethod => HttpMethod.tryParse(_request.method);
+  HttpMethod? get _supportedMethod => HttpMethod.tryParse(_source.method);
 
   /// The path parameters the innermost [Router] captured, by name, empty
   /// when it captured none.
@@ -461,41 +441,39 @@ class Request with _MessageBody {
   /// A copy of this request with [headers] added or replaced, the mount
   /// prefix moved to [path], or another [body].
   ///
-  /// A header set to null is removed. [path] must be a prefix of [url], as
-  /// in shelf: the part it names moves out of [url]. A copy with another
-  /// [body] forgets the text [body] kept, and the bound and the deadline
-  /// the endpoint set on the body of this one; a copy with the same body
-  /// keeps all three.
+  /// A header set to null is removed, whatever the case of its name.
+  /// [path] must be a prefix of [url]: the part it names moves out of
+  /// [url], and an [ArgumentError] says when it is not one. A copy with
+  /// another [body] forgets the text [body] kept, and the bound and the
+  /// deadline the endpoint set on the body of this one; a copy with the
+  /// same body keeps all three, and shares the body itself, so it can be
+  /// read once between the two.
+  ///
+  /// ```dart
+  /// final request = Request.get(Uri.parse('http://localhost/items/7'));
+  /// request.copyWith(path: 'items').url; // 7
+  /// ```
   Request copyWith({
     Map<String, Object?>? headers,
     String? path,
     Object? body,
   }) {
-    return Request._(
-        _shelfRequest.change(
-          headers: headers,
-          path: path,
-          body: body,
-          context: body == null ? null : {_requestBodyKey: null},
-        ),
-        _params,
-      )
-      .._maxBodyBytes = body == null ? _maxBodyBytes : null
-      .._bodyTimeout = body == null ? _bodyTimeout : null;
+    final handlerPath = _handlerPath ?? _source.handlerPath;
+    final copy = Request._(
+      headers == null && body == null
+          ? _source
+          : _source.changed(headers: headers, body: body),
+      _params,
+      path == null
+          ? _handlerPath
+          : _handlerPathOf(_source.requestedUri.path, '$handlerPath$path'),
+    );
+    if (body != null) return copy;
+    return copy
+      .._keptText = _keptText
+      .._maxBodyBytes = _maxBodyBytes
+      .._bodyTimeout = _bodyTimeout;
   }
-}
-
-/// Whether [request] carries a body: a `Content-Length` over zero, or a
-/// chunked body, whose length is only known once it is read.
-///
-/// A chunked body shows as a `Transfer-Encoding` header on a request built
-/// by shelf code, and, since shelf_io drops that header, as the zone value
-/// `serve` sets for a request it hands over ([_chunkedKey]).
-bool _carriesBody(shelf.Request request) {
-  final length = request.contentLength;
-  return (length != null && length > 0) ||
-      request.headers.containsKey('transfer-encoding') ||
-      Zone.current[_chunkedKey] == true;
 }
 
 /// Reads and drops what is left of the body of [request] when nothing read

@@ -147,7 +147,7 @@ final class _MountRoute extends _Route {
   ///
   /// The rest of the path the pattern captured ends the requested path, so
   /// the prefix is everything before it; the request only notes it
-  /// ([Request._mountedAt]), and no shelf request is built. The prefix
+  /// ([Request._mountedAt]), and no request is built. The prefix
   /// joins the [MatchedRoute] of the request while the handler runs.
   @override
   Future<Response> invoke(
@@ -162,7 +162,7 @@ final class _MountRoute extends _Route {
     });
     final mounted = RequestContext._sharing(
       request._mountedAt(
-        request._request.requestedUri.path.length - rest.length,
+        request.uri.path.length - rest.length,
         state.params,
       ),
       state,

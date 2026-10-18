@@ -68,7 +68,7 @@ Middleware requestLogger({
   return (handler) => (context) async {
     final startTime = DateTime.now();
     final watch = Stopwatch()..start();
-    final method = context.request._request.method;
+    final method = context.request._source.method;
     final Response response;
     try {
       response = await handler(context);

@@ -27,14 +27,16 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// The request, the response, and what takes one to the other: the part of
-/// scribe that wraps `package:shelf`.
+/// The request, the response, and what takes one to the other.
 ///
-/// Every type here keeps the shelf object it wraps private, so a project
-/// writes its routes against scribe alone while shelf_io still serves them.
-/// The parts share those private fields, which is why they form a single
-/// library: a router rewrites the path of a request, a cascade reads the
-/// status of a response, and neither is something a route should do.
+/// A request and a response hold what they carry in representations of
+/// scribe's own, private, so a project writes its routes against scribe
+/// alone, whatever server writes the messages: shelf_io still serves them,
+/// and only the boundary with it (`server/serve.dart`,
+/// `server/shelf_bridge.dart`) touches shelf. The parts share those private
+/// fields, which is why they form a single library: a router rewrites the
+/// path of a request, a cascade reads the status of a response, and
+/// neither is something a route should do.
 library;
 
 import 'dart:async';
@@ -95,8 +97,11 @@ part 'endpoints/subscription/realtime_session.dart';
 part 'endpoints/subscription/subscription.dart';
 part 'endpoints/webhook/delivery_ledger.dart';
 part 'endpoints/webhook/webhook.dart';
+part 'messages/body.dart';
+part 'messages/headers.dart';
 part 'messages/message.dart';
 part 'messages/request.dart';
+part 'messages/request_source.dart';
 part 'messages/response.dart';
 part 'messages/result.dart';
 part 'middleware/access_log.dart';
@@ -116,11 +121,8 @@ part 'server/shelf_bridge.dart';
 const _routeParamsKey = 'shelf_router/params';
 
 /// The key of the shelf response context that marks [Router.routeNotFound]
-/// and every copy of it, so an enclosing router tries its next route.
-///
-/// It lives in the context rather than in the identity of the instance
-/// because `copyWith` keeps the context: a middleware that adds a header
-/// to the response of a mounted router still lets the search go on.
+/// and every copy of it while the response goes through shelf code, so an
+/// enclosing router still tries its next route once it comes back.
 const _routeNotFoundKey = 'scribe/routeNotFound';
 
 /// The parameters of a request no router matched, shared so reading them

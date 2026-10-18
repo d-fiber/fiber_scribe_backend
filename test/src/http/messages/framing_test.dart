@@ -57,6 +57,13 @@ final class _Empty extends Get<void> {
 
 late HttpServer _server;
 
+Handler _framingOf(Handler handler) => (context) async {
+  final response = await handler(context);
+  return response.copyWith(
+    headers: {'x-framing': response.headers['transfer-encoding'] ?? 'none'},
+  );
+};
+
 Future<String> _raw(String request) async {
   final socket = await Socket.connect('127.0.0.1', _server.port);
   try {
@@ -87,8 +94,16 @@ void main() {
         '/not-modified',
         (context) => const Ok(null, status: 304).toResponse(),
       )
-      ..get('/routed', (context) => Response(body: 'some text'));
-    _server = await serve(router.call, InternetAddress.loopbackIPv4, 0);
+      ..get('/routed', (context) => Response(body: 'some text'))
+      ..get(
+        '/routed-stream',
+        (context) => Response.stream(body: Stream.value(utf8.encode('a'))),
+      );
+    _server = await serve(
+      router.call.use(_framingOf),
+      InternetAddress.loopbackIPv4,
+      0,
+    );
   });
 
   tearDownAll(() => _server.close(force: true));
@@ -111,6 +126,14 @@ void main() {
       expect(
         await _headers('HEAD', '/streamed'),
         isNot(contains('content-length')),
+      );
+    });
+
+    test('sets no framing header itself on a streamed answer', () async {
+      expect(await _headers('HEAD', '/streamed'), contains('x-framing: none'));
+      expect(
+        await _headers('HEAD', '/routed-stream'),
+        contains('x-framing: none'),
       );
     });
 
