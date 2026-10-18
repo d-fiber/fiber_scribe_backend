@@ -612,8 +612,7 @@ void main() {
     );
 
     test(
-      'answers 501 to a request for a WebSocket, which the engine does not '
-      'serve yet',
+      'answers an opening its handler does not take as a plain request',
       () async {
         final server = await serve(
           (context) => Response(body: 'routed'),
@@ -629,10 +628,29 @@ void main() {
           'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
         );
 
-        expect(answer, startsWith('HTTP/1.1 501'));
-        expect(answer, contains('"kind":"unavailable"'));
+        expect(answer, startsWith('HTTP/1.1 200'));
+        expect(answer, endsWith('routed'));
       },
-      skip: engineOnly('shelf_io hands the connection to the route'),
+    );
+
+    test(
+      'answers 500 when a handler says it took the request over without '
+      'opening a socket',
+      () async {
+        final server = await serve(
+          (context) => throw const shelf.HijackException(),
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() => server.close(force: true));
+
+        final answer = await _exchange(
+          server.port,
+          'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+        );
+
+        expect(answer, startsWith('HTTP/1.1 500'));
+      },
     );
 
     test('refuses a cap of concurrent requests under one', () async {

@@ -45,8 +45,8 @@ final class _Live extends Subscription {
   List<Topic> send(SendContext context) => [Topic('live')];
 }
 
-final _raw = webSocketHandler((channel, protocol) {
-  channel.stream.listen(channel.sink.add);
+final _raw = webSocketHandler((socket) {
+  socket.messages.listen(socket.send);
 });
 
 Future<void> main() async {

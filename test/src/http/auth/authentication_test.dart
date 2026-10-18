@@ -145,7 +145,6 @@ void main() {
           401,
         );
       },
-      skip: socketsOnShelfOnly,
     );
 
     test('answers 401 without or with a wrong token', () async {

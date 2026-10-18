@@ -222,15 +222,23 @@ void main() {
 
         expect(await from('http://app.test', 'app.test'), _switching);
         expect(await from('http://app.test', 'app.test:80'), _switching);
-        expect(await from('https://app.test', 'app.test', 'https'), _switching);
+        final forwarded = onEngine ? _forbidden : _switching;
+        expect(
+          await from('https://app.test', 'app.test', 'https'),
+          forwarded,
+          reason: 'the engine reads X-Forwarded-Proto behind trusted proxies',
+        );
         expect(
           await from('https://app.test', 'app.test:443', 'https'),
-          _switching,
+          forwarded,
         );
         expect(await from('http://app.test:8080', 'app.test:8080'), _switching);
         expect(await from('HTTP://App.Test', 'app.TEST'), _switching);
         expect(await from('https://app.test', 'app.test'), _forbidden);
-        expect(await from('http://app.test', 'app.test', 'https'), _forbidden);
+        expect(
+          await from('http://app.test', 'app.test', 'https'),
+          onEngine ? _switching : _forbidden,
+        );
         expect(await from('http://app.test:8080', 'app.test'), _forbidden);
         expect(await from('http://app.test.evil', 'app.test'), _forbidden);
         expect(await from('http://evil.test', 'app.test'), _forbidden);
@@ -255,7 +263,6 @@ void main() {
         );
       });
     },
-    skip: socketsOnShelfOnly,
   );
 
   group(
@@ -386,6 +393,5 @@ void main() {
         expect(socket.closeCode, isNull);
       });
     },
-    skip: socketsOnShelfOnly,
   );
 }

@@ -47,23 +47,20 @@ const Logger _sessionLog = Logger('realtime');
 /// It keeps the limits of its route: the rate of the messages of the
 /// client, a token bucket of [Subscription.maxMessagesPerSecond]; the age
 /// of the socket, [Subscription.maxSocketAge]; and the bytes waiting for
-/// the client, what it handed to the socket less what the socket took
-/// ([CappedSocket.sentBytes]), against [Subscription.maxBufferedBytes].
+/// the client, against [Subscription.maxBufferedBytes], which the
+/// [RouteSocket] it was opened with counts ([RouteSocket.sendUtf8Text]).
 final class _RealtimeSession {
   /// The session of [_route] for the client of [_context] on [_socket],
-  /// whose connection is [_wire], and whose events come from [_hub], null
-  /// when it follows no topic, shown to [follower]; [onEnd] runs once,
-  /// when it ends.
+  /// whose events come from [_hub], null when it follows no topic, shown to
+  /// [follower]; [onEnd] runs once, when it ends.
   _RealtimeSession(
     this._route,
     this._context,
     this._socket,
-    this._wire,
     this._hub, {
     required this.follower,
     required this.onEnd,
   }) : _rate = _route.maxMessagesPerSecond,
-       _maxBufferedBytes = _route.maxBufferedBytes,
        _tokens = _route.maxMessagesPerSecond.toDouble(),
        _refilledAt = _clock.elapsedMicroseconds;
 
@@ -75,8 +72,7 @@ final class _RealtimeSession {
   static final _random = Random();
 
   /// The UTF-8 bytes of the frame of each event, encoded once for every
-  /// session of the instance that sends it, instead of once per socket by
-  /// dart:io.
+  /// session of the instance that sends it, instead of once per socket.
   static final _frames = Expando<Uint8List>('scribe.realtime.frame');
 
   /// What turns a reply or an error into the bytes of its frame, without
@@ -113,10 +109,7 @@ final class _RealtimeSession {
   final RequestContext _context;
 
   /// The WebSocket to the client.
-  final WebSocket _socket;
-
-  /// The connection under [_socket], which counts what it took.
-  final CappedSocket _wire;
+  final RouteSocket _socket;
 
   /// Where the events come from, or null for a route that follows nothing.
   final RealtimeBus? _hub;
@@ -124,17 +117,11 @@ final class _RealtimeSession {
   /// The [Subscription.maxMessagesPerSecond] of the route, read once.
   final int _rate;
 
-  /// The [Subscription.maxBufferedBytes] of the route, read once.
-  final int _maxBufferedBytes;
-
   /// The messages the client may still send at once, up to [_rate].
   double _tokens;
 
   /// When [_tokens] was last filled, on [_clock].
   int _refilledAt;
-
-  /// The payload bytes handed to [_socket] so far.
-  var _handed = 0;
 
   /// The events forwarded to the client, while the socket is open.
   StreamSubscription<RealtimeEvent>? _events;
@@ -204,7 +191,7 @@ final class _RealtimeSession {
       _lifeOf(_route.maxSocketAge),
       () => _close(Subscription.goingAwayCode, 'reconnect'),
     );
-    _socket.listen(
+    _socket.messages.listen(
       _received,
       onDone: () => _close(null, null),
       onError: (Object _) => _close(null, null),
@@ -420,12 +407,9 @@ final class _RealtimeSession {
   /// the client would pass [Subscription.maxBufferedBytes].
   void _send(List<int> frame) {
     if (!_open) return;
-    _handed += frame.length;
-    if (_handed - _wire.sentBytes > _maxBufferedBytes) {
+    if (!_socket.sendUtf8Text(frame)) {
       _cut(Subscription.slowReaderCode, 'too slow');
-      return;
     }
-    _socket.addUtf8Text(frame);
   }
 
   /// Ends the session: stops following the topics and closes this side of
@@ -457,7 +441,7 @@ final class _RealtimeSession {
   /// never come.
   void _cut(int code, String reason) {
     _close(code, reason);
-    Timer(const Duration(seconds: 1), _wire.destroy);
+    Timer(const Duration(seconds: 1), _socket.destroy);
   }
 
   /// Answers one [frame] of the client.

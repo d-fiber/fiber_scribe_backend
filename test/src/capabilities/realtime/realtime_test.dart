@@ -38,7 +38,6 @@ import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
 import 'package:scribe/src/http/runtime.dart' show refusedSocketOpenings;
 import 'package:test/test.dart';
 import '../../support/clients.dart';
-import '../../support/engine_mode.dart';
 
 final class _TodoLive extends Subscription {
   @override
@@ -864,7 +863,6 @@ void main() {
         expect(hub.followedTopics, 0);
       });
     },
-    skip: socketsOnShelfOnly,
   );
 
   group('RealtimeBus over Valkey', () {
@@ -1076,7 +1074,6 @@ void main() {
 
         expect(socket.closeCode, Subscription.goingAwayCode);
       },
-      skip: socketsOnShelfOnly,
     );
 
     test('is not ready when Valkey refuses the password', () async {

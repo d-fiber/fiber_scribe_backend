@@ -162,8 +162,9 @@ abstract class Subscription extends Endpoint<void> {
   /// than a [Refusal], 4500, like the HTTP status 500.
   ///
   /// It sits in the range 3000 to 4999 that the protocol leaves to
-  /// applications, since `web_socket_channel` refuses to send 1011, the
-  /// protocol's own code for a server error.
+  /// applications, beside the other codes of this class, each an HTTP
+  /// status plus 4000, so a client reads every close of scribe the same
+  /// way rather than 1011 for this one alone.
   static const internalErrorCode = 4500;
 
   /// The close code of a socket whose client sent more than
@@ -203,8 +204,8 @@ abstract class Subscription extends Endpoint<void> {
   /// The largest message a client may send, in bytes once encoded, 64 KiB
   /// unless a route overrides it.
   ///
-  /// The bound is checked as the bytes arrive, before dart:io gathers the
-  /// message, and a message past it closes the socket with code 1009,
+  /// The bound is checked as the bytes arrive, before the server gathers
+  /// the message, and a message past it closes the socket with code 1009,
   /// "message too big": a client cannot make the server hold a message of
   /// any size, which a route that has no use for large messages keeps
   /// small. A route that takes larger ones, a long text pasted in a chat
@@ -346,8 +347,9 @@ abstract class Subscription extends Endpoint<void> {
   /// reading on a busy topic, or reads on a slow link, would make the
   /// server hold every event published while it lags. A mebibyte holds
   /// sixteen events of the largest size, `RealtimeCapability.maxEventBytes`. The
-  /// bytes are counted as the socket hands them to the system, so the
-  /// count costs no copy.
+  /// bytes are counted as the socket hands them to the system under
+  /// shelf_io, and as they wait in the engine for the client on the engine
+  /// of `scribe/core/`, so the count costs no copy.
   ///
   /// ```dart
   /// @override
@@ -455,10 +457,9 @@ abstract class Subscription extends Endpoint<void> {
       );
     }
     final upgrade = subscriptionUpgrade(
-      (webSocket, socket) => _RealtimeSession(
+      (socket) => _RealtimeSession(
         this,
         context,
-        webSocket,
         socket,
         hub,
         follower: context.caller,
@@ -467,6 +468,7 @@ abstract class Subscription extends Endpoint<void> {
       allowedOrigins: allowedOrigins,
       pingInterval: heartbeat,
       maxMessageBytes: maxMessageBytes,
+      maxBufferedBytes: maxBufferedBytes,
     );
     try {
       final refused = await upgrade(context);
@@ -561,8 +563,8 @@ Future<Response> _closeRefused(
   List<String>? allowedOrigins,
 }) async {
   final upgrade = subscriptionUpgrade(
-    (webSocket, socket) => unawaited(
-      webSocket.close(
+    (socket) => unawaited(
+      socket.close(
         Subscription.refusedCodeBase + status,
         _closeReason(message),
       ),
@@ -570,6 +572,7 @@ Future<Response> _closeRefused(
     allowedOrigins: allowedOrigins,
     pingInterval: const Duration(seconds: 15),
     maxMessageBytes: 1024,
+    maxBufferedBytes: 1024,
   );
   return (await upgrade(context)).toResponse();
 }

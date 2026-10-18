@@ -44,8 +44,6 @@
 /// ```
 library;
 
-export 'package:web_socket_channel/web_socket_channel.dart';
-
 export 'src/http/auth/authentication.dart'
     show
         Applies,
@@ -111,4 +109,5 @@ export 'src/http/server/scribe_server.dart'
     show DevelopmentMode, ProductionMode, ScribeServer, ServerMode;
 export 'src/http/server/shutdown.dart' show closeOnSignal;
 export 'src/http/server/static_files.dart' show createStaticFileHandler;
+export 'src/http/web_socket/route_socket.dart' show RouteSocket;
 export 'src/http/web_socket/upgrade.dart' show webSocketHandler;

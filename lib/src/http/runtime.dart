@@ -70,7 +70,7 @@ import 'package:scribe/src/http/rate_limit/rate_limit.dart';
 import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
 import 'package:scribe/src/http/rate_limit/unproven_quota.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/web_socket/capped_socket.dart';
+import 'package:scribe/src/http/web_socket/route_socket.dart';
 import 'package:scribe/src/http/web_socket/upgrade.dart';
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/process/logging/logger.dart';

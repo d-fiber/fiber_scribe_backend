@@ -283,6 +283,22 @@ final class _EngineConnection implements HttpConnectionInfo {
   return null;
 }
 
+/// The request the engine handed over for [request], or null for a request
+/// shelf_io or code in memory built.
+///
+/// The WebSocket upgrade of scribe accepts a socket through it on the
+/// engine, where no connection is there to hijack.
+///
+/// ```dart
+/// final socket = engineRequestOf(context.request)?.acceptWebSocket();
+/// ```
+@internal
+engine.EngineRequest? engineRequestOf(Request request) =>
+    switch (request._source) {
+      _EngineSource(:final exchange) => exchange,
+      _ => null,
+    };
+
 /// Writes [response] as the answer to [exchange], and completes once its
 /// body is written or the client is gone.
 ///

@@ -47,7 +47,7 @@
 /// `cookieAuthentication` are middleware that answer 401 to a request
 /// without valid credentials and provide the user to the routes below.
 /// `webSocketHandler` upgrades a request to a WebSocket and hands the
-/// `WebSocketChannel` to the route.
+/// `RouteSocket` to the route.
 ///
 /// ```dart
 /// // routes/hello/[name].dart

@@ -34,8 +34,6 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
-import '../../support/engine_mode.dart';
-
 Future<HttpServer> _serve(Handler handler) {
   return serve(handler, InternetAddress.loopbackIPv4, 0);
 }
@@ -63,7 +61,7 @@ Future<void> _flood(Socket raw, int declared, Completer<void> closed) async {
 }
 
 Handler _echo({int maxMessageBytes = 64 * 1024}) => webSocketHandler(
-  (channel, protocol) => channel.stream.listen(channel.sink.add),
+  (socket) => socket.messages.listen(socket.send),
   maxMessageBytes: maxMessageBytes,
 );
 
@@ -74,9 +72,9 @@ void main() {
       test('echoes what the client sends, with the agreed protocol', () async {
         final server = await _serve(
           webSocketHandler(
-            (channel, protocol) {
-              channel.stream.listen(
-                (message) => channel.sink.add('$protocol:$message'),
+            (socket) {
+              socket.messages.listen(
+                (message) => socket.send('${socket.protocol}:$message'),
               );
             },
             protocols: ['chat'],
@@ -114,7 +112,7 @@ void main() {
         () async {
           final server = await _serve(
             webSocketHandler(
-              (channel, protocol) {},
+              (socket) {},
               allowedOrigins: ['https://ok.test'],
             ),
           );
@@ -157,7 +155,7 @@ void main() {
 
       test('lets every origin in when its origins hold *', () async {
         final server = await _serve(
-          webSocketHandler((channel, protocol) {}, allowedOrigins: ['*']),
+          webSocketHandler((socket) {}, allowedOrigins: ['*']),
         );
         addTearDown(() => server.close(force: true));
 
@@ -171,7 +169,7 @@ void main() {
       test('closes with 1009 a message past 64 KiB by default', () async {
         final server = await _serve(
           webSocketHandler(
-            (channel, protocol) => channel.stream.listen(channel.sink.add),
+            (socket) => socket.messages.listen(socket.send),
           ),
         );
         addTearDown(() => server.close(force: true));
@@ -188,7 +186,7 @@ void main() {
       });
 
       test('answers 404 to a request that is not an upgrade', () async {
-        final server = await _serve(webSocketHandler((channel, protocol) {}));
+        final server = await _serve(webSocketHandler((socket) {}));
         addTearDown(() => server.close(force: true));
         final client = HttpClient();
         addTearDown(() => client.close(force: true));
@@ -206,8 +204,7 @@ void main() {
         final closed = Completer<void>();
         final server = await _serve(
           webSocketHandler(
-            (channel, protocol) =>
-                channel.stream.listen(null, onDone: closed.complete),
+            (socket) => socket.messages.listen(null, onDone: closed.complete),
             pingInterval: const Duration(milliseconds: 50),
           ),
         );
@@ -307,6 +304,5 @@ void main() {
         );
       });
     },
-    skip: socketsOnShelfOnly,
   );
 }

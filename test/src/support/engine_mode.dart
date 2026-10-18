@@ -58,12 +58,6 @@ String? shelfOnly(String reason) => onEngine ? reason : null;
 /// shelf_io does not run it, under shelf_io, and null on the engine.
 String? engineOnly(String reason) => onEngine ? null : reason;
 
-/// The `skip` of a test that opens a WebSocket: the engine does not serve
-/// the sockets of scribe yet, so such a test runs under shelf_io only.
-final String? socketsOnShelfOnly = shelfOnly(
-  'scribe does not serve WebSockets on the engine yet, and answers 501',
-);
-
 /// The body the engine answers a method no route of its table serves on
 /// a known path, or a method it does not know, with its 405.
 const engineMethodNotAllowed =

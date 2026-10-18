@@ -66,9 +66,10 @@ const _fallbackRoute = 0xFFFFFFFF;
 /// order. It counts the requests it holds, [inFlight], which an isolate
 /// waits on before it lets go of its worker.
 ///
-/// A request that asks for a WebSocket is answered 501: the sockets of
-/// the engine are not served by scribe yet, and a route that would take
-/// the connection over, as shelf_io lets it, cannot.
+/// A request that opens a WebSocket goes to its handler as any other: the
+/// upgrade of scribe accepts the socket the engine checked and throws a
+/// [shelf.HijackException], as under shelf_io, after which the request is
+/// answered already.
 ///
 /// ```dart
 /// final dispatch = EngineDispatch([(context) => Response(body: 'hi')]);
@@ -130,46 +131,39 @@ final class EngineDispatch {
       final request = Request._(_EngineSource(exchange));
       if (handler == null) {
         await _answerOnEngine(exchange, Router.routeNotFound);
-      } else if (_asksForSocket(exchange.head)) {
-        await _answerOnEngine(exchange, _socketsNotServed);
-      } else {
-        await _answerOnEngine(exchange, await _answer(handler, request));
+      } else if (await _answer(handler, request, exchange)
+          case final response?) {
+        await _answerOnEngine(exchange, response);
       }
     } finally {
       _inFlight--;
     }
   }
 
-  /// The response of [handler] to [request], or the 500 of
-  /// [failedRequest] when it throws.
-  static Future<Response> _answer(Handler handler, Request request) async {
+  /// The response of [handler] to [request], the request [exchange]
+  /// carries, the 500 of [failedRequest] when it throws, or null when the
+  /// request answered itself.
+  ///
+  /// A [shelf.HijackException] says the request answered itself, a socket
+  /// accepted, and nothing more is to be sent. One thrown by a handler that
+  /// answered nothing is answered 500 through [failedRequest], as [serve]
+  /// does.
+  static Future<Response?> _answer(
+    Handler handler,
+    Request request,
+    engine.EngineRequest exchange,
+  ) async {
     try {
       return await handler(
         RequestContext._sharing(request, const _ContextState()),
       );
+    } on shelf.HijackException catch (error, stackTrace) {
+      if (exchange.answered) return null;
+      return failedRequest(request, error, stackTrace);
     } on Object catch (error, stackTrace) {
       return failedRequest(request, error, stackTrace);
     }
   }
-
-  /// Whether [head] asks to open a WebSocket: an `Upgrade: websocket`
-  /// that the engine let through to a route that is not a socket.
-  static bool _asksForSocket(engine.RequestHead head) =>
-      head.opensWebSocket ||
-      (head.header('upgrade')?.toLowerCase() == 'websocket');
-
-  /// The answer to a request for a WebSocket on the engine, which scribe
-  /// does not serve yet, built anew for each request since a body is read
-  /// once.
-  static Response get _socketsNotServed => Response.json(
-    statusCode: HttpStatus.notImplemented,
-    body: const {
-      'error': {
-        'kind': 'unavailable',
-        'message': 'WebSockets are not served on the engine yet.',
-      },
-    },
-  );
 }
 
 /// A server of the engine, or the worker of an isolate attached to it, as
@@ -466,7 +460,13 @@ void logEngineRecord(engine.LogRecord record) {
 /// it sets none, is the time the engine waits for the answer, the rule of
 /// `requestDeadline()`. The engine answers `HEAD` through the `GET` of a
 /// route that has no class for it, and 405 with `Allow` to a method no
-/// class answers.
+/// class answers. A [Subscription] opens sockets with its own bounds,
+/// [Subscription.allowedOrigins], [Subscription.heartbeat] and
+/// [Subscription.maxMessageBytes], which the engine checks before the
+/// request reaches scribe: a page of an origin it refuses gets 403, and a
+/// request that is not an opening 404, without running `send`. Any other
+/// route may still open a socket, through `webSocketHandler`, which checks
+/// the origin itself.
 ///
 /// ```dart
 /// engineRoutesOf(ScribeRoute('/todos/<id>', Endpoints([TodoGet()])));
@@ -478,6 +478,15 @@ List<engine.EngineRoute> engineRoutesOf(ScribeRoute route) => [
     engine.EngineRoute(
       [endpoint.method.value],
       route.pattern,
+      socket: switch (endpoint) {
+        final Subscription subscription => engine.EngineSocketOptions(
+          allowedOrigins: subscription.allowedOrigins,
+          protocols: const [subscriptionProtocol],
+          pingInterval: subscription.heartbeat,
+          maxMessageBytes: subscription.maxMessageBytes,
+        ),
+        _ => null,
+      },
       maxBodyBytes: endpoint.maxBodyBytes,
       bodyTimeout: endpoint.bodyTimeout,
       deadline:
