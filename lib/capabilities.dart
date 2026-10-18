@@ -37,13 +37,12 @@
 /// settings, the functions of `lib/` that hold code naming them. The
 /// generator of `scribe_cli` writes, in the project's `lib/gen/`, one class
 /// per capability with a static member per declaration, built from the
-/// builder of its capability (`DatabaseClientBuilder`, `SmtpClientBuilder`,
-/// `SmsClientBuilder`, `QueueClientBuilder`, `CronClientBuilder`,
-/// `CacheClientBuilder`, `BucketClientBuilder`, `RealtimeClientBuilder`,
-/// `AuthClientBuilder`) and typed as the client the builder extends
-/// (`DatabaseClient`, `SmtpClient`, `SmsClient`, `QueueClient`,
-/// `CronClient`, `CacheClient`, `BucketClient`, `RealtimeClient`,
-/// `AuthClient`). A builder carries the settings and a client what the
+/// builder of its capability (`SmtpClientBuilder`, `SmsClientBuilder`,
+/// `QueueClientBuilder`, `CronClientBuilder`, `CacheClientBuilder`,
+/// `BucketClientBuilder`, `RealtimeClientBuilder`, `AuthClientBuilder`) and
+/// typed as the client the builder extends (`SmtpClient`, `SmsClient`,
+/// `QueueClient`, `CronClient`, `CacheClient`, `BucketClient`,
+/// `RealtimeClient`, `AuthClient`); a table becomes a member of `Database`. A builder carries the settings and a client what the
 /// code calls at run time, so a route that tried to change a setting would
 /// not compile. The project reaches each declaration by the short name of
 /// its capability. The classes of this library that end with `Capability`

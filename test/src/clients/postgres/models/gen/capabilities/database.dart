@@ -35,7 +35,7 @@ import 'package:scribe/scribe.dart';
 import '../../everything.dart';
 import '../../shop.dart';
 
-/// A value of the composite type `address`, declared by `address` in `lib/everything.dart`.
+/// A value of the composite type `address`, declared by `address` in `scribe.yaml`.
 final class Address implements JsonModel {
   /// The value of the given columns.
   const Address({required this.street, this.zip});
@@ -65,7 +65,7 @@ Map<String, Object?> _$AddressToJson(Address value) => {
 /// The identifier of a row of [Everything].
 extension type const EverythingId(String value) implements String {}
 
-/// A row of `everything`, declared by `everything` in `lib/everything.dart`.
+/// A row of `everything`, declared by `everything` in `scribe.yaml`.
 final class Everything implements JsonModel {
   /// The row of the given columns.
   const Everything({
@@ -1317,7 +1317,7 @@ extension EverythingOwnerIdRow on EverythingWhere {
 /// The identifier of a row of [Parcel].
 extension type const ParcelId(String value) implements String {}
 
-/// A row of `parcels`, declared by `parcels` in `lib/reactions.dart`.
+/// A row of `parcels`, declared by `parcels` in `scribe.yaml`.
 final class Parcel implements JsonModel {
   /// The row of the given columns.
   const Parcel({
@@ -1575,7 +1575,7 @@ extension type const ItemRegion(int value) implements int {}
 /// The column `number` of the key of [Item].
 extension type const ItemNumber(int value) implements int {}
 
-/// A row of `items`, declared by `items` in `lib/reactions.dart`.
+/// A row of `items`, declared by `items` in `scribe.yaml`.
 final class Item implements JsonModel {
   /// The row of the given columns.
   const Item({required this.region, required this.number, this.label});
@@ -1739,7 +1739,7 @@ extension ItemUnscoped
 /// The identifier of a row of [Ghost].
 extension type const GhostId(String value) implements String {}
 
-/// A row of `nowhere`, declared by `ghosts` in `lib/reactions.dart`.
+/// A row of `nowhere`, declared by `ghosts` in `scribe.yaml`.
 final class Ghost implements JsonModel {
   /// The row of the given columns.
   const Ghost({required this.id});
@@ -1834,7 +1834,7 @@ extension GhostUnscoped
 /// The identifier of a row of [Vault].
 extension type const VaultId(String value) implements String {}
 
-/// A row of `__vault__`, declared by `vaults` in `lib/reactions.dart`.
+/// A row of `__vault__`, declared by `vaults` in `scribe.yaml`.
 final class Vault implements JsonModel {
   /// The row of the given columns.
   const Vault({required this.id});
@@ -1929,7 +1929,7 @@ extension VaultUnscoped
 /// The identifier of a row of [Long].
 extension type const LongId(String value) implements String {}
 
-/// A row of `a_table_whose_name_is_too_long_for_a_trigger_function`, declared by `longs` in `lib/reactions.dart`.
+/// A row of `a_table_whose_name_is_too_long_for_a_trigger_function`, declared by `longs` in `scribe.yaml`.
 final class Long implements JsonModel {
   /// The row of the given columns.
   const Long({required this.id});
@@ -2023,7 +2023,7 @@ extension LongUnscoped
 /// The identifier of a row of [Customer].
 extension type const CustomerId(String value) implements String {}
 
-/// A row of `customers`, declared by `customers` in `lib/shop.dart`.
+/// A row of `customers`, declared by `customers` in `scribe.yaml`.
 final class Customer implements JsonModel {
   /// The row of the given columns.
   const Customer({required this.id});
@@ -2139,7 +2139,7 @@ extension CustomerUnscoped
 /// The identifier of a row of [Order].
 extension type const OrderId(String value) implements String {}
 
-/// A row of `orders`, declared by `orders` in `lib/shop.dart`.
+/// A row of `orders`, declared by `orders` in `scribe.yaml`.
 final class Order implements JsonModel {
   /// The row of the given columns.
   const Order({
@@ -2520,7 +2520,7 @@ extension OrderOwnerIdRow on OrderWhere {
 /// The identifier of a row of [Note].
 extension type const NoteId(String value) implements String {}
 
-/// A row of `notes`, declared by `notes` in `lib/shop.dart`.
+/// A row of `notes`, declared by `notes` in `scribe.yaml`.
 final class Note implements JsonModel {
   /// The row of the given columns.
   const Note({
@@ -2800,7 +2800,7 @@ extension NoteOrderIdRow on NoteWhere {
 /// The identifier of a row of [OrderLine].
 extension type const OrderLineId(String value) implements String {}
 
-/// A row of `order_lines`, declared by `orderLines` in `lib/shop.dart`.
+/// A row of `order_lines`, declared by `orderLines` in `scribe.yaml`.
 final class OrderLine implements JsonModel {
   /// The row of the given columns.
   const OrderLine({
@@ -3063,7 +3063,7 @@ extension OrderLineOrderIdRow on OrderLineWhere {
 /// The identifier of a row of [Team].
 extension type const TeamId(String value) implements String {}
 
-/// A row of `teams`, declared by `teams` in `lib/shop.dart`.
+/// A row of `teams`, declared by `teams` in `scribe.yaml`.
 final class Team implements JsonModel {
   /// The row of the given columns.
   const Team({required this.id, this.deletedAt});
@@ -3190,7 +3190,7 @@ extension TeamUnscoped
 /// The identifier of a row of [TeamMember].
 extension type const TeamMemberId(String value) implements String {}
 
-/// A row of `team_members`, declared by `teamMembers` in `lib/shop.dart`.
+/// A row of `team_members`, declared by `teamMembers` in `scribe.yaml`.
 final class TeamMember implements JsonModel {
   /// The row of the given columns.
   const TeamMember({
@@ -3492,7 +3492,7 @@ extension TeamMemberTeamIdRow on TeamMemberWhere {
 /// The identifier of a row of [Document].
 extension type const DocumentId(String value) implements String {}
 
-/// A row of `documents`, declared by `documents` in `lib/shop.dart`.
+/// A row of `documents`, declared by `documents` in `scribe.yaml`.
 final class Document implements JsonModel {
   /// The row of the given columns.
   const Document({
@@ -3730,7 +3730,7 @@ extension DocumentTeamIdRow on DocumentWhere {
 /// The identifier of a row of [Article].
 extension type const ArticleId(String value) implements String {}
 
-/// A row of `articles`, declared by `articles` in `lib/shop.dart`.
+/// A row of `articles`, declared by `articles` in `scribe.yaml`.
 final class Article implements JsonModel {
   /// The row of the given columns.
   const Article({
@@ -4058,7 +4058,7 @@ extension ArticleOwnerIdRow on ArticleWhere {
 /// The identifier of a row of [Announcement].
 extension type const AnnouncementId(String value) implements String {}
 
-/// A row of `announcements`, declared by `announcements` in `lib/shop.dart`.
+/// A row of `announcements`, declared by `announcements` in `scribe.yaml`.
 final class Announcement implements JsonModel {
   /// The row of the given columns.
   const Announcement({required this.id, required this.body});
@@ -4208,7 +4208,7 @@ extension AnnouncementUnscoped
       withoutOwnerFilter(system);
 }
 
-/// A row of `favorites`, declared by `favorites` in `lib/shop.dart`.
+/// A row of `favorites`, declared by `favorites` in `scribe.yaml`.
 final class Favorite implements JsonModel {
   /// The row of the given columns.
   const Favorite({
@@ -4535,7 +4535,7 @@ extension FavoriteArticleIdRow on FavoriteWhere {
 /// The identifier of a row of [NoteTag].
 extension type const NoteTagId(String value) implements String {}
 
-/// A row of `note_tags`, declared by `noteTags` in `lib/shop.dart`.
+/// A row of `note_tags`, declared by `noteTags` in `scribe.yaml`.
 final class NoteTag implements JsonModel {
   /// The row of the given columns.
   const NoteTag({required this.id, required this.noteBody, required this.tag});
@@ -4716,7 +4716,7 @@ extension NoteTagNoteBodyRow on NoteTagWhere {
 /// The identifier of a row of [FavoriteNote].
 extension type const FavoriteNoteId(String value) implements String {}
 
-/// A row of `favorite_notes`, declared by `favoriteNotes` in `lib/shop.dart`.
+/// A row of `favorite_notes`, declared by `favoriteNotes` in `scribe.yaml`.
 final class FavoriteNote implements JsonModel {
   /// The row of the given columns.
   const FavoriteNote({
@@ -4982,7 +4982,7 @@ extension FavoriteNoteCustomerIdRow on FavoriteNoteWhere {
 /// The identifier of a row of [Booking].
 extension type const BookingId(String value) implements String {}
 
-/// A row of `bookings`, declared by `bookings` in `lib/shop.dart`.
+/// A row of `bookings`, declared by `bookings` in `scribe.yaml`.
 final class Booking implements JsonModel {
   /// The row of the given columns.
   const Booking({
@@ -5331,7 +5331,7 @@ extension BookingUnscoped
       withoutOwnerFilter(system);
 }
 
-/// A row of the view `order_totals`, declared by `orderTotals` in `lib/shop.dart`.
+/// A row of the view `order_totals`, declared by `orderTotals` in `scribe.yaml`.
 final class OrderTotal implements JsonModel {
   /// The row of the given columns.
   const OrderTotal({required this.ownerId, required this.orders});
@@ -5436,7 +5436,7 @@ extension OrderTotalUnscoped
       withoutOwnerFilter(system);
 }
 
-/// A row of the materialized view `order_counts`, declared by `orderCounts` in `lib/shop.dart`.
+/// A row of the materialized view `order_counts`, declared by `orderCounts` in `scribe.yaml`.
 final class OrderCount implements JsonModel {
   /// The row of the given columns.
   const OrderCount({required this.ownerId, required this.orders});
@@ -5563,69 +5563,68 @@ extension OrderCountRefresh
 /// it serves. `scribe generate` writes this file from the declarations; it is
 /// never edited by hand.
 abstract final class Database {
-  /// The table `everything`, declared by `everything` in `lib/everything.dart`.
+  /// The table `everything`, declared by `everything` in `scribe.yaml`.
   static final everything = everythingTable;
 
-  /// The table `parcels`, declared by `parcels` in `lib/reactions.dart`.
+  /// The table `parcels`, declared by `parcels` in `scribe.yaml`.
   static final parcels = parcelTable;
 
-  /// The table `items`, declared by `items` in `lib/reactions.dart`.
+  /// The table `items`, declared by `items` in `scribe.yaml`.
   static final items = itemTable;
 
-  /// The table `nowhere`, declared by `ghosts` in `lib/reactions.dart`.
+  /// The table `nowhere`, declared by `ghosts` in `scribe.yaml`.
   static final ghosts = ghostTable;
 
-  /// The table `__vault__`, declared by `vaults` in `lib/reactions.dart`.
+  /// The table `__vault__`, declared by `vaults` in `scribe.yaml`.
   static final vaults = vaultTable;
 
   /// The table `a_table_whose_name_is_too_long_for_a_trigger_function`,
-  /// declared by `longs` in `lib/reactions.dart`.
+  /// declared by `longs` in `scribe.yaml`.
   static final longs = longTable;
 
-  /// The table `customers`, declared by `customers` in `lib/shop.dart`.
+  /// The table `customers`, declared by `customers` in `scribe.yaml`.
   static final customers = customerTable;
 
-  /// The table `orders`, declared by `orders` in `lib/shop.dart`.
+  /// The table `orders`, declared by `orders` in `scribe.yaml`.
   static final orders = orderTable;
 
-  /// The table `notes`, declared by `notes` in `lib/shop.dart`.
+  /// The table `notes`, declared by `notes` in `scribe.yaml`.
   static final notes = noteTable;
 
-  /// The table `order_lines`, declared by `orderLines` in `lib/shop.dart`.
+  /// The table `order_lines`, declared by `orderLines` in `scribe.yaml`.
   static final orderLines = orderLineTable;
 
-  /// The table `teams`, declared by `teams` in `lib/shop.dart`.
+  /// The table `teams`, declared by `teams` in `scribe.yaml`.
   static final teams = teamTable;
 
-  /// The table `team_members`, declared by `teamMembers` in `lib/shop.dart`.
+  /// The table `team_members`, declared by `teamMembers` in `scribe.yaml`.
   static final teamMembers = teamMemberTable;
 
-  /// The table `documents`, declared by `documents` in `lib/shop.dart`.
+  /// The table `documents`, declared by `documents` in `scribe.yaml`.
   static final documents = documentTable;
 
-  /// The table `articles`, declared by `articles` in `lib/shop.dart`.
+  /// The table `articles`, declared by `articles` in `scribe.yaml`.
   static final articles = articleTable;
 
-  /// The table `announcements`, declared by `announcements` in `lib/shop.dart`.
+  /// The table `announcements`, declared by `announcements` in `scribe.yaml`.
   static final announcements = announcementTable;
 
-  /// The table `favorites`, declared by `favorites` in `lib/shop.dart`.
+  /// The table `favorites`, declared by `favorites` in `scribe.yaml`.
   static final favorites = favoriteTable;
 
-  /// The table `note_tags`, declared by `noteTags` in `lib/shop.dart`.
+  /// The table `note_tags`, declared by `noteTags` in `scribe.yaml`.
   static final noteTags = noteTagTable;
 
-  /// The table `favorite_notes`, declared by `favoriteNotes` in
-  /// `lib/shop.dart`.
+  /// The table `favorite_notes`, declared by `favoriteNotes` in `scribe.yaml`.
   static final favoriteNotes = favoriteNoteTable;
 
-  /// The table `bookings`, declared by `bookings` in `lib/shop.dart`.
+  /// The table `bookings`, declared by `bookings` in `scribe.yaml`.
   static final bookings = bookingTable;
 
-  /// The view `order_totals`, declared by `orderTotals` in `lib/shop.dart`.
+  /// The view `order_totals`, declared by `orderTotals` in `scribe.yaml`.
   static final orderTotals = orderTotalTable;
 
-  /// The view `order_counts`, declared by `orderCounts` in `lib/shop.dart`.
+  /// The view `order_counts`, declared by `orderCounts` in `scribe.yaml`.
   static final orderCounts = orderCountTable;
 
   /// Runs [body] in a transaction, committed when it completes and rolled back

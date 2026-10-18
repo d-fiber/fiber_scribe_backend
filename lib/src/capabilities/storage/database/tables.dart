@@ -27,17 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// What a project needs to declare its tables and to query them: the
-/// builder `DatabaseClientBuilder` and the `DatabaseClient` a declaration
-/// returns, its `ColumnsBuilder` and the values a
-/// declaration names (`Default`, `Check`, `Ref`, `Members`, `Grantee`,
-/// `PolicyWhere`, `IndexWhere`, `Rule`, `Generated`, `Identity`,
-/// `OnChange`), `DatabaseCapability`, the `TableRealtime` the generated
-/// code of a table declared `..realtime()` builds, and the surface of the
-/// client of
-/// Postgres that the generated code and the routes name, such as
-/// `TableClient`, `Where`, `Updates`, `WriteResult`, `Migration` and the
-/// codecs.
+/// What the generated tables of a project and its routes name to query
+/// them: `DatabaseCapability`, the `TableRealtime` the generated code of a
+/// table declared with `realtime` builds, and the surface of the client of
+/// Postgres, such as `TableClient`, `Where`, `Updates`, `WriteResult`,
+/// `Migration`, `OnChange` and the codecs. The tables themselves are
+/// declared in `scribe.yaml`, under `capabilities.database.tables`.
 ///
 /// The client itself, its pools and its sessions, stays inside scribe; this
 /// library is the one door a project has to it, and `capabilities.dart`
@@ -46,34 +41,14 @@
 /// ```dart
 /// import 'package:scribe/scribe.dart';
 ///
-/// @database
-/// DatabaseClient todos(DatabaseClientBuilder t) => t
-///   ..columns((c) => c..uuid('id', primary: true)..text('title'));
-///
 /// final done = await Database.todos.where((t) => t.done.eq(true)).count();
 /// ```
 library;
 
 export 'package:decimal/decimal.dart' show Decimal;
 
-export 'package:scribe/src/capabilities/storage/database/columns_builder.dart'
-    show ColumnsBuilder;
 export 'package:scribe/src/capabilities/storage/database/database_capability.dart'
     show DatabaseCapability;
-export 'package:scribe/src/capabilities/storage/database/database_client.dart'
-    show DatabaseClient, DatabaseClientBuilder, TableDeclaration;
-export 'package:scribe/src/capabilities/storage/database/declaration/access.dart'
-    show Grantee, PolicyWhere;
-export 'package:scribe/src/capabilities/storage/database/declaration/check.dart'
-    show Check;
-export 'package:scribe/src/capabilities/storage/database/declaration/default.dart'
-    show Default;
-export 'package:scribe/src/capabilities/storage/database/declaration/index_where.dart'
-    show IndexWhere;
-export 'package:scribe/src/capabilities/storage/database/declaration/reference.dart'
-    show Members, Ref;
-export 'package:scribe/src/capabilities/storage/database/declaration/rule.dart'
-    show Rule;
 export 'package:scribe/src/capabilities/storage/database/realtime/table_realtime.dart'
     show TableRealtime;
 export 'package:scribe/src/capabilities/storage/database/realtime/table_topic.dart'

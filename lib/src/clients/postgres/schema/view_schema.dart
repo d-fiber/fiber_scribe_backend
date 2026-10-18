@@ -30,7 +30,7 @@
 import 'package:meta/meta.dart';
 
 /// The query of a view, written by the generator of `scribe_cli` from the
-/// `view` or the `materializedView` of a `@database` function.
+/// `view` or the `materializedView` of a table of `scribe.yaml`.
 ///
 /// A model read from a view has no table to create, but the query still
 /// has to reach the database, and `Postgres.verify` still has to notice a

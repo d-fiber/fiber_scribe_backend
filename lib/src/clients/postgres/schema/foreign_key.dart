@@ -84,7 +84,7 @@ final class ForeignKey {
 
 /// A foreign key of several columns, to the key of several columns of
 /// another table, written by the generator of `scribe_cli` from the
-/// `foreignKey` of a `@database` function.
+/// `foreignKeys` of a table of `scribe.yaml`.
 ///
 /// A table keyed by two columns can only be referenced by both at once,
 /// since two single-column keys would accept a pair that exists nowhere.

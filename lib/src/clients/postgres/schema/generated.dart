@@ -45,13 +45,13 @@ import 'package:meta/meta.dart';
 /// than two number fields. [Generated.new] takes SQL, which nothing checks,
 /// and is the form the generated `ColumnSchema` holds.
 ///
-/// A column of a `@database` function takes it, its method giving the type
-/// of the result:
+/// A column of `scribe.yaml` takes it, its type giving the type of the
+/// result:
 ///
-/// ```dart
-/// ..text('emailKey', generated: Generated.lower('email'), unique: true)
-/// ..text('fullName', generated: Generated.concat(['firstName', 'lastName'], separator: ' '))
-/// ..integer('totalCents', generated: Generated.sum(['subtotalCents', 'taxCents']))
+/// ```yaml
+/// emailKey: { type: text, generated: { lower: email }, unique: true }
+/// fullName: { type: text, generated: { concat: [firstName, lastName], separator: ' ' } }
+/// totalCents: { type: integer, generated: { sum: [subtotalCents, taxCents] } }
 /// ```
 @immutable
 final class Generated {

@@ -41,7 +41,7 @@ part of '../verification.dart';
 ///
 /// A `uuid` column that defaults to `gen_random_uuid()` where the model
 /// says `scribe_uuidv7()` is not a difference. Both give a valid key, and
-/// `Default.uuid` wrote the first before scribe had the second, so a table
+/// `default: uuid` wrote the first before scribe had the second, so a table
 /// created then would otherwise stop its server at the first start after
 /// an upgrade. It writes a warning instead, with the `ALTER TABLE` that
 /// moves the column to keys ordered by time, for a migration of the
@@ -139,9 +139,9 @@ final class CatalogRulesCheck extends TableCheck {
     return differences;
   }
 
-  /// Whether [column] says `scribe_uuidv7()`, the default of `Default.uuid`,
-  /// and the database still gives it `gen_random_uuid()`, the default
-  /// `Default.uuid` wrote before.
+  /// Whether [column] says `scribe_uuidv7()`, the default of `default: uuid`,
+  /// and the database still gives it `gen_random_uuid()`, the default it
+  /// wrote before.
   static bool _randomUuid(ColumnSchema column, _Rules actual) =>
       column.defaultSql == 'scribe_uuidv7()' &&
       actual.defaultSql == 'gen_random_uuid()';

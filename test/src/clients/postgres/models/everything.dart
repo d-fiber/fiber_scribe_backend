@@ -30,23 +30,12 @@
 import 'dart:typed_data';
 
 import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/capability.dart';
 
 import 'gen/capabilities/database.dart';
-import 'shop.dart';
 
 part 'everything.g.dart';
 
 enum Mood { calm, busy }
-
-@database
-DatabaseClient address(DatabaseClientBuilder t) => t
-  ..compositeType()
-  ..columns(
-    (c) => c
-      ..text('street')
-      ..varchar('zip', 10, nullable: true),
-  );
 
 @GenModel()
 final class Receipt with _$Receipt {
@@ -80,51 +69,3 @@ final class Receipt with _$Receipt {
   @override
   Map<String, Object?> toJson() => _$ReceiptToJson(this);
 }
-
-@database
-DatabaseClient everything(DatabaseClientBuilder t) => t
-  ..columns(
-    (c) => c
-      ..uuid('id', primary: true)
-      ..uuid(
-        'ownerId',
-        nullable: true,
-        owner: true,
-        references: const Ref(customers),
-      )
-      ..boolean('flag')
-      ..text('name', unique: true, collation: 'C')
-      ..char('code', 3)
-      ..text('note', nullable: true)
-      ..smallint('small')
-      ..integer('count', check: const Check.atLeast(0))
-      ..bigint('big')
-      ..real('ratio')
-      ..doublePrecision('precise')
-      ..numeric('price', precision: 20, scale: 4)
-      ..bigserial('number')
-      ..bytea('bytes')
-      ..varbit('bits', length: 8)
-      ..date('day')
-      ..time('clock')
-      ..time('clockZoned', withTimeZone: true)
-      ..timestamptz('at')
-      ..timestamp('naive')
-      ..interval('wait')
-      ..inet('address')
-      ..cidr('network')
-      ..macaddr('card')
-      ..jsonb('payload')
-      ..json<List<Object?>>('list')
-      ..jsonb<Address>('document')
-      ..point('spot')
-      ..intRange('span')
-      ..timestamptzRange('window')
-      ..dateRange('days', nullable: true)
-      ..enumeration<Mood>('mood')
-      ..composite<Address>('home')
-      ..text('tags', array: true)
-      ..enumeration<Mood>('moods', array: true)
-      ..text('secret', secret: true, nullable: true)
-      ..timestamptz('createdAt', defaultsTo: Default.now),
-  );

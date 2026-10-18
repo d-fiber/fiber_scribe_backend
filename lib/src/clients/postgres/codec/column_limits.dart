@@ -172,7 +172,7 @@ T pgCheckRange<T extends num>(T value, num? min, num? max, String field) {
   return value;
 }
 
-/// [value], checked to be one of [values], the `Check.oneOf` of its
+/// [value], checked to be one of [values], the check `oneOf` of its
 /// column.
 ///
 /// Throws a [ColumnValueError] naming [field] for another value.
@@ -184,7 +184,7 @@ T pgCheckOneOf<T extends String>(T value, List<String> values, String field) {
 }
 
 /// [value], checked to hold something other than spaces, the
-/// `Check.notBlank` of its column.
+/// check `notBlank` of its column.
 ///
 /// Throws a [ColumnValueError] naming [field] for a blank text.
 T pgCheckNotBlank<T extends String>(T value, String field) {
@@ -195,7 +195,7 @@ T pgCheckNotBlank<T extends String>(T value, String field) {
 }
 
 /// [value], checked to hold from [min] to [max] characters, the
-/// `Check.length` of its column, counted as Postgres counts them.
+/// check `length` of its column, counted as Postgres counts them.
 ///
 /// Throws a [ColumnValueError] naming [field] for a text out of bounds.
 T pgCheckLength<T extends String>(T value, int min, int max, String field) {
@@ -206,7 +206,7 @@ T pgCheckLength<T extends String>(T value, int min, int max, String field) {
   return value;
 }
 
-/// [value], checked to match [pattern], the `Check.matches` of its
+/// [value], checked to match [pattern], the check `matches` of its
 /// column; Postgres checks it again with its own reading of the pattern.
 ///
 /// Throws a [ColumnValueError] naming [field] for a text that does not

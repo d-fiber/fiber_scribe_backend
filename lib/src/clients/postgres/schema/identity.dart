@@ -43,10 +43,10 @@ import 'package:meta/meta.dart';
 /// `integer` or a `bigint`. The draft has no field for it, and its field is
 /// an `int`.
 ///
-/// An integer column of a `@database` function takes it:
+/// An integer column of `scribe.yaml` takes it:
 ///
-/// ```dart
-/// ..bigint('invoiceNumber', identity: const Identity(), unique: true)
+/// ```yaml
+/// invoiceNumber: { type: bigint, identity: true, unique: true }
 /// ```
 @immutable
 final class Identity {

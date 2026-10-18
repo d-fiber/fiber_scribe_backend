@@ -32,9 +32,9 @@ import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart'
 /// The migrations of the tables of `auth`, which `AuthCapability.open`
 /// registers under the owner `auth` and the server applies at start-up.
 ///
-/// They create what `auth_tables.dart` declares, which the server compares
-/// with the database once they ran. Their owner, their names and their SQL
-/// never change once published, since a database traces them in
+/// They create what the `scribe.yaml` beside them declares, which the
+/// server compares with the database once they ran. Their owner, their
+/// names and their SQL never change once published, since a database traces them in
 /// `__migrations__`: a database already migrated under the owner `auth` is
 /// up to date and keeps its accounts. A change of a table is a migration
 /// added at the end, never an edit of one already applied.

@@ -30,8 +30,8 @@
 import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 
-/// An index a `@database` function declares, written by the generator of
-/// `scribe_cli` from its `index` or its `unique`.
+/// An index a table of `scribe.yaml` declares, written by the generator of
+/// `scribe_cli` from its `indexes` or its `unique`.
 ///
 /// The indexes that the Postgres driver adds on its own lead with a single column,
 /// the owner, a reference or a column declared indexed. A read that filters

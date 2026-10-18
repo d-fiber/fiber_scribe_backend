@@ -45,8 +45,8 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 import 'package:scribe/src/types/models/json_model.dart';
 import 'package:scribe/src/types/scope/system.dart';
 
-/// A table, written by the generator of `scribe_cli` from a function annotated
-/// `@database`, whose rows are read and written as its model.
+/// A table, written by the generator of `scribe_cli` from a table of
+/// `scribe.yaml`, whose rows are read and written as its model.
 ///
 /// A route that writes its SQL by hand repeats the owner filter in every
 /// query, and the one query that forgets it hands a caller the rows of
@@ -83,14 +83,12 @@ import 'package:scribe/src/types/scope/system.dart';
 /// Declaring a table opens nothing; the connection is used when a query
 /// runs.
 ///
-/// The table is declared, the generator of `scribe_cli` writes `orderTable`
-/// and `Database.orders` from it, and the code queries and writes through
-/// that table:
+/// The table is declared under `capabilities.database.tables` of
+/// `scribe.yaml`, the generator of `scribe_cli` writes `orderTable` and
+/// `Database.orders` from it, and the code queries and writes through that
+/// table:
 ///
 /// ```dart
-/// @database
-/// DatabaseClient orders(DatabaseClientBuilder t) => t..columns((c) => c ...);
-///
 /// final paid = await orderTable
 ///     .where((o) => o.status.eq('paid')..total.gt(0))
 ///     .order((o) => o.createdAt, descending: true)

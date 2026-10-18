@@ -34,7 +34,7 @@ import 'package:scribe/scribe.dart';
 /// The identifier of a row of [Account].
 extension type const AccountId(String value) implements String {}
 
-/// A row of `__accounts__`, declared by `accounts` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__accounts__`, declared by `accounts` in `scribe.yaml`.
 final class Account implements JsonModel {
   /// The row of the given columns.
   const Account({
@@ -351,7 +351,7 @@ extension AccountUnscoped
 /// The identifier of a row of [Credential].
 extension type const CredentialId(String value) implements String {}
 
-/// A row of `__credentials__`, declared by `credentials` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__credentials__`, declared by `credentials` in `scribe.yaml`.
 final class Credential implements JsonModel {
   /// The row of the given columns.
   const Credential({
@@ -694,7 +694,7 @@ extension CredentialAccountIdRow on CredentialWhere {
 /// The identifier of a row of [Device].
 extension type const DeviceId(String value) implements String {}
 
-/// A row of `__account_devices__`, declared by `devices` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__account_devices__`, declared by `devices` in `scribe.yaml`.
 final class Device implements JsonModel {
   /// The row of the given columns.
   const Device({
@@ -977,7 +977,7 @@ extension DeviceAccountIdRow on DeviceWhere {
 /// The identifier of a row of [Session].
 extension type const SessionId(String value) implements String {}
 
-/// A row of `__sessions__`, declared by `sessions` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__sessions__`, declared by `sessions` in `scribe.yaml`.
 final class Session implements JsonModel {
   /// The row of the given columns.
   const Session({
@@ -1398,7 +1398,7 @@ extension SessionDeviceIdRow on SessionWhere {
       BelongsTo.of(deviceTable, 'device_id', 'id', this);
 }
 
-/// A row of `__account_bans__`, declared by `bans` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__account_bans__`, declared by `bans` in `scribe.yaml`.
 final class Ban implements JsonModel {
   /// The row of the given columns.
   const Ban({
@@ -1614,7 +1614,7 @@ extension BanAccountIdRow on BanWhere {
 /// The identifier of a row of [PendingToken].
 extension type const PendingTokenId(String value) implements String {}
 
-/// A row of `__pending_tokens__`, declared by `pendingTokens` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__pending_tokens__`, declared by `pendingTokens` in `scribe.yaml`.
 final class PendingToken implements JsonModel {
   /// The row of the given columns.
   const PendingToken({
@@ -2028,7 +2028,7 @@ extension PendingTokenAccountIdRow on PendingTokenWhere {
   get account => BelongsTo.of(accountTable, 'account_id', 'id', this);
 }
 
-/// A row of `__account_totp__`, declared by `accountTotp` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__account_totp__`, declared by `accountTotp` in `scribe.yaml`.
 final class AccountTotp implements JsonModel {
   /// The row of the given columns.
   const AccountTotp({
@@ -2306,7 +2306,7 @@ extension AccountTotpAccountIdRow on AccountTotpWhere {
 /// The identifier of a row of [RecoveryCode].
 extension type const RecoveryCodeId(String value) implements String {}
 
-/// A row of `__recovery_codes__`, declared by `recoveryCodes` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__recovery_codes__`, declared by `recoveryCodes` in `scribe.yaml`.
 final class RecoveryCode implements JsonModel {
   /// The row of the given columns.
   const RecoveryCode({
@@ -2547,7 +2547,7 @@ extension RecoveryCodeAccountIdRow on RecoveryCodeWhere {
 /// The identifier of a row of [Passkey].
 extension type const PasskeyId(String value) implements String {}
 
-/// A row of `__passkeys__`, declared by `passkeys` in `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+/// A row of `__passkeys__`, declared by `passkeys` in `scribe.yaml`.
 final class Passkey implements JsonModel {
   /// The row of the given columns.
   const Passkey({
@@ -3009,40 +3009,33 @@ extension PasskeyAccountIdRow on PasskeyWhere {
 /// it serves. `scribe generate` writes this file from the declarations; it is
 /// never edited by hand.
 abstract final class Database {
-  /// The table `__accounts__`, declared by `accounts` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__accounts__`, declared by `accounts` in `scribe.yaml`.
   static final accounts = accountTable;
 
-  /// The table `__credentials__`, declared by `credentials` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__credentials__`, declared by `credentials` in `scribe.yaml`.
   static final credentials = credentialTable;
 
-  /// The table `__account_devices__`, declared by `devices` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__account_devices__`, declared by `devices` in `scribe.yaml`.
   static final devices = deviceTable;
 
-  /// The table `__sessions__`, declared by `sessions` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__sessions__`, declared by `sessions` in `scribe.yaml`.
   static final sessions = sessionTable;
 
-  /// The table `__account_bans__`, declared by `bans` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__account_bans__`, declared by `bans` in `scribe.yaml`.
   static final bans = banTable;
 
   /// The table `__pending_tokens__`, declared by `pendingTokens` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// `scribe.yaml`.
   static final pendingTokens = pendingTokenTable;
 
-  /// The table `__account_totp__`, declared by `accountTotp` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__account_totp__`, declared by `accountTotp` in `scribe.yaml`.
   static final accountTotp = accountTotpTable;
 
   /// The table `__recovery_codes__`, declared by `recoveryCodes` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// `scribe.yaml`.
   static final recoveryCodes = recoveryCodeTable;
 
-  /// The table `__passkeys__`, declared by `passkeys` in
-  /// `lib/src/capabilities/security/auth/tables/auth_tables.dart`.
+  /// The table `__passkeys__`, declared by `passkeys` in `scribe.yaml`.
   static final passkeys = passkeyTable;
 
   /// Runs [body] in a transaction, committed when it completes and rolled back

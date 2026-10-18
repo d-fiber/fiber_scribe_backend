@@ -1,0 +1,13 @@
+capabilities:
+  database:
+    tables:
+      indexedObjects:
+        tableName: __storage_objects__
+        columns:
+          key: { type: text, of: ObjectKey, primary: true, collation: C }
+          visibility: { type: text, of: Visibility }
+          contentType: { type: text }
+          byteSize: { type: bigint, check: { atLeast: 0 } }
+          checksum: { type: text }
+          blurHash: { type: text, nullable: true }
+          updatedAt: { type: timestamptz, default: now }

@@ -34,7 +34,7 @@ import 'package:scribe/src/clients/postgres/schema/identity.dart';
 import 'package:scribe/src/clients/postgres/schema/policy_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 
-/// A column of a table as its `@database` function declares it, written
+/// A column of a table as `scribe.yaml` declares it, written
 /// by the generator of `scribe_cli`.
 ///
 /// A column carries more than its type: its nullability, its key, its

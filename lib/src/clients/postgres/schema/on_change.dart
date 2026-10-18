@@ -42,12 +42,13 @@
 /// them with it, and the generator of `scribe_cli` then requires the
 /// referencing table to have a `deletedAt` column of its own.
 ///
-/// A `Ref` or a `foreignKey` of a `@database` function takes it, and the
-/// generated `ForeignKey` carries it to `CREATE TABLE`:
+/// The `references` and the `foreignKeys` of a table of `scribe.yaml` take
+/// it by its name, and the generated `ForeignKey` carries it to
+/// `CREATE TABLE`:
 ///
-/// ```dart
-/// ..uuid('orderId', references: Ref(orders, onDelete: OnChange.cascade))
-/// ..uuid('couponId', nullable: true, references: Ref(coupons, onDelete: OnChange.setNull))
+/// ```yaml
+/// orderId: { type: uuid, references: orders, onDelete: cascade }
+/// couponId: { type: uuid, nullable: true, references: coupons, onDelete: setNull }
 /// ```
 enum OnChange {
   /// The change is refused while a row points at it.

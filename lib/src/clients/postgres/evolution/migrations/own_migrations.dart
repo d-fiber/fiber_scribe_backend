@@ -37,7 +37,7 @@ import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart'
 /// with the account of `fiber.owner` and whether `fiber.scope` was `system`,
 /// and skips an `UPDATE` that changed nothing.
 ///
-/// `scribe_uuidv7()` is the default `Default.uuid` writes: a UUID version 7
+/// `scribe_uuidv7()` is the default `default: uuid` writes: a UUID version 7
 /// (RFC 9562) laid out as `Identifier.next()` lays out its own, 48 bits of
 /// Unix time in milliseconds from `clock_timestamp()`, the version, then
 /// the random bits of `gen_random_uuid()` with its variant, 74 in all.

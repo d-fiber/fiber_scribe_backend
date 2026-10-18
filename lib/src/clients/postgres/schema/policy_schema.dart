@@ -32,8 +32,8 @@ import 'package:scribe/src/clients/postgres/protection/owner/scope_setting.dart'
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_literal.dart';
 
-/// Which callers a [PolicySchema] grants, the cases of a `Grantee` of the
-/// model.
+/// Which callers a [PolicySchema] grants, the cases of an access of a table
+/// of `scribe.yaml`: `anyone`, `signedIn` or `{ role: name }`.
 ///
 /// The code reads it in [PolicySchema.grants] and Postgres in
 /// [PolicySchema.conditionSql], so both filters let the same callers
@@ -49,9 +49,9 @@ enum PolicyGrantee {
   role,
 }
 
-/// How a [PolicySchema] tests its column, the cases of a `PolicyWhere` of
-/// the declaration, each written as an `IS` test so that null never matches by
-/// accident.
+/// How a [PolicySchema] tests its column, the cases of the `where` of an
+/// access of `scribe.yaml`, each written as an `IS` test so that null never
+/// matches by accident.
 enum PolicyTest {
   /// The value is true, `IS TRUE`; null does not pass.
   isTrue('IS TRUE'),
@@ -72,7 +72,7 @@ enum PolicyTest {
   final String sql;
 }
 
-/// A grant of rows a `@database` function declares, written by the
+/// A grant of rows a table of `scribe.yaml` declares, written by the
 /// generator of `scribe_cli` from its `readableBy` or its `writableBy`.
 ///
 /// An owned table shows each account only its own rows, yet some rows are

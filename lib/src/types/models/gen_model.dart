@@ -35,7 +35,7 @@ import 'package:meta/meta.dart';
 /// A payload crosses Valkey, SQS or Pub/Sub as JSON, and a `fromJson`
 /// written by hand forgets a field or reads a date in the wrong zone. This
 /// annotation gives the model the codecs of a row, without a table: it
-/// describes JSON, not the database, which a `@database` function declares.
+/// describes JSON, not the database, whose tables `scribe.yaml` declares.
 ///
 /// Each field is read and written by its Dart type: a `DateTime` as an ISO
 /// 8601 string in UTC, a `Duration` in seconds, an enum by its name, a

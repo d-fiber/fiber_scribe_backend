@@ -31,7 +31,7 @@
 
 import 'package:scribe/scribe.dart';
 
-/// A row of `__storage_objects__`, declared by `indexedObjects` in `lib/src/capabilities/storage/bucket/index/indexed_objects.dart`.
+/// A row of `__storage_objects__`, declared by `indexedObjects` in `scribe.yaml`.
 final class IndexedObject implements JsonModel {
   /// The row of the given columns.
   const IndexedObject({
@@ -342,7 +342,7 @@ extension IndexedObjectUnscoped
 /// never edited by hand.
 abstract final class Database {
   /// The table `__storage_objects__`, declared by `indexedObjects` in
-  /// `lib/src/capabilities/storage/bucket/index/indexed_objects.dart`.
+  /// `scribe.yaml`.
   static final indexedObjects = indexedObjectTable;
 
   /// Runs [body] in a transaction, committed when it completes and rolled back

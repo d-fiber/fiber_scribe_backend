@@ -43,7 +43,7 @@ import 'package:scribe/src/clients/postgres/sql/sql_literal.dart';
 
 part 'table_ddl.dart';
 
-/// A table as its `@database` function declares it, written by the
+/// A table as `scribe.yaml` declares it, written by the
 /// generator of `scribe_cli`, which `Postgres.verify` compares with the
 /// database and which writes the statements that create it.
 ///

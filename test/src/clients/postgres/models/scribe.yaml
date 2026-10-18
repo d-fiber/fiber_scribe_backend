@@ -1,0 +1,187 @@
+capabilities:
+  database:
+    tables:
+      address:
+        compositeType: true
+        columns:
+          street: { type: text }
+          zip: { type: varchar, length: 10, nullable: true }
+      everything:
+        columns:
+          id: { type: uuid, primary: true }
+          ownerId: { type: uuid, nullable: true, owner: true, references: customers }
+          flag: { type: boolean }
+          name: { type: text, unique: true, collation: C }
+          code: { type: char, length: 3 }
+          note: { type: text, nullable: true }
+          small: { type: smallint }
+          count: { type: integer, check: { atLeast: 0 } }
+          big: { type: bigint }
+          ratio: { type: real }
+          precise: { type: doublePrecision }
+          price: { type: numeric, precision: 20, scale: 4 }
+          number: { type: bigserial }
+          bytes: { type: bytea }
+          bits: { type: varbit, length: 8 }
+          day: { type: date }
+          clock: { type: time }
+          clockZoned: { type: time, withTimeZone: true }
+          at: { type: timestamptz }
+          naive: { type: timestamp }
+          wait: { type: interval }
+          address: { type: inet }
+          network: { type: cidr }
+          card: { type: macaddr }
+          payload: { type: jsonb }
+          list: { type: json, of: 'List<Object?>' }
+          document: { type: jsonb, of: Address }
+          spot: { type: point }
+          span: { type: intRange }
+          window: { type: timestamptzRange }
+          days: { type: dateRange, nullable: true }
+          mood: { type: enumeration, of: Mood }
+          home: { type: composite, of: Address }
+          tags: { type: text, array: true }
+          moods: { type: enumeration, of: Mood, array: true }
+          secret: { type: text, secret: true, nullable: true }
+          createdAt: { type: timestamptz, default: now }
+      parcels:
+        columns:
+          id: { type: uuid, primary: true }
+          status: { type: text }
+          notes: { type: text, nullable: true }
+          extra: { type: json, of: Object, nullable: true }
+          price: { type: numeric, precision: 12, scale: 2, nullable: true }
+          placedAt: { type: timestamptz, default: now }
+      items:
+        columns:
+          region: { type: integer, primary: true }
+          number: { type: integer, primary: true }
+          label: { type: text, nullable: true }
+      ghosts:
+        tableName: nowhere
+        columns:
+          id: { type: uuid, primary: true }
+      vaults:
+        tableName: __vault__
+        columns:
+          id: { type: uuid, primary: true }
+      longs:
+        tableName: a_table_whose_name_is_too_long_for_a_trigger_function
+        columns:
+          id: { type: uuid, primary: true }
+      customers:
+        columns:
+          id: { type: uuid, primary: true }
+      orders:
+        audited: { keep: 365d }
+        indexes:
+          - { columns: [ownerId, createdAt], descending: [createdAt] }
+          - { columns: [ownerId, note], unique: true, where: { isNotNull: note } }
+        columns:
+          id: { type: uuid, primary: true }
+          ownerId: { type: uuid, owner: true, references: customers, onDelete: cascade }
+          status: { type: text, index: true }
+          total: { type: integer, check: { atLeast: 0 } }
+          note: { type: text, nullable: true }
+          extra: { type: jsonb, nullable: true }
+          apiToken: { type: text, nullable: true, encrypted: true }
+          createdAt: { type: timestamptz, default: now }
+      notes:
+        columns:
+          id: { type: uuid, primary: true }
+          body: { type: text, unique: true }
+          orderId: { type: uuid, nullable: true, references: orders, onDelete: cascade }
+          version: { type: integer, version: true }
+          changedAt: { type: timestamptz, changedAt: true }
+      orderLines:
+        columns:
+          id: { type: uuid, primary: true }
+          ownerId: { type: uuid, owner: true, references: customers, onDelete: cascade }
+          orderId: { type: uuid, references: orders, onDelete: cascade }
+          quantity: { type: integer }
+      teams:
+        expires: { after: 30d, from: deletedAt }
+        columns:
+          id: { type: uuid, primary: true }
+          deletedAt: { type: timestamptz, nullable: true, deletedAt: true }
+      teamMembers:
+        columns:
+          id: { type: uuid, primary: true }
+          customerId: { type: uuid, owner: true, references: customers, onDelete: cascade }
+          teamId: { type: uuid, references: teams, onDelete: cascade }
+          role: { type: text, of: TeamRole, default: TeamRole.editor }
+          deletedAt: { type: timestamptz, nullable: true, deletedAt: true }
+      documents:
+        columns:
+          id: { type: uuid, primary: true }
+          teamId:
+            type: uuid
+            members: { table: teamMembers, role: role, writers: [TeamRole.editor] }
+            references: teams
+            onDelete: cascade
+          title: { type: text }
+          deletedAt: { type: timestamptz, nullable: true, deletedAt: true }
+      articles:
+        readableBy: { to: anyone, where: { isTrue: published } }
+        writableBy: { role: editor }
+        columns:
+          id: { type: uuid, primary: true }
+          ownerId: { type: uuid, owner: true, references: customers, onDelete: cascade }
+          title: { type: text }
+          published: { type: boolean, default: false }
+          note: { type: text, nullable: true, readableBy: { role: editor } }
+          code: { type: text, nullable: true, encrypted: true, searchable: true, unique: true }
+      announcements:
+        readableBy: signedIn
+        writableBy: { role: admin }
+        columns:
+          id: { type: uuid, primary: true }
+          body: { type: text }
+      favorites:
+        columns:
+          customerId: { type: uuid, primary: true, owner: true, references: customers, onDelete: cascade }
+          articleId: { type: uuid, primary: true, references: articles, onDelete: cascade }
+          label: { type: text }
+          version: { type: integer, version: true }
+      noteTags:
+        columns:
+          id: { type: uuid, primary: true }
+          noteBody: { type: text, references: { table: notes, column: body, onDelete: cascade } }
+          tag: { type: text }
+      favoriteNotes:
+        foreignKeys:
+          - { columns: [customerId, articleId], table: favorites, onDelete: cascade }
+        columns:
+          id: { type: uuid, primary: true }
+          customerId: { type: uuid, owner: true, references: customers, onDelete: cascade }
+          articleId: { type: uuid, of: ArticleId }
+          body: { type: text }
+      bookings:
+        rules:
+          - { before: [startsAt, endsAt] }
+          - { oneOf: [cardId, transferId] }
+        unique:
+          - [code, startsAt]
+        exclusions:
+          - { overlap: slot, sameAs: [roomId] }
+        columns:
+          id: { type: uuid, primary: true }
+          startsAt: { type: timestamptz }
+          endsAt: { type: timestamptz }
+          code: { type: text, check: { length: [2, 8] } }
+          codeKey: { type: text, generated: { lower: code } }
+          cardId: { type: text, nullable: true, check: { matches: '^card_[a-z0-9]+$' } }
+          transferId: { type: text, nullable: true }
+          roomId: { type: uuid, of: ArticleId, nullable: true }
+          slot: { type: timestamptzRange, nullable: true }
+      orderTotals:
+        view: SELECT owner_id, count(*)::int AS orders FROM orders GROUP BY owner_id
+        columns:
+          ownerId: { type: uuid, of: CustomerId, primary: true }
+          orders: { type: integer }
+      orderCounts:
+        materializedView: SELECT owner_id, count(*)::int AS orders FROM orders GROUP BY owner_id
+        columns:
+          ownerId: { type: uuid, of: CustomerId, primary: true }
+          orders: { type: integer }
