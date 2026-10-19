@@ -27,23 +27,21 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
 
 /// The keys of the sessions, derived from `SESSION_SECRET` and, while a new
 /// secret replaces it, from `SESSION_SECRET_PREVIOUS`.
 ///
-/// Changing the session secret used to sign every person out at once. With
-/// two secrets, access tokens are signed with the current one and accepted
-/// under both, each named in its header by a key identifier (`kid`), so a
-/// secret is replaced in two deployments without a sign-out: the first
-/// sets the new secret and moves the old one to `SESSION_SECRET_PREVIOUS`,
-/// and the second, a quarter of an hour later when no token of the old key
-/// is still alive, removes it.
+/// Changing the session secret would otherwise sign every person out at
+/// once. With two secrets, access tokens are signed with the current one
+/// and accepted under both, each named in its header by a key identifier
+/// (`kid`), so a secret is replaced in two deployments without a sign-out:
+/// the first sets the new secret and moves the old one to
+/// `SESSION_SECRET_PREVIOUS`, and the second, a quarter of an hour later
+/// when no token of the old key is still alive, removes it. The kit of
+/// `scribe/core` derives the keys and signs, so a TypeScript instance of
+/// the same project checks the same tokens.
 ///
 /// The refresh secrets are derived with the current secret only. A refresh
 /// retried in the seconds after the switch therefore gets a secret the
@@ -53,66 +51,45 @@ import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url
 /// ```dart
 /// final keys = SessionKeys(settings.sessionSecret, previous: settings.previousSessionSecret);
 /// final token = accessToken.sign(keys.signing);
-/// keys.signer(header); // the key that signed a token of that header
+/// AccessToken.verify(token, keys);
 /// ```
 @immutable
 final class SessionKeys {
-  /// The keys of [current], with those of [previous] still accepted.
+  /// The keys of [current], and of [previous] while it rotates out.
   SessionKeys(String current, {String? previous})
-    : signing = SigningKey._(deriveKey(current, 'access-token v1')),
-      refresh = deriveKey(current, 'refresh-token v1'),
-      _previous = previous == null
-          ? null
-          : SigningKey._(deriveKey(previous, 'access-token v1'));
+    : _tokens = AccessTokenKeys(current, previous: previous),
+      refresh = deriveKey(current, 'refresh-token v1') {
+    signing = SigningKey._(_tokens);
+  }
 
-  /// The key that signs every new access token.
-  final SigningKey signing;
+  /// The keys of the access tokens in the kit: the current one signs, both
+  /// check.
+  final AccessTokenKeys _tokens;
 
-  /// The key of the chain of refresh secrets.
+  /// The key that signs new access tokens, the current secret's.
+  late final SigningKey signing;
+
+  /// The key of the chain of refresh secrets, from the current secret.
   final List<int> refresh;
 
-  /// The key of the previous secret, which checks the access tokens it
-  /// signed until they expire, or null.
-  final SigningKey? _previous;
-
-  /// The key whose header is [header], the first part of a token as it was
-  /// written, or null when no key of this server wrote it.
-  SigningKey? signer(String header) {
-    if (header == signing.header) return signing;
-    final previous = _previous;
-    return previous != null && header == previous.header ? previous : null;
-  }
+  /// The claims of [token] when one of the keys signed it and it has not
+  /// expired at [now]; null otherwise.
+  AccessTokenClaims? verify(String token, DateTime now) =>
+      _tokens.verify(token, now: now);
 }
 
-/// A key that signs access tokens with HMAC-SHA256, and the header that
-/// names it.
+/// The key that signs access tokens, which [SessionKeys.signing] gives.
+///
+/// It is a distinct type so that a token is signed only through
+/// [SessionKeys]: its keys never leave the kit.
 @immutable
 final class SigningKey {
-  /// The key made of the derived bytes it is given, named by the start of
-  /// its own HMAC of `kid`.
-  SigningKey._(this._bytes)
-    : header = encodeBase64Url(
-        utf8.encode(
-          jsonEncode({
-            'alg': 'HS256',
-            'typ': 'JWT',
-            'kid': Hmac(
-              sha256,
-              _bytes,
-            ).convert(utf8.encode('kid')).toString().substring(0, 16),
-          }),
-        ),
-      );
+  /// The signing key of [_tokens].
+  const SigningKey._(this._tokens);
 
-  /// The bytes of the key, derived from a session secret.
-  final List<int> _bytes;
+  /// The keys of the access tokens in the kit.
+  final AccessTokenKeys _tokens;
 
-  /// The first part of every token this key signs, in base64url: the
-  /// algorithm, the type and the key identifier, which says nothing of
-  /// the key itself.
-  final String header;
-
-  /// The HMAC-SHA256 of [input] with this key, in base64url.
-  String sign(String input) =>
-      encodeBase64Url(Hmac(sha256, _bytes).convert(utf8.encode(input)).bytes);
+  /// The token of [claims], signed with the current secret.
+  String sign(AccessTokenClaims claims) => _tokens.sign(claims);
 }

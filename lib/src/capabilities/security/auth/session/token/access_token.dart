@@ -27,13 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
 import 'package:scribe/src/capabilities/security/auth/session/token/session_keys.dart';
 import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/http/auth/same_secret.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
 /// The short-lived proof a client sends with each call: a JSON Web Token
@@ -43,7 +40,8 @@ import 'package:scribe/src/types/values/clock.dart';
 /// reaching the database. Its header names the key that signed it, and
 /// only the exact headers of the keys of this server are read: a token
 /// announcing another algorithm, `none` included, or another key, is
-/// refused before its signature is looked at.
+/// refused before its signature is looked at. The kit of `scribe/core`
+/// writes and checks it, the same code a TypeScript instance runs.
 ///
 /// ```dart
 /// final text = token.sign(keys.signing);
@@ -73,20 +71,14 @@ final class AccessToken {
   final DateTime expiresAt;
 
   /// This token, signed with [key].
-  String sign(SigningKey key) {
-    final payload = encodeBase64Url(
-      utf8.encode(
-        jsonEncode({
-          'sub': accountId,
-          'role': role,
-          'sid': sessionId,
-          'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
-        }),
-      ),
-    );
-    final signed = '${key.header}.$payload';
-    return '$signed.${key.sign(signed)}';
-  }
+  String sign(SigningKey key) => key.sign(
+    AccessTokenClaims(
+      subject: accountId,
+      role: role,
+      session: sessionId,
+      expiresAt: expiresAt,
+    ),
+  );
 
   /// The token [text] holds, when one of [keys] signed it and it has not
   /// expired; null otherwise, whatever the reason.
@@ -94,35 +86,13 @@ final class AccessToken {
   /// The reason is not given: a caller with a bad token learns nothing it
   /// could use to make a better one.
   static AccessToken? verify(String text, SessionKeys keys) {
-    final parts = text.split('.');
-    if (parts.length != 3) return null;
-    final key = keys.signer(parts[0]);
-    if (key == null) return null;
-    final expected = key.sign('${parts[0]}.${parts[1]}');
-    if (!sameSecret(expected, parts[2])) return null;
-    try {
-      final claims = jsonDecode(utf8.decode(decodeBase64Url(parts[1])));
-      if (claims case {
-        'sub': final String accountId,
-        'role': final String role,
-        'sid': final String sessionId,
-        'exp': final int expiry,
-      }) {
-        final expiresAt = DateTime.fromMillisecondsSinceEpoch(
-          expiry * 1000,
-          isUtc: true,
-        );
-        if (!Clock.now().isBefore(expiresAt)) return null;
-        return AccessToken(
-          accountId: AccountId(accountId),
-          role: role,
-          sessionId: SessionId(sessionId),
-          expiresAt: expiresAt,
-        );
-      }
-      return null;
-    } on FormatException {
-      return null;
-    }
+    final claims = keys.verify(text, Clock.now());
+    if (claims == null) return null;
+    return AccessToken(
+      accountId: AccountId(claims.subject),
+      role: claims.role,
+      sessionId: SessionId(claims.session),
+      expiresAt: claims.expiresAt,
+    );
   }
 }

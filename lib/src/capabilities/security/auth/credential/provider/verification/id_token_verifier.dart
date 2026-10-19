@@ -27,16 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/kit.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/provider/verification/provider_key_set.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/provider/verified_identity.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/http/auth/same_secret.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
 /// Checks the identity tokens a provider gives a client, Google, Apple or
@@ -64,7 +60,9 @@ import 'package:scribe/src/types/values/clock.dart';
 /// OpenID Connect requires; a token issued in the future, past the minute
 /// of skew, is refused.
 ///
-/// The keys are fetched and kept by a [ProviderKeySet].
+/// The keys are fetched and kept by a [ProviderKeySet], and the kit of
+/// `scribe/core` checks the token (`verifyIdToken`), the same code a
+/// TypeScript project runs.
 ///
 /// `AuthRuntime.verifier` builds one per provider the project has client
 /// identifiers for, and keeps it with its keys.
@@ -109,97 +107,38 @@ final class IdTokenVerifier {
     String token, {
     required String nonce,
   }) async {
-    final parts = token.split('.');
-    if (parts.length != 3 || audiences.isEmpty) return null;
-    if (nonce.length < 16 || nonce.length > 256) return null;
-    final Object? header;
-    final Object? claims;
-    final List<int> signature;
-    try {
-      header = jsonDecode(utf8.decode(decodeBase64Url(parts[0])));
-      claims = jsonDecode(utf8.decode(decodeBase64Url(parts[1])));
-      signature = decodeBase64Url(parts[2]);
-    } on FormatException {
-      return null;
+    var verdict = _check(token, nonce, _keys.current);
+    if (verdict is UnknownIdTokenKey) {
+      final keys = await _keys.refresh();
+      if (keys == null) return null;
+      verdict = _check(token, nonce, keys);
     }
-    if (header
-        case {
-          'alg': final String algorithm,
-          'kid': final String keyId,
-        }
-        when !header.containsKey('crit') &&
-            _keys.algorithms.contains(algorithm)) {
-      final key = await _keys.key(keyId);
-      if (key == null ||
-          key.algorithm != algorithm ||
-          !_keys.algorithms.contains(algorithm) ||
-          !key.verifies(utf8.encode('${parts[0]}.${parts[1]}'), signature)) {
-        return null;
-      }
-      return _identity(claims, nonce);
-    }
-    return null;
+    return switch (verdict) {
+      VerifiedIdToken() => VerifiedIdentity(
+        provider: provider,
+        subject: verdict.subject,
+        clientId: verdict.clientId,
+        email: verdict.email,
+        emailVerified: verdict.emailVerified,
+      ),
+      _ => null,
+    };
   }
 
   /// Releases the connections of the client.
   void close() => _keys.close();
 
-  /// The identity [claims] name, or null when their issuer, audience,
-  /// nonce, issue time or expiry refuses them.
-  VerifiedIdentity? _identity(Object? claims, String nonce) {
-    if (claims case {
-      'iss': final String issuer,
-      'aud': final Object audience,
-      'sub': final String subject,
-      'exp': final int expiry,
-      'nonce': final String claimed,
-    }) {
-      final now = Clock.now();
-      final expiresAt = _instant(expiry);
-      final issuedAt = claims['iat'];
-      final clientId = _clientOf(audience, claims['azp']);
-      if (!provider.issuers.contains(issuer) ||
-          subject.isEmpty ||
-          subject.length > 255 ||
-          clientId == null ||
-          !(sameSecret(claimed, nonce) ||
-              sameSecret(claimed, sha256Hex(nonce))) ||
-          !now.subtract(skew).isBefore(expiresAt) ||
-          (issuedAt is int && _instant(issuedAt).isAfter(now.add(skew)))) {
-        return null;
-      }
-      final email = claims['email'];
-      return VerifiedIdentity(
-        provider: provider,
-        subject: subject,
-        clientId: clientId,
-        email: email is String ? email : null,
-        emailVerified: switch (claims['email_verified']) {
-          true || 'true' => true,
-          _ => false,
-        },
+  /// What [token] proves for the sign-in of [nonce], checked with [keys]
+  /// under the issuers, the audiences and the algorithms of [provider].
+  IdTokenVerdict _check(String token, String nonce, ProviderKeys? keys) =>
+      verifyIdToken(
+        token,
+        nonce: nonce,
+        keys: keys,
+        issuers: provider.issuers,
+        audiences: audiences,
+        algorithms: _keys.algorithms,
+        now: Clock.now(),
+        skew: skew,
       );
-    }
-    return null;
-  }
-
-  /// The client of the project a token whose `aud` is [audience] and
-  /// `azp` is [party] was issued for, or null when it is none of
-  /// [audiences]: a single audience of the project, or a list that holds
-  /// one, with an authorised party of the project when the list holds
-  /// several.
-  String? _clientOf(Object audience, Object? party) => switch (audience) {
-    final String single when audiences.contains(single) => single,
-    [final String single] when audiences.contains(single) => single,
-    final List<Object?> several
-        when several.any(audiences.contains) &&
-            party is String &&
-            audiences.contains(party) =>
-      party,
-    _ => null,
-  };
-
-  /// The instant [seconds] after the epoch, in UTC.
-  static DateTime _instant(int seconds) =>
-      DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
 }

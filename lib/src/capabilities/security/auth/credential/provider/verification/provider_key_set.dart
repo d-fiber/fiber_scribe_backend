@@ -27,8 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:convert';
+
+import 'package:engine/kit.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/verification/provider_key.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
 import 'package:scribe/src/process/logging/logger.dart';
@@ -41,7 +43,9 @@ const Logger _log = Logger('auth');
 /// The keys a provider signs its identity tokens with, fetched from it and
 /// kept for the time it says.
 ///
-/// The keys are kept for the time the `Cache-Control` of the key set says,
+/// The kit of `scribe/core` reads each key set and checks the signatures
+/// with it (`ProviderKeys`); this class decides when to fetch. The keys
+/// are kept for the time the `Cache-Control` of the key set says,
 /// between a minute and a day, and fetched again when a token names a key
 /// not seen yet, at most once a minute, so that a flood of forged key
 /// identifiers cannot make the server hammer the provider, while a key the
@@ -55,7 +59,7 @@ const Logger _log = Logger('auth');
 ///
 /// ```dart
 /// final keys = ProviderKeySet(IdentityProvider.google);
-/// final key = await keys.key('a-key-id');
+/// final current = keys.current ?? await keys.refresh();
 /// ```
 final class ProviderKeySet {
   /// The keys of [provider], fetched through [client], by default one that
@@ -78,8 +82,8 @@ final class ProviderKeySet {
   /// ones its discovery document announces.
   Set<String> _algorithms;
 
-  /// The keys last fetched, by key identifier.
-  Map<String, ProviderKey> _keys = const {};
+  /// The keys last fetched, or null before the first fetch.
+  ProviderKeys? _keys;
 
   /// When [_keys] stop being trusted, from the `Cache-Control` of the
   /// fetch.
@@ -91,7 +95,7 @@ final class ProviderKeySet {
 
   /// The fetch of the keys in progress, which the requests that need them
   /// at the same moment wait for, or null.
-  Future<Map<String, ProviderKey>>? _fetching;
+  Future<ProviderKeys>? _fetching;
 
   /// The algorithms a token may be signed with now: those of the
   /// provider, narrowed by its discovery document once it was read.
@@ -100,26 +104,26 @@ final class ProviderKeySet {
   /// Releases the connections of the client.
   void close() => _client.close();
 
-  /// The key named [keyId], fetched again when it is unknown or the keys
-  /// expired, or null when the provider does not publish it.
+  /// The keys last fetched, or null before the first fetch and once they
+  /// expired.
+  ProviderKeys? get current => Clock.now().isBefore(_keysExpire) ? _keys : null;
+
+  /// The keys fetched again, for a token that names a key [current] does
+  /// not hold, or null when the keys were fetched less than a minute ago.
   ///
-  /// An unknown key fetches the keys at most once a minute, and calls at
-  /// the same moment share one fetch.
-  Future<ProviderKey?> key(String keyId) async {
-    final now = Clock.now();
-    final known = _keys[keyId];
-    if (known != null && now.isBefore(_keysExpire)) return known;
+  /// Calls at the same moment share one fetch. Throws a [CloudUnavailable]
+  /// when the keys cannot be fetched or the discovery document of an
+  /// OpenID Connect provider cannot be used.
+  Future<ProviderKeys?> refresh() async {
     final fetching = _fetching;
-    if (fetching != null) return (await fetching)[keyId];
-    if (now.difference(_lastFetch) < const Duration(minutes: 1) &&
-        known == null) {
-      return null;
-    }
+    if (fetching != null) return fetching;
+    final now = Clock.now();
+    if (now.difference(_lastFetch) < const Duration(minutes: 1)) return null;
     _lastFetch = now;
     final fetch = _fetch(now);
     _fetching = fetch;
     try {
-      return (await fetch)[keyId];
+      return await fetch;
     } finally {
       _fetching = null;
     }
@@ -130,16 +134,11 @@ final class ProviderKeySet {
   ///
   /// Throws a [CloudUnavailable] when they cannot be fetched, or when the
   /// discovery document of an OpenID Connect provider cannot be used.
-  Future<Map<String, ProviderKey>> _fetch(DateTime now) async {
+  Future<ProviderKeys> _fetch(DateTime now) async {
     final response = await _get(await _keysUri(), 'keys');
-    final keys = <String, ProviderKey>{};
-    if (response.json case {'keys': final List<Object?> entries}) {
-      for (final entry in entries) {
-        if (ProviderKey.fromJwk(entry) case (final id, final key)?) {
-          keys[id] = key;
-        }
-      }
-    }
+    final keys = ProviderKeys.parse(
+      utf8.decode(response.bytes, allowMalformed: true),
+    );
     _keys = keys;
     _keysExpire = now.add(_maxAge(response.headers['cache-control']));
     return keys;
