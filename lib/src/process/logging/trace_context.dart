@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'dart:async';
-import 'dart:math';
 
+import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
 
 /// The W3C trace a request belongs to, and the span this server opens in
@@ -48,7 +48,8 @@ import 'package:meta/meta.dart';
 /// its own. The `Logger` of scribe writes [traceId] and [spanId] on every
 /// line of the request, and code that calls another service sends
 /// [traceparent], with [tracestate] when there is one, so that the trace
-/// goes on there. Outside a request [current] is null.
+/// goes on there. Outside a request [current] is null. The header is read
+/// and written by the kit of `scribe/core`, as for a TypeScript project.
 ///
 /// ```dart
 /// final trace = TraceContext.current;
@@ -58,9 +59,8 @@ import 'package:meta/meta.dart';
 /// };
 /// ```
 final class TraceContext {
-  /// The span [spanId] of the trace [traceId], with the flags [_flags] and
-  /// the vendor state [tracestate].
-  TraceContext._(this.traceId, this.spanId, this._flags, this.tracestate);
+  /// The trace of the span [_span] of this server.
+  TraceContext._(this._span);
 
   /// A new trace, with a new span of this server, not sampled.
   ///
@@ -68,8 +68,7 @@ final class TraceContext {
   /// TraceContext.start().traceparent; // 00-<32 hex>-<16 hex>-00
   /// ```
   @internal
-  factory TraceContext.start() =>
-      TraceContext._(_randomHex(4), _randomHex(2), '00', null);
+  factory TraceContext.start() => TraceContext._(TraceSpan.start());
 
   /// A new span of this server in the trace [traceparent] names, carrying
   /// [tracestate] on, or null when [traceparent] is not a header the W3C
@@ -91,30 +90,9 @@ final class TraceContext {
   /// ```
   @internal
   static TraceContext? continuing(String? traceparent, String? tracestate) {
-    if (traceparent == null || traceparent.length < 55) return null;
-    final version = traceparent.substring(0, 2);
-    if (!_isHex(version) || version == 'ff') return null;
-    if (version == '00' ? traceparent.length != 55 : _extended(traceparent)) {
-      return null;
-    }
-    if (traceparent[2] != '-' ||
-        traceparent[35] != '-' ||
-        traceparent[52] != '-') {
-      return null;
-    }
-    final traceId = traceparent.substring(3, 35);
-    final parentId = traceparent.substring(36, 52);
-    final flags = traceparent.substring(53, 55);
-    if (!_isNonZeroHex(traceId) || !_isNonZeroHex(parentId) || !_isHex(flags)) {
-      return null;
-    }
-    final sampled = int.parse(flags, radix: 16) & 1 == 1;
-    return TraceContext._(
-      traceId,
-      _randomHex(2),
-      sampled ? '01' : '00',
-      _keptState(tracestate),
-    );
+    if (traceparent == null) return null;
+    final span = TraceSpan.continuing(traceparent, tracestate);
+    return span == null ? null : TraceContext._(span);
   }
 
   /// The longest `tracestate` carried on, 512 characters, the length the
@@ -125,29 +103,24 @@ final class TraceContext {
   /// else can set it.
   static final Object _key = Object();
 
-  /// The source of the identifiers, which only have to be unpredictable
-  /// enough not to collide across instances.
-  static final Random _random = Random.secure();
+  /// The span the kit opened, which holds the identifiers.
+  final TraceSpan _span;
 
   /// The identifier of the trace, 32 lower-case hexadecimal characters,
   /// shared by every server the request crosses.
-  final String traceId;
+  String get traceId => _span.traceId;
 
   /// The identifier of the span of this server in the trace, 16 lower-case
   /// hexadecimal characters, new for each request.
-  final String spanId;
-
-  /// The flags of the trace, `01` when the caller sampled it, `00`
-  /// otherwise.
-  final String _flags;
+  String get spanId => _span.spanId;
 
   /// The vendor state of the incoming `tracestate`, null when the request
   /// sent none or one that was not kept.
-  final String? tracestate;
+  String? get tracestate => _span.tracestate;
 
   /// The `traceparent` header a call to another service sends, version
   /// `00`, with [spanId] as the parent of what that service does.
-  String get traceparent => '00-$traceId-$spanId-$_flags';
+  String get traceparent => _span.traceparent;
 
   /// The trace of the request being served, or null outside a request.
   static TraceContext? get current => Zone.current[_key] as TraceContext?;
@@ -156,57 +129,4 @@ final class TraceContext {
   @internal
   static R run<R>(TraceContext trace, R Function() body) =>
       runZoned(body, zoneValues: {_key: trace});
-
-  /// Whether [traceparent], of a version after `00`, holds more than the
-  /// 55 characters it is read for without a dash right after them.
-  static bool _extended(String traceparent) =>
-      traceparent.length > 55 && traceparent[55] != '-';
-
-  /// [tracestate] when it is short enough and only visible ASCII and
-  /// spaces, null otherwise.
-  static String? _keptState(String? tracestate) {
-    if (tracestate == null ||
-        tracestate.isEmpty ||
-        tracestate.length > maxTracestateLength) {
-      return null;
-    }
-    for (final unit in tracestate.codeUnits) {
-      if (unit < 0x20 || unit > 0x7e) return null;
-    }
-    return tracestate;
-  }
-
-  /// Whether [text] is only lower-case hexadecimal digits.
-  static bool _isHex(String text) {
-    for (final unit in text.codeUnits) {
-      final digit = unit >= 0x30 && unit <= 0x39;
-      final letter = unit >= 0x61 && unit <= 0x66;
-      if (!digit && !letter) return false;
-    }
-    return true;
-  }
-
-  /// Whether [text] is lower-case hexadecimal with a digit other than zero,
-  /// since the W3C Trace Context refuses an identifier of zeros.
-  static bool _isNonZeroHex(String text) =>
-      _isHex(text) && text.codeUnits.any((unit) => unit != 0x30);
-
-  /// [words] random 32-bit words as lower-case hexadecimal, never all
-  /// zeros: 4 for a trace identifier, 2 for a span.
-  ///
-  /// Each call to [Random.secure] answers up to 32 bits, so a word takes
-  /// one call where four separate bytes would take four.
-  static String _randomHex(int words) {
-    final text = StringBuffer();
-    var zero = true;
-    for (var index = 0; index < words; index++) {
-      final word = _random.nextInt(_wordRange);
-      if (word != 0) zero = false;
-      text.write(word.toRadixString(16).padLeft(8, '0'));
-    }
-    return zero ? _randomHex(words) : text.toString();
-  }
-
-  /// The number of values a 32-bit word takes.
-  static const int _wordRange = 0x100000000;
 }
