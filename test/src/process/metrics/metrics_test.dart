@@ -152,7 +152,7 @@ void main() {
 
     final series = Metrics.snapshot().families.single.series;
     expect(series, hasLength(Metrics.maxSeries + 1));
-    expect(series['{id="other"}'], [5]);
+    expect(series[seriesKey(['other'])]?.numbers, [5]);
     expect(log.entries.single['metric'], 'app_total');
   });
 
@@ -167,10 +167,16 @@ void main() {
 
     final merged = MetricsSnapshot.merge([first, second]);
 
-    expect(merged.families.single.series, {
-      '{x="a"}': [3],
-      '{x="b"}': [1],
-    });
-    expect(first.families.single.series['{x="a"}'], [1]);
+    expect(
+      {
+        for (final series in merged.families.single.series.values)
+          series.values.single: series.numbers,
+      },
+      {
+        'a': [3],
+        'b': [1],
+      },
+    );
+    expect(first.families.single.series[seriesKey(['a'])]?.numbers, [1]);
   });
 }

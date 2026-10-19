@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart';
+
 /// The kind of a metric, as the text format of Prometheus names it after
 /// `# TYPE`.
 enum MetricKind {
@@ -93,31 +95,33 @@ final class MetricsSnapshot {
   /// histogram its cumulative buckets, its sum and its count, then
   /// [appended].
   ///
+  /// The page is written by `renderPrometheus`, in the kit of
+  /// `scribe/core`, so that a TypeScript server writes the same page for
+  /// the same numbers, its escaping and its numbers included.
+  ///
   /// ```dart
   /// snapshot.render();
   /// // # HELP scribe_http_requests_total Requests answered.
   /// // # TYPE scribe_http_requests_total counter
   /// // scribe_http_requests_total{method="GET",route="/",status="2xx"} 3
   /// ```
-  String render() {
-    final text = StringBuffer();
-    for (final family in families) {
-      family._render(text);
-    }
-    return (text..write(appended)).toString();
-  }
+  String render() =>
+      renderPrometheus([for (final family in families) family._exposed()]) +
+      appended;
 }
 
 /// One metric of a [MetricsSnapshot]: its name, its help, its kind, the
-/// bounds of its buckets and the numbers of each series.
+/// bounds of its buckets, its label names and the numbers of each series.
 final class MetricFamily {
   /// The metric [name] of [kind], described by [help], whose series are
-  /// [series], with the upper bounds [bounds] when it is a histogram.
+  /// [series], told apart by the label names [labels], with the upper
+  /// bounds [bounds] when it is a histogram.
   MetricFamily({
     required this.name,
     required this.help,
     required this.kind,
     required this.bounds,
+    required this.labels,
     required this.series,
   });
 
@@ -134,13 +138,11 @@ final class MetricFamily {
   /// kinds.
   final List<double> bounds;
 
-  /// The numbers of each series, by the text of its labels as
-  /// [labelText] writes it.
-  ///
-  /// A counter or a gauge holds its value; a histogram holds its count per
-  /// bucket, not cumulative, then the count past the last bound, the sum
-  /// and the number of its observations.
-  final Map<String, List<double>> series;
+  /// The names of the labels, in the order each series gives its values.
+  final List<String> labels;
+
+  /// Each series, by the key [seriesKey] gives the values of its labels.
+  final Map<String, MetricSeries> series;
 
   /// A copy of this family whose numbers [_add] may change.
   MetricFamily _copy() => MetricFamily(
@@ -148,8 +150,9 @@ final class MetricFamily {
     help: help,
     kind: kind,
     bounds: bounds,
+    labels: labels,
     series: {
-      for (final MapEntry(:key, :value) in series.entries) key: List.of(value),
+      for (final MapEntry(:key, :value) in series.entries) key: value._copy(),
     },
   );
 
@@ -157,101 +160,69 @@ final class MetricFamily {
   /// this one.
   void _add(MetricFamily other) {
     for (final MapEntry(:key, :value) in other.series.entries) {
-      final numbers = series[key];
-      if (numbers == null) {
-        series[key] = List.of(value);
+      final kept = series[key];
+      if (kept == null) {
+        series[key] = value._copy();
         continue;
       }
-      for (var index = 0; index < numbers.length; index++) {
-        numbers[index] += value[index];
+      for (var index = 0; index < kept.numbers.length; index++) {
+        kept.numbers[index] += value.numbers[index];
       }
     }
   }
 
-  /// Writes this metric to [text] in the text format of Prometheus.
-  void _render(StringBuffer text) {
-    text
-      ..write('# HELP $name ${_escapeHelp(help)}\n')
-      ..write('# TYPE $name ${kind.name}\n');
-    for (final MapEntry(:key, :value) in series.entries) {
-      if (kind != MetricKind.histogram) {
-        text.write('$name$key ${_number(value[0])}\n');
-        continue;
-      }
-      var cumulative = 0.0;
-      for (var index = 0; index <= bounds.length; index++) {
-        cumulative += value[index];
-        final bound = index < bounds.length ? _number(bounds[index]) : '+Inf';
-        text.write(
-          '${name}_bucket${_withLabel(key, 'le', bound)} '
-          '${_number(cumulative)}\n',
-        );
-      }
-      text
-        ..write('${name}_sum$key ${_number(value[bounds.length + 1])}\n')
-        ..write('${name}_count$key ${_number(value[bounds.length + 2])}\n');
-    }
-  }
+  /// This family as the kit writes it.
+  PrometheusFamily _exposed() => PrometheusFamily(
+    name: name,
+    help: help,
+    kind: switch (kind) {
+      MetricKind.counter => PrometheusKind.counter,
+      MetricKind.gauge => PrometheusKind.gauge,
+      MetricKind.histogram => PrometheusKind.histogram,
+    },
+    bounds: bounds,
+    labels: labels,
+    series: [
+      for (final value in series.values)
+        PrometheusSeries(value.values, value.numbers),
+    ],
+  );
 }
 
-/// The labels [names] with the values [values], written as the text format
-/// of Prometheus writes them after a metric name, or the empty string with
-/// no label.
+/// One series of a [MetricFamily]: the values of its labels and its
+/// numbers.
+final class MetricSeries {
+  /// The series whose labels take [values], holding [numbers].
+  MetricSeries(this.values, this.numbers);
+
+  /// The value of each label, in the order of the label names of its
+  /// family.
+  final List<String> values;
+
+  /// A counter or a gauge holds its value; a histogram holds its count per
+  /// bucket, not cumulative, then the count past the last bound, the sum
+  /// and the number of its observations.
+  final List<double> numbers;
+
+  /// A copy of this series whose numbers may change.
+  MetricSeries _copy() => MetricSeries(values, List.of(numbers));
+}
+
+/// The key of the series whose labels take [values], the same in every
+/// isolate, so that [MetricsSnapshot.merge] adds up the same series.
 ///
-/// A value has its backslashes, double quotes and line breaks escaped, so
-/// a value that holds one cannot end the line or forge another label.
+/// The key tells apart any two lists of the same length: a single value is
+/// its own key, and several are each written after their length, so that
+/// `['a:b', 'c']` and `['a', 'b:c']` do not meet. It only identifies a
+/// series; the page escapes the values when it writes them.
 ///
 /// ```dart
-/// labelText(['route'], ['/a"b']); // {route="/a\"b"}
+/// seriesKey([]); // ''
+/// seriesKey(['GET']); // 'GET'
+/// seriesKey(['GET', '/']); // '3:GET1:/'
 /// ```
-String labelText(List<String> names, List<String> values) {
-  if (names.isEmpty) return '';
-  final text = StringBuffer('{');
-  for (var index = 0; index < names.length; index++) {
-    if (index > 0) text.write(',');
-    text
-      ..write(names[index])
-      ..write('="')
-      ..write(_escapeValue(values[index]))
-      ..write('"');
-  }
-  text.write('}');
-  return text.toString();
-}
-
-/// [labels], the text of the labels of a series, with [name] set to
-/// [value] after them.
-String _withLabel(String labels, String name, String value) => labels.isEmpty
-    ? '{$name="$value"}'
-    : '${labels.substring(0, labels.length - 1)},$name="$value"}';
-
-/// [value] as the text format writes a label value inside its quotes.
-///
-/// A value with nothing to escape, the case of nearly every call, is
-/// returned as it is, without the three copies escaping would make.
-String _escapeValue(String value) {
-  for (final unit in value.codeUnits) {
-    if (unit == 0x5c || unit == 0x22 || unit == 0x0a) {
-      return value
-          .replaceAll(r'\', r'\\')
-          .replaceAll('"', r'\"')
-          .replaceAll('\n', r'\n');
-    }
-  }
-  return value;
-}
-
-/// [help] as the text format writes it after `# HELP`.
-String _escapeHelp(String help) =>
-    help.replaceAll(r'\', r'\\').replaceAll('\n', r'\n');
-
-/// [value] as the text format writes a number: a whole number without its
-/// decimal point, `+Inf`, `-Inf` and `NaN` as Prometheus reads them.
-String _number(double value) {
-  if (value.isNaN) return 'NaN';
-  if (value.isInfinite) return value > 0 ? '+Inf' : '-Inf';
-  if (value == value.truncateToDouble() && value.abs() < 1e15) {
-    return value.toInt().toString();
-  }
-  return value.toString();
-}
+String seriesKey(List<String> values) => switch (values) {
+  [] => '',
+  [final value] => value,
+  _ => values.map((value) => '${value.length}:$value').join(),
+};

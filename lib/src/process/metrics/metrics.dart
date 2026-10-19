@@ -39,8 +39,9 @@ import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 /// how long they take, how many fail. Every hosting target reads the text
 /// format of Prometheus, Google Managed Prometheus, Amazon Managed
 /// Prometheus and a Prometheus of one's own alike, so a project that moves
-/// keeps its dashboards. The registry depends on nothing: a metric is a
-/// map of numbers, and writing them is a loop.
+/// keeps its dashboards. A metric is a map of numbers; the page is written
+/// by the kit of `scribe/core`, so that a TypeScript server writes the same
+/// one.
 ///
 /// A metric is declared once, by [counter], [gauge] or [histogram], with
 /// the names of its labels, and each call that records gives the values of
@@ -198,8 +199,8 @@ sealed class Metric {
   /// The kind of this metric, as the exposition writes it after `# TYPE`.
   MetricKind get _kind;
 
-  /// The numbers of each series, by the text of its labels.
-  final Map<String, List<double>> _series = {};
+  /// Each series, by the key [seriesKey] gives the values of its labels.
+  final Map<String, MetricSeries> _series = {};
 
   /// Whether the warning that this metric holds [Metrics.maxSeries]
   /// series was written.
@@ -231,10 +232,10 @@ sealed class Metric {
         'gives ${values.length} values for ${labels.length} labels',
       );
     }
-    final key = labelText(labels, values);
-    if (_series[key] case final numbers?) return numbers;
+    final key = seriesKey(values);
+    if (_series[key] case final series?) return series.numbers;
     if (_series.length < Metrics.maxSeries) {
-      return _series[key] = List.filled(_width, 0);
+      return (_series[key] = _created(values)).numbers;
     }
     if (!_warned) {
       _warned = true;
@@ -243,11 +244,13 @@ sealed class Metric {
         fields: {'metric': name, 'series': Metrics.maxSeries},
       );
     }
-    return _series.putIfAbsent(
-      labelText(labels, [for (final _ in labels) 'other']),
-      () => List.filled(_width, 0),
-    );
+    final other = [for (final _ in labels) 'other'];
+    return _series.putIfAbsent(seriesKey(other), () => _created(other)).numbers;
   }
+
+  /// A series of [values] whose numbers are all zero.
+  MetricSeries _created(List<String> values) =>
+      MetricSeries(List.unmodifiable(values), List.filled(_width, 0));
 
   /// This metric as numbers an isolate can send.
   MetricFamily _family() => MetricFamily(
@@ -255,8 +258,10 @@ sealed class Metric {
     help: help,
     kind: _kind,
     bounds: _bounds,
+    labels: labels,
     series: {
-      for (final MapEntry(:key, :value) in _series.entries) key: List.of(value),
+      for (final MapEntry(:key, :value) in _series.entries)
+        key: MetricSeries(value.values, List.of(value.numbers)),
     },
   );
 }
