@@ -1,0 +1,156 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:engine/engine.dart' as engine;
+import 'package:scribe/src/http/runtime.dart';
+import 'package:test/test.dart';
+
+const _settings = engine.EngineSettings(
+  address: '127.0.0.1',
+  port: 0,
+  accessLog: false,
+);
+
+final class _Reply extends Get<void> {
+  _Reply(this.body, {this.maxBodyBytes = 1024});
+
+  final String body;
+
+  @override
+  final int maxBodyBytes;
+
+  @override
+  Result call(RequestContext<void> context) => Ok(body);
+}
+
+(List<engine.EngineRoute>, EngineDispatch) _table(
+  String body, {
+  int maxBodyBytes = 1024,
+}) {
+  final (routes, handlers) = engineTableOf([
+    ScribeRoute('/', Endpoints([_Reply(body, maxBodyBytes: maxBodyBytes)])),
+  ], wrap: (handler) => handler);
+  return (routes, EngineDispatch(handlers));
+}
+
+EngineHttpServer _start(String body) {
+  final (routes, dispatch) = _table(body);
+  final server = startEngine(
+    settings: _settings,
+    routes: routes,
+    dispatch: dispatch,
+    address: InternetAddress.loopbackIPv4,
+  );
+  addTearDown(() => server.close(force: true));
+  return server;
+}
+
+Future<String> _get(HttpClient client, int port) async {
+  final response = await (await client.get('127.0.0.1', port, '/')).close();
+  return utf8.decodeStream(response);
+}
+
+void main() {
+  late HttpClient client;
+
+  setUp(() {
+    client = HttpClient();
+    addTearDown(() => client.close(force: true));
+  });
+
+  test('swapHandlers serves the new handlers of the same table on the '
+      'engine already running', () async {
+    final server = _start('old');
+    expect(await _get(client, server.port), 'old');
+    final (routes, dispatch) = _table('new');
+
+    final swapped = server.swapHandlers(
+      settings: _settings,
+      routes: routes,
+      dispatch: dispatch,
+    );
+
+    expect(swapped, isTrue);
+    expect(await _get(client, server.port), 'new');
+  });
+
+  test('swapHandlers keeps the old handlers when a bound of a route '
+      'changed', () async {
+    final server = _start('old');
+    final (routes, dispatch) = _table('new', maxBodyBytes: 2048);
+
+    final swapped = server.swapHandlers(
+      settings: _settings,
+      routes: routes,
+      dispatch: dispatch,
+    );
+
+    expect(swapped, isFalse, reason: 'the engine reads its bounds once');
+    expect(await _get(client, server.port), 'old');
+  });
+
+  test('swapHandlers keeps the old handlers when a setting changed', () async {
+    final server = _start('old');
+    final (routes, dispatch) = _table('new');
+
+    final swapped = server.swapHandlers(
+      settings: const engine.EngineSettings(
+        address: '127.0.0.1',
+        port: 0,
+        accessLog: false,
+        corsOrigins: ['https://app.example'],
+      ),
+      routes: routes,
+      dispatch: dispatch,
+    );
+
+    expect(swapped, isFalse);
+    expect(await _get(client, server.port), 'old');
+  });
+
+  test('swapHandlers keeps the old handlers when a route is added', () async {
+    final server = _start('old');
+    final (routes, dispatch) = _table('new');
+
+    final swapped = server.swapHandlers(
+      settings: _settings,
+      routes: [
+        ...routes,
+        const engine.EngineRoute(['GET'], '/added'),
+      ],
+      dispatch: dispatch,
+    );
+
+    expect(swapped, isFalse);
+    expect(await _get(client, server.port), 'old');
+  });
+}

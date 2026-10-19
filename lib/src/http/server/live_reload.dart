@@ -31,6 +31,7 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:vm_service/vm_service.dart';
 import 'package:vm_service/vm_service_io.dart';
@@ -66,16 +67,43 @@ const _settleTime = Duration(milliseconds: 500);
 /// }
 /// ```
 void hotReload(FutureOr<HttpServer> Function() initializer) {
-  unawaited(_HotReload(initializer).start());
+  reloadInPlace((running) async {
+    await running?.close(force: true);
+    return initializer();
+  });
+}
+
+/// Starts the server [reopen] returns, and calls [reopen] again on new code
+/// with the server running then each time a Dart file of the project
+/// changes, as [hotReload] does.
+///
+/// [reopen] decides what a reload does to the server it receives, null
+/// the first time: [hotReload] closes it and opens another, and the
+/// development mode of scribe on the engine keeps it when its table is the
+/// same, so the engine never restarts for a change of code alone. The
+/// server [reopen] returns is the one the next reload receives.
+///
+/// ```dart
+/// reloadInPlace((running) async {
+///   await running?.close(force: true);
+///   return serve(handler, InternetAddress.anyIPv6, 8080);
+/// });
+/// ```
+@internal
+void reloadInPlace(
+  FutureOr<HttpServer> Function(HttpServer? running) reopen,
+) {
+  unawaited(_HotReload(reopen).start());
 }
 
 /// One hot-reloading server: the server running now, and what reloads it.
 final class _HotReload {
-  /// The reloading of the server [_initializer] opens.
-  _HotReload(this._initializer);
+  /// The reloading of the server [_reopen] opens.
+  _HotReload(this._reopen);
 
-  /// What opens the server, on the code loaded at the time of the call.
-  final FutureOr<HttpServer> Function() _initializer;
+  /// What opens the server, or keeps the one it receives, on the code
+  /// loaded at the time of the call.
+  final FutureOr<HttpServer> Function(HttpServer? running) _reopen;
 
   /// The server running now.
   HttpServer? _server;
@@ -101,7 +129,7 @@ final class _HotReload {
         '--enable-vm-service (or use debug run) in order to enable hot '
         'reload.',
       );
-      _server = await _initializer();
+      _server = await _reopen(null);
       return;
     }
     _service = await vmServiceConnectUri(uri.toString());
@@ -109,7 +137,7 @@ final class _HotReload {
     watcher.events.where(_callsForReload).listen((_) => _scheduleReload());
     await watcher.ready;
     stdout.writeln('[hotreload] Hot reload is enabled.');
-    _server = await _initializer();
+    _server = await _reopen(null);
   }
 
   /// Whether [event] changed a Dart file outside the ignored folders.
@@ -138,8 +166,9 @@ final class _HotReload {
     });
   }
 
-  /// Reloads the sources of every isolate, then reopens the server on the
-  /// new code, or reports on standard error why the VM refused.
+  /// Reloads the sources of every isolate, then hands the server to
+  /// [_reopen] on the new code, or reports on standard error why the VM
+  /// refused.
   Future<void> _reload() async {
     final service = _service;
     final failures = <String>[];
@@ -155,8 +184,7 @@ final class _HotReload {
       );
       return;
     }
-    await _server?.close(force: true);
-    _server = await _initializer();
+    _server = await _reopen(_server);
     stdout.writeln('[hotreload] ${_time()} - Application reloaded.');
   }
 

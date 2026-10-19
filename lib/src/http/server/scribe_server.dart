@@ -523,32 +523,18 @@ abstract base class ScribeServer {
         port,
       );
     }
-    final environment = Environment.current;
     final table = _EngineTable.of(
       this,
       development: development,
       alchemyApi: alchemyApi,
     );
     final server = startEngine(
-      settings: engine.EngineSettings(
-        address: address.address,
-        port: port,
-        maxConcurrentRequests: min(
-          _maxConcurrentRequests(environment) * isolates,
-          _maxRequestCap,
-        ),
-        corsOrigins: environment.get<List<String>?>('CORS_ORIGINS'),
-        trustedProxyHops: environment.get<int?>('TRUSTED_PROXY_HOPS'),
-        staticFiles: servesStaticFiles
-            ? engine.EngineStaticFiles(
-                'public',
-                scanOnce: !development,
-                defaultDocument: null,
-              )
-            : null,
-        fallback: table.dispatch.fallback != null,
-        accessLog: false,
-        metricsPrefix: 'scribe',
+      settings: _engineSettings(
+        address,
+        port,
+        table,
+        development: development,
+        isolates: isolates,
       ),
       routes: table.routes,
       dispatch: table.dispatch,
@@ -556,6 +542,75 @@ abstract base class ScribeServer {
     );
     MetricsHub.appended = server.metrics;
     return server;
+  }
+
+  /// Serves on [address] and [port] once more after a hot reload, in
+  /// development, [running] being the server of the code before it.
+  ///
+  /// On the engine, a reload that leaves the table and the settings as
+  /// they were keeps [running] and hands it the handlers built on the new
+  /// code ([EngineHttpServer.swapHandlers]), so the engine does not
+  /// restart for a change of code alone and keeps its connections. A
+  /// route added or removed, a pattern, a method, a bound of a route or a
+  /// setting read from the environment that changed needs a new table:
+  /// [running] is closed and an engine started on the same port, which it
+  /// can bind at once since the engine sets `SO_REUSEADDR`. Under shelf_io,
+  /// [running] is always closed and a server opened on the new code.
+  Future<HttpServer> _reload(
+    HttpServer? running,
+    InternetAddress address,
+    int port, {
+    int? alchemyApi,
+  }) async {
+    if (running is EngineHttpServer && servesOnEngine()) {
+      final table = _EngineTable.of(
+        this,
+        development: true,
+        alchemyApi: alchemyApi,
+      );
+      if (running.swapHandlers(
+        settings: _engineSettings(address, port, table, development: true),
+        routes: table.routes,
+        dispatch: table.dispatch,
+      )) {
+        return running;
+      }
+    }
+    await running?.close(force: true);
+    return _start(address, port, development: true, alchemyApi: alchemyApi);
+  }
+
+  /// The settings the engine starts with to serve [table] on [address] and
+  /// [port], from [isolates] isolates, read from the environment as
+  /// [_start] describes.
+  engine.EngineSettings _engineSettings(
+    InternetAddress address,
+    int port,
+    _EngineTable table, {
+    required bool development,
+    int isolates = 1,
+  }) {
+    final environment = Environment.current;
+    return engine.EngineSettings(
+      address: address.address,
+      port: port,
+      maxConcurrentRequests: min(
+        _maxConcurrentRequests(environment) * isolates,
+        _maxRequestCap,
+      ),
+      corsOrigins: environment.get<List<String>?>('CORS_ORIGINS'),
+      trustedProxyHops: environment.get<int?>('TRUSTED_PROXY_HOPS'),
+      staticFiles: servesStaticFiles
+          ? engine.EngineStaticFiles(
+              'public',
+              scanOnce: !development,
+              defaultDocument: null,
+            )
+          : null,
+      fallback: table.dispatch.fallback != null,
+      accessLog: false,
+      metricsPrefix: 'scribe',
+    );
   }
 
   /// Attaches this isolate, one of a production server other than the
@@ -750,16 +805,11 @@ final class DevelopmentMode extends ServerMode {
     int port, {
     required int isolates,
   }) async {
-    hotReload(() {
+    reloadInPlace((running) {
       server
         .._openEnvironment()
         ..registerModels();
-      return server._start(
-        address,
-        port,
-        development: true,
-        alchemyApi: alchemyApi,
-      );
+      return server._reload(running, address, port, alchemyApi: alchemyApi);
     });
   }
 }

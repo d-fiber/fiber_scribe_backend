@@ -79,14 +79,36 @@ const _fallbackRoute = 0xFFFFFFFF;
 final class EngineDispatch {
   /// The dispatch of [handlers], one per route of the engine's table, and
   /// of [fallback], for the requests no route matched.
-  EngineDispatch(this.handlers, {this.fallback});
+  EngineDispatch(this._handlers, {Handler? fallback}) : _fallback = fallback;
 
   /// The handler of each route, in the order of the engine's table.
-  final List<Handler> handlers;
+  List<Handler> get handlers => _handlers;
+
+  /// The handlers behind [handlers], which [adopt] replaces.
+  List<Handler> _handlers;
 
   /// The handler of a request no route matched, or null when the engine
   /// answers those itself.
-  final Handler? fallback;
+  Handler? get fallback => _fallback;
+
+  /// The handler behind [fallback], which [adopt] replaces.
+  Handler? _fallback;
+
+  /// Answers the requests that arrive from now on with the handlers of
+  /// [other], which must follow the same table.
+  ///
+  /// The engine calls back the dispatch it started with, so a hot reload
+  /// that keeps the engine hands it the handlers built on the new code
+  /// through this one. A request in flight finishes on the handler it
+  /// started with, and [inFlight] keeps counting it.
+  ///
+  /// ```dart
+  /// running.adopt(EngineDispatch([(context) => Response(body: 'new')]));
+  /// ```
+  void adopt(EngineDispatch other) {
+    _handlers = other._handlers;
+    _fallback = other._fallback;
+  }
 
   /// The requests this dispatch holds, from their arrival to the end of
   /// their answer.
@@ -124,9 +146,9 @@ final class EngineDispatch {
     try {
       final route = exchange.head.route;
       final handler = route == _fallbackRoute
-          ? fallback
-          : route < handlers.length
-          ? handlers[route]
+          ? _fallback
+          : route < _handlers.length
+          ? _handlers[route]
           : null;
       final request = Request._(_EngineSource(exchange));
       if (handler == null) {
@@ -188,14 +210,16 @@ final class EngineDispatch {
 @internal
 final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
   /// The server that started [_server] on [address], answering with
-  /// [_dispatch].
+  /// [_dispatch], from the settings and the routes [_table] describes.
   EngineHttpServer.started(
     engine.EngineServer server,
     this.address,
-    this._dispatch,
-  ) : _server = server,
-      _worker = null,
-      port = server.port;
+    this._dispatch, {
+    required String table,
+  }) : _server = server,
+       _table = table,
+       _worker = null,
+       port = server.port;
 
   /// The worker of this isolate, attached to a server another isolate
   /// started on [address], answering with [_dispatch].
@@ -205,7 +229,8 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
     this._dispatch, {
     required this.port,
   }) : _worker = worker,
-       _server = null;
+       _server = null,
+       _table = null;
 
   /// The time [close] leaves the requests in flight, eight seconds, the
   /// grace of `shutDown`.
@@ -220,6 +245,10 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
   /// The dispatch the requests of this isolate go to.
   final EngineDispatch _dispatch;
 
+  /// The settings and the routes [_server] started from, as
+  /// [_tableOf] writes them, or null on a worker.
+  final String? _table;
+
   @override
   final InternetAddress address;
 
@@ -231,6 +260,32 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
   ///
   /// Throws a [StateError] on a worker, or once the server is shut down.
   int get engineAddress => _server!.address;
+
+  /// Answers the requests that arrive from now on with [dispatch] when
+  /// this server started on [settings] and [routes], and returns whether
+  /// it did.
+  ///
+  /// The engine builds its table once, before it listens, so a hot reload
+  /// whose routes, bounds or settings changed needs another engine: this
+  /// returns false and changes nothing, and the caller closes this server
+  /// and starts one on the new table. A reload that changed only the code
+  /// of the handlers keeps the engine, its connections and its counters.
+  /// Always false on a worker, which started nothing.
+  ///
+  /// ```dart
+  /// if (!running.swapHandlers(settings: settings, routes: routes, dispatch: dispatch)) {
+  ///   await running.close(force: true);
+  /// }
+  /// ```
+  bool swapHandlers({
+    required engine.EngineSettings settings,
+    required List<engine.EngineRoute> routes,
+    required EngineDispatch dispatch,
+  }) {
+    if (_table == null || _table != _tableOf(settings, routes)) return false;
+    _dispatch.adopt(dispatch);
+    return true;
+  }
 
   /// The metrics of the engine, in the text format of Prometheus.
   ///
@@ -383,8 +438,23 @@ EngineHttpServer startEngine({
     onLog: logEngineRecord,
     onError: _escaped,
   );
-  return EngineHttpServer.started(server, address, dispatch);
+  return EngineHttpServer.started(
+    server,
+    address,
+    dispatch,
+    table: _tableOf(settings, routes),
+  );
 }
+
+/// [settings] and [routes] as one text, the JSON the engine reads them
+/// in, so that two tables compare by what the engine would see.
+String _tableOf(
+  engine.EngineSettings settings,
+  List<engine.EngineRoute> routes,
+) => jsonEncode({
+  'server': settings.toJson(),
+  'routes': [for (final route in routes) route.toJson()],
+});
 
 /// Attaches this isolate to the engine another isolate started, whose
 /// native address is [engineAddress], as a worker answering with
