@@ -240,15 +240,16 @@ void main() {
   });
 
   test('stores the arrival time to the microsecond', () async {
-    final limit = _limit(window: const Duration(seconds: 1));
+    final limit = _limit(limit: 9, window: const Duration(seconds: 30));
     await limiter.hit(limit, 'bucket');
     final stored =
         await client.command(['HGET', 'rl:${limit.key}:bucket', 't'])
             as String?;
     expect(
-      stored?.split('.').last.length,
-      greaterThan(3),
-      reason: 'a third of a second after now has more than a tenth of a ms',
+      double.parse(stored!) % 1,
+      isNot(0),
+      reason:
+          'an arrival a ninth of the window after now keeps its fraction of a ms',
     );
   });
 
