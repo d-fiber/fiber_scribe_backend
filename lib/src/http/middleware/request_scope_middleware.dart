@@ -65,9 +65,10 @@ import 'package:shelf/shelf.dart' show HijackException;
 /// way. Anything else, or any of them sent straight to the server, which a
 /// client writes as it likes, is ignored: the request gets a new
 /// identifier ([Identifier.next]) and a new trace. A request the engine
-/// received (`SCRIBE_ENGINE=1`) takes the identifier and the client
-/// address the engine gave it by the same rules ([engineIdentityOf]),
-/// since the engine writes its own identifier in `x-request-id`.
+/// received takes the identifier and the client address the engine gave
+/// it by the same rules ([engineIdentityOf]), since the engine writes its
+/// own identifier in `x-request-id`; the rules above hold for a request
+/// built in memory, as in a test.
 ///
 /// A handler that throws is answered 500 here, inside the scope, so the
 /// failure is logged masked with the identifier of the request, which the
@@ -75,15 +76,6 @@ import 'package:shelf/shelf.dart' show HijackException;
 /// a middleware throws, such as the 413 of a body over
 /// [Request.defaultMaxBodyBytes] it read, answers its own status, as it
 /// does from a route.
-///
-/// A body nothing read is read and dropped once the handler answered,
-/// within [Request.defaultMaxBodyBytes] and [Request.defaultBodyTimeout]
-/// (`discardUnreadBody`): dart:io would otherwise wait for the whole of
-/// it before it sends the response, with no bound and no deadline, so a
-/// client that sends a body a byte at a time to any route, one that
-/// answers 404 included, would hold its connection for as long as it
-/// liked. The engine reads and drops such a body itself, within its own
-/// bounds, so a request it received is not waited on.
 ///
 /// Throws an [ArgumentError] when `TRUSTED_PROXY_HOPS` is negative.
 ///
@@ -132,9 +124,6 @@ Middleware requestScope() {
         }
       }),
     );
-    if (discardUnreadBody(context.request) case final reading?) {
-      await reading;
-    }
     return response.copyWith(headers: {'x-request-id': scope.requestId});
   };
 }

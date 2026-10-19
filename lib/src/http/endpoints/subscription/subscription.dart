@@ -347,9 +347,8 @@ abstract class Subscription extends Endpoint<void> {
   /// reading on a busy topic, or reads on a slow link, would make the
   /// server hold every event published while it lags. A mebibyte holds
   /// sixteen events of the largest size, `RealtimeCapability.maxEventBytes`. The
-  /// bytes are counted as the socket hands them to the system under
-  /// shelf_io, and as they wait in the engine for the client on the engine
-  /// of `scribe/core/`, so the count costs no copy.
+  /// bytes are counted as they wait in the engine of `scribe/core/` for the
+  /// client, so the count costs no copy.
   ///
   /// ```dart
   /// @override
@@ -489,9 +488,8 @@ abstract class Subscription extends Endpoint<void> {
 /// A caller is the bucket a rate limit counts it on, `account:<id>` for
 /// an account and `ip:<address>` for anyone else; a caller with no open
 /// socket has no entry, so the map holds only the callers connected now.
-/// A socket whose opening shelf never hands over, a connection that breaks
-/// during the handshake, keeps its place until the process stops; it
-/// would take a caller as many such breaks as its limit to be refused.
+/// A place is given back when the session of its socket ends, or when the
+/// opening is refused before a socket is accepted.
 ///
 /// ```dart
 /// final caller = _OpenSockets.callerOf(request);

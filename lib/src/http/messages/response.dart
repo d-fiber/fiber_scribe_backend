@@ -288,12 +288,47 @@ class Response with _MessageBody implements Result<Never> {
 /// each reader a fresh body built from [_textBytes] instead of the one the
 /// first reader drained; its status and headers are the ones built once.
 final class _FixedResponse extends Response {
-  /// A response with [statusCode] and the text [message] as its body,
+  /// A response with [statusCode] and the text [message] as its body, of
+  /// [contentType] when given, marked as [Router.routeNotFound] when
+  /// [routeNotFound] is true.
+  _FixedResponse(
+    int statusCode,
+    String message, {
+    String? contentType,
+    super.routeNotFound,
+  }) : _text = message,
+       _textBytes = utf8.encode(message),
+       super._(
+         statusCode,
+         _Body(message),
+         contentType == null
+             ? null
+             : {
+                 HttpHeaders.contentTypeHeader: [contentType],
+               },
+       );
+
+  /// The refusal of [statusCode] in the JSON the engine answers its own
+  /// refusals with, `{"error":{"kind":"<kind>","message":"<message>"}}`,
   /// marked as [Router.routeNotFound] when [routeNotFound] is true.
-  _FixedResponse(int statusCode, String message, {super.routeNotFound})
-    : _text = message,
-      _textBytes = utf8.encode(message),
-      super._(statusCode, _Body(message), null);
+  ///
+  /// A path no route serves gets the 404 of the engine when the engine
+  /// routes it, and this one when a handler of scribe answers it, so the
+  /// client, and the SDK that reads `kind`, see one answer whoever wrote
+  /// it.
+  _FixedResponse.refusal(
+    int statusCode,
+    String kind,
+    String message, {
+    bool routeNotFound = false,
+  }) : this(
+         statusCode,
+         jsonEncode({
+           'error': {'kind': kind, 'message': message},
+         }),
+         contentType: ContentType.json.value,
+         routeNotFound: routeNotFound,
+       );
 
   /// The text this response always carries.
   final String _text;
@@ -319,19 +354,32 @@ final class _FixedResponse extends Response {
   }
 }
 
-/// A response of [statusCode] with the text [message], which one instance
-/// answers every request with, its body built anew for each reader.
+/// The 404 of a path nothing serves, in the JSON of the engine's own 404,
+/// `{"error":{"kind":"missing","message":"Route not found."}}`, one
+/// instance for every such request.
 ///
-/// A handler that answers most requests the same way, such as the static
-/// files answering 404 to every path that is a route, keeps one rather
-/// than building a response, its body encoded, for each request.
+/// The probes of `/_health`, the scrape of `/_metrics` and the reserve of
+/// `/_alchemy` answer it for a path below them that they do not serve, as
+/// the engine answers a path no route of its table serves.
 ///
 /// ```dart
-/// final notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
+/// if (path != livePath) return missingAnswer;
 /// ```
 @internal
-Response sharedResponse(int statusCode, String message) =>
-    _FixedResponse(statusCode, message);
+final Response missingAnswer = _FixedResponse.refusal(
+  HttpStatus.notFound,
+  'missing',
+  'Route not found.',
+);
+
+/// The 405 of a method a path does not answer, in the JSON of the
+/// engine's own 405, one instance for every such request.
+@internal
+final Response methodNotAllowedAnswer = _FixedResponse.refusal(
+  HttpStatus.methodNotAllowed,
+  'methodNotAllowed',
+  'This route does not answer this method.',
+);
 
 /// [response] as the answer to a `HEAD`: its headers, the length GET
 /// would send among them, and no body.

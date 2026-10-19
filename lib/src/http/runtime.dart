@@ -31,10 +31,11 @@
 ///
 /// A request and a response hold what they carry in representations of
 /// scribe's own, private, so a project writes its routes against scribe
-/// alone, whatever server writes the messages: shelf_io serves them by
-/// default, the engine of `scribe/core/` with `SCRIBE_ENGINE=1`, and only
-/// the boundary with each (`server/serve.dart`, `server/shelf_bridge.dart`,
-/// `server/engine_bridge.dart`, `server/engine_serve.dart`) touches it. The parts share those private
+/// alone, whatever writes the messages: the engine of `scribe/core/`
+/// serves them, shelf code a route calls through `fromShelfHandler` reads
+/// them, and only the boundary with each (`server/serve.dart`,
+/// `server/shelf_bridge.dart`, `server/engine_bridge.dart`,
+/// `server/engine_serve.dart`) touches it. The parts share those private
 /// fields, which is why they form a single library: a router rewrites the
 /// path of a request, a cascade reads the status of a response, and
 /// neither is something a route should do.
@@ -63,7 +64,6 @@ import 'package:scribe/src/http/endpoints/allowed_caller.dart';
 import 'package:scribe/src/http/endpoints/webhook/webhook_signature.dart';
 import 'package:scribe/src/http/messages/forms.dart';
 import 'package:scribe/src/http/messages/method.dart';
-import 'package:scribe/src/http/middleware/request_deadline.dart';
 import 'package:scribe/src/http/rate_limit/rate_bucket.dart';
 import 'package:scribe/src/http/rate_limit/rate_decision.dart';
 import 'package:scribe/src/http/rate_limit/rate_limit.dart';
@@ -82,7 +82,6 @@ import 'package:scribe/src/types/scope/caller.dart';
 import 'package:scribe/src/types/scope/request_scope.dart';
 import 'package:scribe/src/types/scope/system.dart';
 import 'package:shelf/shelf.dart' as shelf;
-import 'package:shelf/shelf_io.dart' as shelf_io;
 
 part 'context/context.dart';
 part 'context/context_state.dart';
@@ -108,7 +107,6 @@ part 'messages/response.dart';
 part 'messages/result.dart';
 part 'middleware/access_log.dart';
 part 'routing/cascade.dart';
-part 'routing/matched_route.dart';
 part 'routing/path_pattern.dart';
 part 'routing/route.dart';
 part 'routing/route_pattern.dart';

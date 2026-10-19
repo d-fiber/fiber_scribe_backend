@@ -30,8 +30,8 @@
 /// What a route of `routes/` receives and answers, and what composes routes
 /// into a server: the request and the response, the context, the classes
 /// of a route (`Get`, `Post`, ... `Subscription`) and their `Result`, the
-/// router, the middleware, the authentication, the WebSockets, the static
-/// files, the per-request scope and `serve`.
+/// router, the middleware, the authentication, the WebSockets, the
+/// per-request scope and `serve`.
 ///
 /// ```dart
 /// import 'package:scribe/http.dart';
@@ -56,14 +56,8 @@ export 'src/http/endpoints/webhook/webhook_signature.dart'
     show WebhookSignature;
 export 'src/http/messages/forms.dart' show FormData, UploadedFile;
 export 'src/http/messages/method.dart' show HttpMethod;
-export 'src/http/metrics/request_metrics.dart' show requestMetrics;
-export 'src/http/middleware/cors.dart' show cors;
 export 'src/http/middleware/provider.dart' show provider;
-export 'src/http/middleware/request_deadline.dart'
-    show defaultRequestDeadline, requestDeadline;
 export 'src/http/middleware/request_scope_middleware.dart' show requestScope;
-export 'src/http/middleware/security_headers.dart'
-    show defaultContentSecurityPolicy, securityHeaders;
 export 'src/http/rate_limit/rate_bucket.dart' show RateBucket;
 export 'src/http/rate_limit/rate_decision.dart'
     show Allowed, Limited, RateDecision;
@@ -100,6 +94,7 @@ export 'src/http/runtime.dart'
         Service,
         Subscription,
         Webhook,
+        defaultRequestDeadline,
         fromShelfHandler,
         fromShelfMiddleware,
         requestLogger,
@@ -108,6 +103,5 @@ export 'src/http/server/live_reload.dart' show hotReload;
 export 'src/http/server/scribe_server.dart'
     show DevelopmentMode, ProductionMode, ScribeServer, ServerMode;
 export 'src/http/server/shutdown.dart' show closeOnSignal;
-export 'src/http/server/static_files.dart' show createStaticFileHandler;
 export 'src/http/web_socket/route_socket.dart' show RouteSocket;
 export 'src/http/web_socket/upgrade.dart' show webSocketHandler;

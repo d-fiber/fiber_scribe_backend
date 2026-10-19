@@ -284,10 +284,9 @@ final class _EngineConnection implements HttpConnectionInfo {
 }
 
 /// The request the engine handed over for [request], or null for a request
-/// shelf_io or code in memory built.
+/// built in memory or by shelf code.
 ///
-/// The WebSocket upgrade of scribe accepts a socket through it on the
-/// engine, where no connection is there to hijack.
+/// The WebSocket upgrade of scribe accepts a socket through it.
 ///
 /// ```dart
 /// final socket = engineRequestOf(context.request)?.acceptWebSocket();
@@ -306,15 +305,14 @@ engine.EngineRequest? engineRequestOf(Request request) =>
 /// host sets, so the length scribe computed is left out, except on the
 /// answer to a `HEAD`, which carries no body for the engine to measure and
 /// keeps the length the `GET` would have sent. A response that names no
-/// type is sent as `text/plain; charset=utf-8`, the type dart:io gives
-/// every response under shelf_io, so a route answers the same on both
-/// servers. A body whose bytes are
-/// known goes in one call; a stream goes through an
+/// type is sent as `text/plain; charset=utf-8`, so a browser never guesses
+/// the type of a body a route wrote as text. A body whose bytes are known
+/// goes in one call; a stream goes through an
 /// [engine.EngineBodySink], each chunk waiting for room in the engine,
 /// and is aborted when it fails, so the client sees the answer cut rather
 /// than complete. A header the engine would refuse, a status outside 200
 /// to 599, or a body read before by code that kept no text of it, answer
-/// 500 with the reason in the log, as [serve] does.
+/// 500 with the reason in the log.
 Future<void> _answerOnEngine(
   engine.EngineRequest exchange,
   Response response,
@@ -360,8 +358,7 @@ Future<void> _answerOnEngine(
   await _streamOnEngine(exchange, status, headers, body.read());
 }
 
-/// The type dart:io gives a response that names none, which the engine
-/// path gives it too.
+/// The type of a response that names none, plain text in UTF-8.
 const _plainText = ('content-type', 'text/plain; charset=utf-8');
 
 /// Answers [exchange] with [status], [headers] and the body of [stream],

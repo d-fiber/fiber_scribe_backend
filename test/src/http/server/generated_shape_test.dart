@@ -111,12 +111,12 @@ void main() {
       expect(reply.headers['x-global'], '1');
     });
 
-    test('answers Route not found, past every middleware, when no route has '
-        'the path', () async {
+    test('answers the 404 of the engine, past every middleware, when no route '
+        'has the path', () async {
       final reply = await send(handler, 'GET', '/ada/42/more');
 
       expect(reply.status, 404);
-      expect(reply.body, 'Route not found');
+      expect(reply.body, missingBody);
       expect(reply.headers['x-global'], isNull);
     });
   });

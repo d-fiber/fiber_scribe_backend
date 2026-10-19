@@ -65,7 +65,8 @@ const readyPath = '$healthPath/ready';
 /// [HealthCheck.database] and [HealthCheck.valkey], together, within
 /// [readinessDeadline], and answers 200 `{"status":"ready"}` when all pass
 /// and 503 `{"status":"unavailable"}` otherwise. Another method answers
-/// 405. Neither body names a service, an address or an error, since
+/// 405, and a path below [healthPath] that is not a probe 404, each with
+/// the JSON body the engine answers its own refusals with. Neither body names a service, an address or an error, since
 /// the probes answer anyone who reaches the server: what failed goes to
 /// the log, at `warning` when the server stops being ready, with the name
 /// of each failed check and its masked error, and at `info` when it is
@@ -98,8 +99,8 @@ Handler withHealth(Handler project, {List<HealthCheck>? checks}) {
     if (path != healthPath && !path.startsWith('$healthPath/')) {
       return project(context);
     }
-    if (path != livePath && path != readyPath) return _notFound;
-    if (!_reads(context.request)) return _notAllowed;
+    if (path != livePath && path != readyPath) return missingAnswer;
+    if (!_reads(context.request)) return methodNotAllowedAnswer;
     return path == livePath ? _live() : readiness.answer();
   };
 }
@@ -111,15 +112,6 @@ const readinessDeadline = Duration(seconds: 2);
 
 /// How long the answer of a readiness probe is kept, one second.
 const readinessKept = Duration(seconds: 1);
-
-/// The answer to a request under [healthPath] that is not a probe.
-final _notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
-
-/// The answer to a probe sent with a method other than `GET` or `HEAD`.
-final _notAllowed = sharedResponse(
-  HttpStatus.methodNotAllowed,
-  'Method Not Allowed',
-);
 
 /// Whether [request] was sent with `GET` or `HEAD`; a method outside
 /// [HttpMethod], which reading it refuses, is neither.

@@ -78,7 +78,6 @@ final class _EndpointRoute extends _Route {
       routed.request._routedWith(params),
       routed._state.withParams(params),
     );
-    MatchedRoute._current?._matched(pattern.source);
     return _call(context, params);
   }
 }
@@ -110,21 +109,19 @@ final class _HeadRoute extends _EndpointRoute {
 final class _MountRoute extends _Route {
   /// The mount of [handler] on [prefix] itself, without a trailing slash.
   factory _MountRoute.exact(String prefix, Function handler) =>
-      _MountRoute._(prefix, _RoutePattern(prefix), handler);
+      _MountRoute._(_RoutePattern(prefix), handler);
 
   /// The mount of [handler] on every path below [prefix], the rest of the
   /// path captured in the parameter [_restParam].
   factory _MountRoute.below(String prefix, Function handler) => _MountRoute._(
-    prefix,
     _RoutePattern(
       '${prefix.endsWith('/') ? prefix : '$prefix/'}<$_restParam|[^]*>',
     ),
     handler,
   );
 
-  /// The mount of [handler] on [pattern], written [_prefix], answering
-  /// every method.
-  _MountRoute._(this._prefix, _RoutePattern pattern, Function handler)
+  /// The mount of [handler] on [pattern], answering every method.
+  _MountRoute._(_RoutePattern pattern, Function handler)
     : super(
         null,
         pattern,
@@ -137,18 +134,13 @@ final class _MountRoute extends _Route {
   /// The name of the parameter that captures the rest of the path.
   static const _restParam = '__path';
 
-  /// The prefix this mount was added with, which the routes below it
-  /// carry in their [MatchedRoute.pattern].
-  final String _prefix;
-
   /// Hands the request to the mounted handler, with the prefix moved out of
   /// its URL and the parameters of the prefix added to
   /// [RequestContext.mountedParams].
   ///
   /// The rest of the path the pattern captured ends the requested path, so
   /// the prefix is everything before it; the request only notes it
-  /// ([Request._mountedAt]), and no request is built. The prefix
-  /// joins the [MatchedRoute] of the request while the handler runs.
+  /// ([Request._mountedAt]), and no request is built.
   @override
   Future<Response> invoke(
     RequestContext context,
@@ -167,9 +159,7 @@ final class _MountRoute extends _Route {
       ),
       state,
     );
-    final record = MatchedRoute._current;
-    if (record == null) return _call(mounted, params);
-    return record._inside(_prefix, () => _call(mounted, params));
+    return _call(mounted, params);
   }
 }
 

@@ -149,7 +149,6 @@ final class ScribeRoute {
     final state = mounted.isEmpty
         ? context._state.withParams(own)
         : context._state.mountedWith(own, mounted);
-    MatchedRoute._current?._matched(pattern);
     return _handler(RequestContext._sharing(moved, state));
   }
 }
@@ -162,9 +161,7 @@ final class ScribeRoute {
 /// list, so the list puts the more specific first, as `scribe` writes it.
 /// A request no route matches gets [Router.routeNotFound], which lets an
 /// enclosing router try its next route, and one whose method scribe does
-/// not know gets [Router.methodNotAllowed]. The route that answers writes
-/// its pattern in the [MatchedRoute] of the request, which the metrics
-/// read.
+/// not know gets [Router.methodNotAllowed].
 ///
 /// ```dart
 /// final routes = RouteTable([

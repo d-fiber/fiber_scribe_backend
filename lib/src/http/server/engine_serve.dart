@@ -29,28 +29,6 @@
 
 part of '../runtime.dart';
 
-/// Whether this process serves through the engine of `scribe/core/`
-/// rather than shelf_io: `SCRIBE_ENGINE=1` in the environment of the
-/// server, or in the process when no environment is open, as in a test.
-///
-/// shelf_io stays the default while the engine path is new: both serve
-/// the same routes, and the switch lets a deployment, or a run of the
-/// suite, take the engine without a change of code.
-///
-/// ```dart
-/// // SCRIBE_ENGINE=1 dart run bin/server.dart
-/// servesOnEngine(); // true
-/// ```
-@internal
-bool servesOnEngine() =>
-    (Environment.lookup<String>(engineSwitch) ??
-        Platform.environment[engineSwitch]) ==
-    '1';
-
-/// The variable that turns the engine on, [servesOnEngine].
-@internal
-const engineSwitch = 'SCRIBE_ENGINE';
-
 /// The identifier the engine gives a request no route of its table
 /// matched, which reaches the host only when the server was started with
 /// `fallback`: `RouteId::FALLBACK`, the largest `u32`.
@@ -68,8 +46,7 @@ const _fallbackRoute = 0xFFFFFFFF;
 ///
 /// A request that opens a WebSocket goes to its handler as any other: the
 /// upgrade of scribe accepts the socket the engine checked and throws a
-/// [shelf.HijackException], as under shelf_io, after which the request is
-/// answered already.
+/// [shelf.HijackException], after which the request is answered already.
 ///
 /// ```dart
 /// final dispatch = EngineDispatch([(context) => Response(body: 'hi')]);
@@ -122,8 +99,7 @@ final class EngineDispatch {
   ///
   /// The engine calls the host outside every zone, so an error a route
   /// leaves in a future nobody awaits would otherwise be an uncaught error
-  /// of the root zone, which ends the process; [serve] runs shelf_io in
-  /// the same kind of zone. The zone is forked once, so a request costs
+  /// of the root zone, which ends the process. The zone is forked once, so a request costs
   /// one `run`. The answer is handed back to the engine, which answers 500
   /// a request whose answer fails before it was written.
   Future<void> guarded(engine.EngineRequest exchange) =>
@@ -140,7 +116,9 @@ final class EngineDispatch {
   /// Answers [exchange] with the handler of its route.
   ///
   /// A handler that throws answers 500, the failure logged and masked
-  /// ([failedRequest]), as under shelf_io.
+  /// ([failedRequest]). A request no route matched, on an engine that
+  /// answers those itself, and a handler that answers
+  /// [Router.routeNotFound], receive the engine's own 404.
   Future<void> call(engine.EngineRequest exchange) async {
     _inFlight++;
     try {
@@ -168,8 +146,7 @@ final class EngineDispatch {
   ///
   /// A [shelf.HijackException] says the request answered itself, a socket
   /// accepted, and nothing more is to be sent. One thrown by a handler that
-  /// answered nothing is answered 500 through [failedRequest], as [serve]
-  /// does.
+  /// answered nothing is answered 500 through [failedRequest].
   static Future<Response?> _answer(
     Handler handler,
     Request request,
@@ -189,8 +166,8 @@ final class EngineDispatch {
 }
 
 /// A server of the engine, or the worker of an isolate attached to it, as
-/// a [HttpServer], so that what starts and stops a server of shelf_io
-/// starts and stops it the same way.
+/// a [HttpServer], so that `shutDown` and a test stop it as they would stop
+/// any server of dart:io.
 ///
 /// [port] and [address] are those the engine listens on; [close] shuts
 /// the engine down, letting the requests in flight finish within
@@ -349,71 +326,13 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
   );
 }
 
-/// [serve] on the engine: a server of one isolate whose every request goes
-/// to [handler], through a table without routes and `fallback`.
-///
-/// The engine answers what scribe answered in front of the handler: a
-/// request past [maxConcurrentRequests] receives 503, a method outside
-/// [HttpMethod] 405 and a bad `Host` 400, each with a JSON body; it adds
-/// `X-XSS-Protection: 0` and the other defaults, `X-Powered-By` only with
-/// [poweredByHeader], and bounds every connection as `serve` does. TLS
-/// comes to the engine as files, so a [SecurityContext] cannot be handed
-/// over: throws an [ArgumentError] when [securityContext] is given, and,
-/// as [serve] does, when [maxConcurrentRequests] is under one. The
-/// engine reads the client address and the scheme behind the proxies
-/// `TRUSTED_PROXY_HOPS` counts in the open [Environment], the number
-/// `requestScope()` reads.
-Future<HttpServer> _serveOnEngine(
-  Handler handler,
-  Object address,
-  int port, {
-  required String? poweredByHeader,
-  required SecurityContext? securityContext,
-  required bool shared,
-  required int? maxConcurrentRequests,
-}) async {
-  if (securityContext != null) {
-    throw ArgumentError.value(
-      securityContext,
-      'securityContext',
-      'the engine reads its certificate from files; serve without '
-          '$engineSwitch=1 to use a SecurityContext',
-    );
-  }
-  if (maxConcurrentRequests case final max? when max < 1) {
-    throw ArgumentError.value(
-      max,
-      'maxConcurrentRequests',
-      'must be 1 or more',
-    );
-  }
-  final bound = address is InternetAddress
-      ? address
-      : (await InternetAddress.lookup('$address')).first;
-  return startEngine(
-    settings: engine.EngineSettings(
-      address: bound.address,
-      port: port,
-      reusePort: shared,
-      maxConcurrentRequests: maxConcurrentRequests ?? _engineMaxRequests,
-      trustedProxyHops: Environment.lookup<int>('TRUSTED_PROXY_HOPS'),
-      poweredBy: poweredByHeader,
-      fallback: true,
-      accessLog: false,
-      metricsPrefix: 'scribe',
-    ),
-    dispatch: EngineDispatch(const [], fallback: handler),
-    address: bound,
-  );
-}
-
 /// Starts the engine on [settings] with the [routes] of its table, every
 /// request going to [dispatch], whose handlers follow the same order, and
 /// returns it as an [HttpServer] that listens on [address].
 ///
 /// The lines the engine asks to write go to the log of scribe
 /// ([logEngineRecord]), and an error that escapes a request goes to it
-/// masked, as under [serve]. Throws an [engine.EngineStartError] with the
+/// masked. Throws an [engine.EngineStartError] with the
 /// reason of the engine when it refuses [settings] or [routes].
 ///
 /// ```dart
@@ -487,10 +406,6 @@ EngineHttpServer attachEngine(
   return EngineHttpServer.attached(worker, address, dispatch, port: port);
 }
 
-/// The cap the engine takes when [serve] is told to lift its own, the
-/// highest the engine accepts: it always has one.
-const _engineMaxRequests = 65536;
-
 /// Writes [record], a line the engine asks the host to write, in the log
 /// of scribe, under the scope the engine names, `http` by default.
 ///
@@ -527,8 +442,8 @@ void logEngineRecord(engine.LogRecord record) {
 /// A class's [Endpoint.maxBodyBytes] and [Endpoint.bodyTimeout] bound the
 /// body in the engine before scribe reads it, and its [Endpoint.deadline],
 /// or [defaultRequestDeadline] raised to its [Endpoint.bodyTimeout] when
-/// it sets none, is the time the engine waits for the answer, the rule of
-/// `requestDeadline()`. The engine answers `HEAD` through the `GET` of a
+/// it sets none, is the time the engine waits for the answer before it
+/// answers 503. The engine answers `HEAD` through the `GET` of a
 /// route that has no class for it, and 405 with `Allow` to a method no
 /// class answers. A [Subscription] opens sockets with its own bounds,
 /// [Subscription.allowedOrigins], [Subscription.heartbeat] and

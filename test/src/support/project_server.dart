@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
@@ -155,15 +154,12 @@ final class _App extends ScribeServer {
   const _App({
     required this.declaresQueue,
     required this.declaresRole,
-    required this.unshared,
     this.migrationOwner,
   });
 
   final bool declaresQueue;
 
   final bool declaresRole;
-
-  final bool unshared;
 
   final String? migrationOwner;
 
@@ -187,15 +183,6 @@ final class _App extends ScribeServer {
   List<AuthClient> get roles => [if (declaresRole) _member];
 
   @override
-  Future<HttpServer> listen(
-    Handler handler,
-    InternetAddress address,
-    int port,
-  ) => unshared
-      ? serve(handler, address, port)
-      : super.listen(handler, address, port);
-
-  @override
   List<ScribeRoute> scribeRoutes() => [
     ScribeRoute('/state', Endpoints([_State()])),
     ScribeRoute('/migrations', Endpoints([_Migrations()])),
@@ -216,7 +203,6 @@ Future<void> main(List<String> arguments) {
   final app = _App(
     declaresQueue: arguments.contains('--queue'),
     declaresRole: arguments.contains('--role'),
-    unshared: arguments.contains('--unshared'),
     migrationOwner: migrate < 0 ? null : arguments[migrate + 1],
   );
   return app.run(const ProductionMode());

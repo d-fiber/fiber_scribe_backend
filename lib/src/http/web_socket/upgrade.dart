@@ -29,14 +29,11 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/http/web_socket/capped_socket.dart';
 import 'package:scribe/src/http/web_socket/route_socket.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
@@ -71,13 +68,12 @@ import 'package:shelf/shelf.dart' as shelf;
 /// upgrade misses a header. No compression is negotiated, so a frame is
 /// the size it declares.
 ///
-/// The handshake is scribe's own, with the checks of `shelf_web_socket` 3.0
-/// (method, `Connection`, `Upgrade`, `Sec-WebSocket-Version` 13, HTTP/1.1,
-/// `Sec-WebSocket-Key`, origin, subprotocol), and the same on both
-/// servers: under shelf_io the connection is hijacked and carried by the
-/// `WebSocket` of dart:io over a `CappedSocket`, and on the engine of
-/// `scribe/core/` the opening the engine checked is accepted with these
-/// bounds.
+/// The handshake is checked here, method, `Connection`, `Upgrade`,
+/// `Sec-WebSocket-Version` 13, HTTP/1.1, `Sec-WebSocket-Key`, origin and
+/// subprotocol, then the opening the engine of `scribe/core/` checked too
+/// is accepted with these bounds, and the engine carries the socket. A
+/// request no engine received, one built in memory, has no connection to
+/// upgrade and answers 400.
 ///
 /// ```dart
 /// final handler = webSocketHandler(
@@ -171,16 +167,11 @@ typedef ServedOrigin = ({String scheme, String host});
 /// Whether [origin], the `Origin` a browser sent, is the origin the request
 /// was sent to, [served]: the same scheme, host and port.
 ///
-/// Under shelf_io, the host is the one of `X-Forwarded-Host`, or of
-/// `Host`, and the scheme the one of `X-Forwarded-Proto`, or the one the
-/// server was reached with, so that a server behind a proxy that ends TLS
-/// compares the origin the browser saw. A page cannot set those headers on
-/// the request of a WebSocket, so a page of another site cannot pass for
-/// this one; a client outside a browser could, but it sends any `Origin`
-/// it likes anyway, and the check is there for the cookies of a browser.
-/// On the engine, the scheme and the host are those the engine read, the
-/// forwarded headers counting only behind `TRUSTED_PROXY_HOPS`, the rule
-/// the engine checks the origin of a `Subscription` with. A port written
+/// The scheme and the host are those the engine read, `X-Forwarded-Proto`
+/// and `X-Forwarded-Host` counting only behind `TRUSTED_PROXY_HOPS`, so that
+/// a server behind a proxy that ends TLS compares the origin the browser
+/// saw, by the rule the engine checks the origin of a `Subscription` with.
+/// A port written
 /// as the default of its scheme, 443 for `https` and 80 for `http`, is the
 /// same as no port, as a browser leaves it out. The origin `null` of a
 /// sandboxed page or a file is never the same.
@@ -201,33 +192,14 @@ bool sameOrigin(ServedOrigin served, String origin) {
       page.port == uri.port;
 }
 
-/// The scheme and the host [request] was sent to: those of its forwarded
-/// headers under shelf_io, as [sameOrigin] says, or those the engine read
-/// when [onEngine].
-ServedOrigin _servedOf(shelf.Request request, {required bool onEngine}) {
-  final uri = request.requestedUri;
-  if (onEngine) {
-    return (
-      scheme: uri.scheme,
-      host: uri.hasPort ? '${uri.host}:${uri.port}' : uri.host,
-    );
-  }
+/// The scheme and the host [request] was sent to, those the engine read,
+/// as [sameOrigin] compares them.
+ServedOrigin _servedOf(Request request) {
+  final uri = request.uri;
   return (
-    scheme: _firstOf(request.headers['x-forwarded-proto']) ?? uri.scheme,
-    host:
-        _firstOf(request.headers['x-forwarded-host']) ??
-        request.headers['host'] ??
-        '',
+    scheme: uri.scheme,
+    host: uri.hasPort ? '${uri.host}:${uri.port}' : uri.host,
   );
-}
-
-/// The first of the comma-separated values of a forwarded header, the one
-/// the proxy nearest the client wrote, or null when the header is absent.
-String? _firstOf(String? header) {
-  if (header == null) return null;
-  final comma = header.indexOf(',');
-  final first = (comma < 0 ? header : header.substring(0, comma)).trim();
-  return first.isEmpty ? null : first;
 }
 
 /// The rule of a handler whose allowed origins hold `*`, which lets every
@@ -242,9 +214,8 @@ bool _anyOrigin(ServedOrigin served, String origin) => true;
 ///
 /// It holds the handshake both [webSocketHandler] and
 /// [subscriptionUpgrade] answer with, which [webSocketHandler] describes.
-/// Once the socket is open, it throws a [shelf.HijackException] on both
-/// servers, so that the middleware above knows the request answered
-/// itself.
+/// Once the socket is open, it throws a [shelf.HijackException], so that
+/// the middleware above knows the request answered itself.
 Handler _upgrader(
   void Function(RouteSocket socket) onConnection, {
   required bool Function(ServedOrigin served, String origin) admits,
@@ -255,113 +226,64 @@ Handler _upgrader(
 }) {
   final offered = protocols?.toSet();
   return (context) {
-    final exchange = engineRequestOf(context.request);
-    return fromShelfHandler((request) {
-      if (request.method != HttpMethod.get.value) return _notFound();
-      final connection = request.headers['connection'];
-      if (connection == null ||
-          !connection
-              .toLowerCase()
-              .split(',')
-              .map((token) => token.trim())
-              .contains('upgrade')) {
-        return _notFound();
-      }
-      if (request.headers['upgrade']?.toLowerCase() != 'websocket') {
-        return _notFound();
-      }
-      final version = request.headers['sec-websocket-version'];
-      if (version == null) {
-        return _badRequest('missing Sec-WebSocket-Version header.');
-      }
-      if (version != '13') return _notFound();
-      if (request.protocolVersion != '1.1') {
-        return _badRequest(
-          'unexpected HTTP version "${request.protocolVersion}".',
-        );
-      }
-      final key = request.headers['sec-websocket-key'];
-      if (key == null) return _badRequest('missing Sec-WebSocket-Key header.');
-      final origin = request.headers['origin'];
-      if (origin != null &&
-          !admits(_servedOf(request, onEngine: exchange != null), origin)) {
-        return _response(
-          403,
-          '403 Forbidden',
-          'WebSocket upgrade refused: invalid origin "$origin".',
-        );
-      }
-      final protocol = _chooseProtocol(
-        request.headers['sec-websocket-protocol'],
-        offered,
+    final request = context.request;
+    final headers = request.headers;
+    if (request.method != HttpMethod.get) return _notFound();
+    final connection = headers['connection'];
+    if (connection == null ||
+        !connection
+            .toLowerCase()
+            .split(',')
+            .map((token) => token.trim())
+            .contains('upgrade')) {
+      return _notFound();
+    }
+    if (headers['upgrade']?.toLowerCase() != 'websocket') return _notFound();
+    final version = headers['sec-websocket-version'];
+    if (version == null) {
+      return _badRequest('missing Sec-WebSocket-Version header.');
+    }
+    if (version != '13') return _notFound();
+    final exchange = engineRequestOf(request);
+    if (exchange == null) return _badRequest('no connection to upgrade.');
+    if (exchange.head.version != 'HTTP/1.1') {
+      return _badRequest('unexpected HTTP version "${exchange.head.version}".');
+    }
+    if (headers['sec-websocket-key'] == null) {
+      return _badRequest('missing Sec-WebSocket-Key header.');
+    }
+    final origin = headers['origin'];
+    if (origin != null && !admits(_servedOf(request), origin)) {
+      return _response(
+        403,
+        '403 Forbidden',
+        'WebSocket upgrade refused: invalid origin "$origin".',
       );
-      if (exchange != null) {
-        if (!exchange.head.opensWebSocket) {
-          return _badRequest('invalid Sec-WebSocket-Key header.');
-        }
-        final socket = exchange.acceptWebSocket(
-          protocol: protocol,
-          pingInterval: pingInterval,
-          maxMessageBytes: maxMessageBytes,
-          maxQueuedBytes: maxBufferedBytes,
-        );
-        if (socket == null) {
-          return _response(
-            503,
-            '503 Service Unavailable',
-            'The server is stopping.',
-          );
-        }
-        onConnection(engineRouteSocket(socket, protocol));
-        throw const shelf.HijackException();
-      }
-      request.hijack((channel) {
-        final socket = (channel.sink as Socket)
-          ..add(
-            utf8.encode(
-              'HTTP/1.1 101 Switching Protocols\r\n'
-              'Upgrade: websocket\r\n'
-              'Connection: Upgrade\r\n'
-              'Sec-WebSocket-Accept: ${_acceptKey(key)}\r\n'
-              '${protocol == null ? '' : 'Sec-WebSocket-Protocol: $protocol\r\n'}'
-              '\r\n',
-            ),
-          );
-        late final WebSocket webSocket;
-        final capped = CappedSocket(
-          socket,
-          maxMessageBytes,
-          onTooLarge: () => _closeTooLarge(webSocket, socket),
-        );
-        webSocket = WebSocket.fromUpgradedSocket(
-          capped,
-          protocol: protocol,
-          serverSide: true,
-          compression: CompressionOptions.compressionOff,
-        )..pingInterval = pingInterval;
-        onConnection(
-          ioRouteSocket(
-            webSocket,
-            capped,
-            protocol,
-            maxBufferedBytes: maxBufferedBytes,
-          ),
-        );
-      });
-    })(context);
+    }
+    if (!exchange.head.opensWebSocket) {
+      return _badRequest('invalid Sec-WebSocket-Key header.');
+    }
+    final protocol = _chooseProtocol(
+      headers['sec-websocket-protocol'],
+      offered,
+    );
+    final socket = exchange.acceptWebSocket(
+      protocol: protocol,
+      pingInterval: pingInterval,
+      maxMessageBytes: maxMessageBytes,
+      maxQueuedBytes: maxBufferedBytes,
+    );
+    if (socket == null) {
+      return _response(
+        503,
+        '503 Service Unavailable',
+        'The server is stopping.',
+      );
+    }
+    onConnection(engineRouteSocket(socket, protocol));
+    throw const shelf.HijackException();
   };
 }
-
-/// The `Sec-WebSocket-Accept` of the client [key]: the SHA-1 of the key
-/// followed by the GUID of RFC 6455, in base64, which proves to the client
-/// that the server read its opening.
-///
-/// ```dart
-/// _acceptKey('dGhlIHNhbXBsZSBub25jZQ=='); // s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
-/// ```
-String _acceptKey(String key) => base64.encode(
-  sha1.convert(utf8.encode('${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11')).bytes,
-);
 
 /// The sockets [webSocketHandler] opened in this isolate that are not
 /// closed yet, which [closeWebSockets] closes when the server stops.
@@ -386,8 +308,8 @@ RouteSocket _track(RouteSocket socket) {
 /// `closeOnSignal` calls it when the server stops, with the code of
 /// `Subscription.goingAwayCode`, so a socket a route opened itself tells
 /// its client to connect again elsewhere, like a `Subscription` socket,
-/// instead of being cut at exit with 1006. Both servers give a client that
-/// does not answer the close frame five seconds before they drop the
+/// instead of being cut at exit with 1006. The engine gives a client that
+/// does not answer the close frame five seconds before it drops the
 /// connection, so a caller bounds the wait itself.
 ///
 /// ```dart
@@ -401,15 +323,6 @@ Future<void> closeWebSockets(int code, String reason) async {
   ]);
 }
 
-/// Closes [webSocket] with code 1009, "message too big", then destroys
-/// [socket] a second later: the client keeps sending the rest of its
-/// message and its own close frame never comes through, so the connection
-/// would otherwise wait for the close timeout of dart:io.
-void _closeTooLarge(WebSocket webSocket, Socket socket) {
-  unawaited(webSocket.close(WebSocketStatus.messageTooBig, 'message too big'));
-  Timer(const Duration(seconds: 1), socket.destroy);
-}
-
 /// The first of the subprotocols [requested] that the server [offered],
 /// or null.
 String? _chooseProtocol(String? requested, Set<String>? offered) {
@@ -421,14 +334,14 @@ String? _chooseProtocol(String? requested, Set<String>? offered) {
 }
 
 /// The 404 of a request that is not a WebSocket upgrade.
-shelf.Response _notFound() => _response(
+Response _notFound() => _response(
   404,
   '404 Not Found',
   'Only WebSocket connections are supported.',
 );
 
 /// The 400 of an upgrade that misses something, saying [message].
-shelf.Response _badRequest(String message) => _response(
+Response _badRequest(String message) => _response(
   400,
   '400 Bad Request',
   'Invalid WebSocket upgrade request: $message',
@@ -436,10 +349,10 @@ shelf.Response _badRequest(String message) => _response(
 
 /// A response of [status] whose HTML page shows [title] and [message],
 /// both escaped.
-shelf.Response _response(int status, String title, String message) {
+Response _response(int status, String title, String message) {
   final page = htmlEscape.convert(title);
-  return shelf.Response(
-    status,
+  return Response(
+    statusCode: status,
     body:
         '<!doctype html><html><head><title>$page</title></head>'
         ' <body><h1>$page</h1><p>${htmlEscape.convert(message)}</p></body></html>',

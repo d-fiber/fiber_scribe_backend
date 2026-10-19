@@ -273,48 +273,6 @@ class Request with _MessageBody {
   /// The body of [_source], which then knows it was handed out.
   Stream<List<int>> _takeBody() => _source.read();
 
-  /// Reads and drops what is left of the body when nothing read it,
-  /// within [_maxBodyBytes] and [_bodyTimeout]: the reading, which
-  /// completes once the body is gone or cut off past either, or null when
-  /// there is nothing to wait for, so that the request of a `GET` does not
-  /// even wait a turn of the event loop.
-  ///
-  /// dart:io drains an unread body itself before it writes the response,
-  /// with no bound and no deadline: a client that declares a body and
-  /// sends it a byte at a time holds its connection for as long as it
-  /// likes, whatever the route answered, and one that sends gigabytes
-  /// makes the server read them all. Reading the body here takes that
-  /// drain away from dart:io. A body that arrives in time leaves the
-  /// connection open for the next request; one past the deadline or the
-  /// bound is cut off, and dart:io closes its connection without the
-  /// response, which a client that slow or that large does not wait for.
-  /// A body declared over the bound is not waited for: the response goes
-  /// at once, and dart:io closes the connection after it, since the body
-  /// was not read whole. A request without a body, every `GET` in
-  /// practice, costs two header lookups. A body that code outside scribe
-  /// read, shelf code that held the request, shows only as a [StateError]
-  /// on a second read, which is why it is caught. A request the engine
-  /// received is never drained here: the engine reads and drops an unread
-  /// body itself while the answer goes, within its own bounds.
-  Future<void>? _discardUnread() {
-    if (_source is _EngineSource || !_source.carriesBody) return null;
-    if (_source.bodyTaken) return null;
-    final Stream<List<int>> rest;
-    try {
-      rest = _takeBody();
-      // ignore: avoid_catching_errors
-    } on StateError {
-      return null;
-    }
-    final maxBytes = _maxBodyBytes ?? defaultMaxBodyBytes;
-    final drained = _within(
-      rest,
-      maxBytes,
-      _bodyTimeout ?? defaultBodyTimeout,
-    ).drain<void>().catchError((Object _) {});
-    return _declaredOver(maxBytes) ? null : drained;
-  }
-
   @override
   void _keepBody(Completer<String> body) => _keptText = body;
 
@@ -477,17 +435,3 @@ class Request with _MessageBody {
       .._bodyTimeout = _bodyTimeout;
   }
 }
-
-/// Reads and drops what is left of the body of [request] when nothing read
-/// it, within its bound and its deadline, as `requestScope` does after
-/// each request: the reading to wait for, or null when there is none
-/// (`Request._discardUnread`).
-///
-/// ```dart
-/// final response = await handler(context);
-/// if (discardUnreadBody(context.request) case final reading?) {
-///   await reading;
-/// }
-/// ```
-@internal
-Future<void>? discardUnreadBody(Request request) => request._discardUnread();

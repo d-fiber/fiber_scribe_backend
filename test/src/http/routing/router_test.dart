@@ -31,7 +31,6 @@ import 'package:scribe/scribe.dart';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:test/test.dart';
 
-import '../../support/engine_mode.dart';
 import '../../support/serving.dart';
 
 void main() {
@@ -53,7 +52,7 @@ void main() {
       }
       final get = await send(router.call, 'GET', '/items');
       expect(get.status, 404);
-      expect(get.body, 'Route not found');
+      expect(get.body, missingBody);
     });
 
     test('answers HEAD for a GET route with the headers and no body', () async {
@@ -182,10 +181,10 @@ void main() {
       expect((await send(router.call, 'GET', '/usersx')).status, 404);
     });
 
-    test('answers 404 to an unknown method on an empty router', () async {
+    test('answers 405 to an unknown method on an empty router', () async {
       expect(
         (await send(Router().call, 'TRACE', '/')).status,
-        onEngine ? 405 : 404,
+        405,
         reason: 'the engine refuses a method it does not know before routing',
       );
       expect(
@@ -218,7 +217,7 @@ void main() {
       expect(reply.status, 405);
       expect(
         reply.body,
-        onEngine ? engineMethodNotAllowed : 'Method not allowed',
+        methodNotAllowedBody,
       );
     });
 
@@ -452,7 +451,7 @@ void main() {
 
         expect((await send(app.call, 'GET', '/')).body, 'root');
         expect((await send(app.call, 'GET', '/items')).body, 'items');
-        expect((await send(app.call, 'GET', '/other')).body, 'Route not found');
+        expect((await send(app.call, 'GET', '/other')).body, missingBody);
       },
     );
   });

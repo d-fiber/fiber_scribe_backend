@@ -52,6 +52,30 @@ final class _Reply extends Get<void> {
   Result call(RequestContext<void> context) => Ok(body);
 }
 
+final class _Slow extends Get<void> {
+  _Slow(this.delay, this.deadline, {Duration? bodyTimeout})
+    : _bodyTimeout = bodyTimeout ?? Request.defaultBodyTimeout;
+
+  final Duration delay;
+
+  @override
+  final Duration? deadline;
+
+  final Duration _bodyTimeout;
+
+  @override
+  Duration get bodyTimeout => _bodyTimeout;
+
+  @override
+  Future<Result<String>> call(RequestContext<void> context) async {
+    await Future<void>.delayed(delay);
+    return const Ok('done');
+  }
+}
+
+engine.EngineRoute _routeOf(Endpoint<void> endpoint) =>
+    engineRoutesOf(ScribeRoute('/', Endpoints([endpoint]))).single;
+
 (List<engine.EngineRoute>, EngineDispatch) _table(
   String body, {
   int maxBodyBytes = 1024,
@@ -152,5 +176,64 @@ void main() {
 
     expect(swapped, isFalse);
     expect(await _get(client, server.port), 'old');
+  });
+
+  test('gives a route the deadline its class sets', () {
+    expect(
+      _routeOf(_Slow(Duration.zero, const Duration(minutes: 2))).deadline,
+      const Duration(minutes: 2),
+    );
+    expect(
+      _routeOf(_Slow(Duration.zero, const Duration(seconds: 1))).deadline,
+      const Duration(seconds: 1),
+    );
+  });
+
+  test('gives a route that sets no deadline thirty seconds, raised to its '
+      'body timeout', () {
+    expect(
+      _routeOf(_Slow(Duration.zero, null)).deadline,
+      defaultRequestDeadline,
+    );
+    expect(
+      _routeOf(
+        _Slow(Duration.zero, null, bodyTimeout: const Duration(minutes: 5)),
+      ).deadline,
+      const Duration(minutes: 5),
+    );
+  });
+
+  test('refuses a route whose deadline is not positive', () {
+    expect(
+      () => Endpoints([_Slow(Duration.zero, Duration.zero)]),
+      throwsArgumentError,
+    );
+  });
+
+  test('answers 503 to a route that outlives its deadline', () async {
+    final (routes, handlers) = engineTableOf([
+      ScribeRoute(
+        '/',
+        Endpoints([
+          _Slow(const Duration(seconds: 2), const Duration(milliseconds: 50)),
+        ]),
+      ),
+    ], wrap: (handler) => handler);
+    final server = startEngine(
+      settings: _settings,
+      routes: routes,
+      dispatch: EngineDispatch(handlers),
+      address: InternetAddress.loopbackIPv4,
+    );
+    addTearDown(() => server.close(force: true));
+
+    final response = await (await client.get(
+      '127.0.0.1',
+      server.port,
+      '/',
+    )).close();
+    await response.drain<void>();
+
+    expect(response.statusCode, HttpStatus.serviceUnavailable);
   });
 }

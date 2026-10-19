@@ -62,25 +62,29 @@ class Router {
   }) : _notFoundHandler = notFoundHandler,
        _methodNotAllowedHandler = methodNotAllowedHandler;
 
-  /// The 404 response a router answers when no route matches, with the
-  /// body `Route not found`.
+  /// The 404 response a router answers when no route matches, the JSON
+  /// the engine answers a path no route serves with,
+  /// `{"error":{"kind":"missing","message":"Route not found."}}`.
   ///
   /// An enclosing router that receives it, or a copy of it made with
   /// [Response.copyWith], tries its next route instead of returning it. A
   /// middleware between the two routers can therefore add a header to
   /// every response without stopping the search; a middleware that builds
   /// a response of its own answers the request.
-  static final Response routeNotFound = _FixedResponse(
+  static final Response routeNotFound = _FixedResponse.refusal(
     HttpStatus.notFound,
-    'Route not found',
+    'missing',
+    'Route not found.',
     routeNotFound: true,
   );
 
   /// The 405 response a router answers for a method outside [HttpMethod],
-  /// with the body `Method not allowed`.
-  static final Response methodNotAllowed = _FixedResponse(
+  /// the JSON of the engine's own 405,
+  /// `{"error":{"kind":"methodNotAllowed",...}}`.
+  static final Response methodNotAllowed = _FixedResponse.refusal(
     HttpStatus.methodNotAllowed,
-    'Method not allowed',
+    'methodNotAllowed',
+    'This route does not answer this method.',
   );
 
   /// The routes of this router, in the order they are tried.

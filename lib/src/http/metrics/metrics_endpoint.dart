@@ -57,8 +57,8 @@ const minMetricsTokenLength = 32;
 /// with the text format of Prometheus, version 0.0.4, gathered from every
 /// isolate of the process ([MetricsHub.gather]). The token is compared in
 /// constant time. Without `METRICS_TOKEN`, with another token, without
-/// one or with another method, the path answers 404, as a path the server
-/// does not serve: a refusal tells a stranger nothing, not even that the
+/// one or with another method, the path answers 404, with the JSON body
+/// of a path the server does not serve: a refusal tells a stranger nothing, not even that the
 /// metrics exist. When an isolate of the process does not answer in time,
 /// the scrape answers 503 rather than a part of the process read as if it
 /// were the whole.
@@ -90,15 +90,11 @@ Handler withMetrics(Handler project) {
     final request = context.request;
     if (request.uri.path != metricsPath) return project(context);
     if (token == null || !_reads(request) || !_shows(request, token)) {
-      return _notFound;
+      return missingAnswer;
     }
     return _exposition();
   };
 }
-
-/// The answer to a request for [metricsPath] the server refuses, the same
-/// whatever the reason.
-final _notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
 
 /// The metrics of the process in the text format of Prometheus, or 503
 /// when an isolate does not answer in time.

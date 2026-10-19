@@ -208,14 +208,13 @@ final class _ShelfSource extends _RequestSource {
   /// The shelf request this source reads.
   final shelf.Request request;
 
-  /// The shelf requests whose body [read] handed out, so that
-  /// [Request._discardUnread] knows it was read without asking shelf,
-  /// which only tells by throwing a [StateError], about two microseconds.
+  /// The shelf requests whose body [read] handed out, so that [bodyTaken]
+  /// knows it was read without asking shelf, which only tells by throwing
+  /// a [StateError].
   ///
   /// It is keyed by the shelf request rather than kept in a field, since
-  /// `serve` builds a source of its own around the request a route already
-  /// read; a read that went through shelf code, on another shelf request,
-  /// is found by the [StateError].
+  /// each crossing into shelf code builds a source of its own around the
+  /// same shelf request.
   static final _taken = Expando<bool>('scribe.request.bodyTaken');
 
   @override
@@ -240,17 +239,13 @@ final class _ShelfSource extends _RequestSource {
   int? get contentLength => request.contentLength;
 
   /// Whether the request carries a body: a declared length over zero, or a
-  /// chunked body.
-  ///
-  /// A chunked body shows as a `Transfer-Encoding` header on a request
-  /// built by shelf code, and, since shelf_io drops that header, as the
-  /// zone value `serve` sets for a request it hands over ([_chunkedKey]).
+  /// chunked body, which shows as a `Transfer-Encoding` header on a request
+  /// built by shelf code.
   @override
   bool get carriesBody {
     final length = request.contentLength;
     return (length != null && length > 0) ||
-        request.headers.containsKey('transfer-encoding') ||
-        Zone.current[_chunkedKey] == true;
+        request.headers.containsKey('transfer-encoding');
   }
 
   @override

@@ -36,7 +36,6 @@ import 'package:scribe/testing.dart';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:test/test.dart';
 
-import '../../support/engine_mode.dart';
 import '../../support/serving.dart';
 
 final class _Output implements Stdout {
@@ -246,95 +245,6 @@ void main() {
       },
     );
 
-    test(
-      'logs a handler that answers a request it handed over, without its '
-      'headers',
-      () async {
-        final log = LogRecorder();
-        Logger.configure(sink: log.call, format: LogFormat.json);
-        addTearDown(Logger.reset);
-        final output = _Output();
-        final server = await _capturingOutput(
-          output,
-          () => serve(
-            fromShelfHandler((request) {
-              try {
-                request.hijack((channel) => channel.sink.close());
-              } on shelf.HijackException {
-                return shelf.Response.ok(
-                  'late',
-                  headers: {'set-cookie': 'session=hunter2'},
-                );
-              }
-            }),
-            InternetAddress.loopbackIPv4,
-            0,
-          ),
-        );
-        addTearDown(() => server.close(force: true));
-
-        final raw = await Socket.connect('127.0.0.1', server.port);
-        addTearDown(raw.destroy);
-        raw.write('GET /handed?token=abc123 HTTP/1.1\r\nHost: x\r\n\r\n');
-        await raw.drain<void>();
-        await _until(() => log.lines.isNotEmpty);
-
-        expect(log.entries.single['message'], contains('handed over'));
-        expect(log.entries.single['path'], '/handed');
-        expect(log.lines.single, isNot(contains('hunter2')));
-        expect(log.lines.single, isNot(contains('abc123')));
-        expect('${output.written}', isEmpty);
-      },
-      skip: shelfOnly('a request the engine received cannot be handed over'),
-    );
-
-    test(
-      'answers 400, without a word on the standard error, to a request '
-      'whose forwarded address cannot be read or names another path',
-      () async {
-        final output = _Output();
-        final paths = <String>[];
-        final server = await _capturingOutput(
-          output,
-          () => serve(
-            (context) {
-              paths.add(context.request.uri.path);
-              return Response(body: 'served');
-            },
-            InternetAddress.loopbackIPv4,
-            0,
-          ),
-        );
-        addTearDown(() => server.close(force: true));
-        Future<String> raw(String headers) async {
-          final socket = await Socket.connect('127.0.0.1', server.port);
-          socket.write(
-            'GET /public HTTP/1.1\r\n${headers}Connection: close\r\n\r\n',
-          );
-          return utf8.decodeStream(socket);
-        }
-
-        final chained = await raw(
-          'Host: a\r\nX-Forwarded-Proto: https, http\r\n',
-        );
-        final smuggled = await raw('Host: a\r\nX-Forwarded-Host: x/admin?\r\n');
-        final hosted = await raw('Host: y/admin?\r\n');
-        final scheme = await raw('Host: a\r\nX-Forwarded-Proto: ftp\r\n');
-        final proxied = await raw('Host: a\r\nX-Forwarded-Proto: https\r\n');
-
-        expect(
-          [chained, smuggled, hosted, scheme],
-          everyElement(startsWith('HTTP/1.1 400')),
-        );
-        expect(proxied, startsWith('HTTP/1.1 200'));
-        expect(paths, ['/public']);
-        expect(output.written.toString(), isEmpty);
-      },
-      skip: shelfOnly(
-        'the engine never builds the path from the headers, and answers a bad Host 400 itself',
-      ),
-    );
-
     group('a body nothing reads outside requestScope', () {
       late Duration defaultTimeout;
 
@@ -412,91 +322,7 @@ void main() {
 
         expect('HTTP/1.1 200'.allMatches(text), hasLength(2));
       });
-
-      test(
-        'is not read before the 400 of a misaddressed request',
-        () async {
-          final server = await serve(
-            (context) => Response(body: 'served'),
-            InternetAddress.loopbackIPv4,
-            0,
-          );
-          addTearDown(() => server.close(force: true));
-
-          final exchange = await _dripping(
-            server.port,
-            'POST / HTTP/1.1\r\nHost: a\r\nX-Forwarded-Host: x/admin?\r\n'
-            'Content-Length: 1000000\r\n\r\n',
-          );
-
-          expect(exchange.text, startsWith('HTTP/1.1 400'));
-          expect(exchange.closed, isTrue);
-          expect(exchange.elapsed, lessThan(const Duration(seconds: 3)));
-        },
-        skip: shelfOnly(
-          'the engine never builds the path from the headers, and answers a bad Host 400 itself',
-        ),
-      );
-
-      test(
-        'is not read before the 503 of a server at its cap',
-        () async {
-          final release = Completer<void>();
-          final server = await serve(
-            (context) async {
-              if (context.request.uri.path == '/slow') await release.future;
-              return Response(body: 'done');
-            },
-            InternetAddress.loopbackIPv4,
-            0,
-            maxConcurrentRequests: 1,
-          );
-          addTearDown(() => server.close(force: true));
-          final client = HttpClient();
-          addTearDown(() => client.close(force: true));
-          final slow = client
-              .get('127.0.0.1', server.port, '/slow')
-              .then((request) => request.close());
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-
-          final exchange = await _dripping(
-            server.port,
-            'POST /fast HTTP/1.1\r\nHost: x\r\n'
-            'Content-Length: 1000000\r\n\r\n',
-          );
-          release.complete();
-          await (await slow).drain<void>();
-
-          expect(exchange.text, startsWith('HTTP/1.1 503'));
-          expect(exchange.closed, isTrue);
-          expect(exchange.elapsed, lessThan(const Duration(milliseconds: 400)));
-        },
-        skip: shelfOnly(
-          'the engine reads and drops the body of its 503 for two seconds, so the client reads the answer',
-        ),
-      );
     });
-
-    test(
-      'closes a connection whose headers never end',
-      () async {
-        final server = await serve(
-          (context) => Response(),
-          InternetAddress.loopbackIPv4,
-          0,
-        );
-        addTearDown(() => server.close(force: true));
-
-        expect(server.idleTimeout, const Duration(minutes: 2));
-        server.idleTimeout = const Duration(milliseconds: 200);
-        final raw = await Socket.connect('127.0.0.1', server.port);
-        addTearDown(raw.destroy);
-        raw.write('GET / HTTP/1.1\r\nHost: x\r\nX-Slow: ');
-
-        await raw.drain<void>().timeout(const Duration(seconds: 3));
-      },
-      skip: shelfOnly('the engine bounds the arrival of the head itself'),
-    );
 
     test(
       'answers 503 past its concurrent requests, and serves again once one '
@@ -535,57 +361,6 @@ void main() {
     );
 
     test(
-      'keeps counting a request past its deadline until its route '
-      'settles',
-      () async {
-        final release = Completer<void>();
-        final settled = Completer<void>();
-        final server = await serve(
-          const Pipeline()
-              .addMiddleware(
-                requestDeadline(after: const Duration(milliseconds: 200)),
-              )
-              .addHandler((context) async {
-                if (context.request.uri.path == '/hangs') {
-                  await release.future;
-                  settled.complete();
-                }
-                return Response(body: 'done');
-              }),
-          InternetAddress.loopbackIPv4,
-          0,
-          maxConcurrentRequests: 1,
-        );
-        addTearDown(() => server.close(force: true));
-        final client = HttpClient();
-        addTearDown(() => client.close(force: true));
-        Future<(int, String)> get(String path) async {
-          final response = await (await client.get(
-            '127.0.0.1',
-            server.port,
-            path,
-          )).close();
-          return (response.statusCode, await utf8.decodeStream(response));
-        }
-
-        final late = await get('/hangs');
-        final whileRunning = await get('/fast');
-        release.complete();
-        await settled.future;
-        await Future<void>.delayed(Duration.zero);
-        final afterward = await get('/fast');
-
-        expect(late.$1, 503);
-        expect(late.$2, contains('unavailable'));
-        expect(whileRunning, (503, 'Service Unavailable'));
-        expect(afterward, (200, 'done'));
-      },
-      skip: shelfOnly(
-        'the engine holds the place of a late route under its own deadline',
-      ),
-    );
-
-    test(
       'answers a Host it cannot read 400 with the JSON of the engine',
       () async {
         final server = await serve(
@@ -608,7 +383,6 @@ void main() {
           ),
         );
       },
-      skip: engineOnly('dart:io reads the Host before scribe'),
     );
 
     test(
@@ -675,7 +449,7 @@ void main() {
       expect(reply.status, 500);
     });
 
-    test('answers 500 to a header dart:io cannot send, at once', () async {
+    test('answers 500 to a header the engine cannot send, at once', () async {
       final refused = <Map<String, Object>>[
         {'x-next': '/a\r\nset-cookie: session=forged'},
         {'content-disposition': 'attachment; filename="café.pdf"'},

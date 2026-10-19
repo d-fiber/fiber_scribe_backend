@@ -32,22 +32,18 @@ part of '../runtime.dart';
 /// A handler that tries several handlers in turn, and returns the first
 /// response that should not fall through to the next one.
 ///
-/// The server scribe generates puts the static files of `public/` first and
-/// the routes second: a path with no file under `public/` answers 404, and
-/// the cascade asks the routes instead. By default a 404 or a 405 falls
+/// Alchemy, under `scribe dev`, puts the files of its site first and the
+/// routes second: a path with no file answers 404, and the cascade asks the
+/// routes instead. By default a 404 or a 405 falls
 /// through; [Cascade.new] sets other status codes, or a test on the whole
 /// response. The last handler's response is returned whatever it is.
 ///
 /// Every handler receives the context the cascade received, so a body one
-/// of them read stays readable for the next. The cascade is scribe's own
-/// rather than shelf's, which would copy the shelf request of every
-/// request that crosses it, about a tenth of what scribe spends on a
-/// request, and the server scribe generates puts one in front of every
-/// route of a project with a `public/` folder.
+/// of them read stays readable for the next.
 ///
 /// ```dart
 /// final handler = Cascade()
-///     .add(createStaticFileHandler())
+///     .add(legacyRouter.call)
 ///     .add(router.call)
 ///     .handler;
 /// ```

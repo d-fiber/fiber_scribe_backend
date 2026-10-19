@@ -39,7 +39,6 @@ import '../../capabilities/messages/smtp/support/mail_environment.dart'
 import '../../capabilities/storage/bucket/support/environment.dart'
     show createS3Buckets, s3TestUrl;
 import '../../support/clients.dart';
-import '../../support/engine_mode.dart';
 
 String _required(String name) =>
     Platform.environment[name] ?? (throw StateError('$name is not set'));
@@ -126,7 +125,6 @@ Future<Process> _launch(
   required int port,
   bool declaresQueue = false,
   bool declaresRole = false,
-  bool unshared = false,
   String? migrationOwner,
 }) {
   return Process.start(
@@ -136,7 +134,6 @@ Future<Process> _launch(
       'test/src/support/project_server.dart',
       if (declaresQueue) '--queue',
       if (declaresRole) '--role',
-      if (unshared) '--unshared',
       if (migrationOwner != null) ...['--migrate', migrationOwner],
     ],
     includeParentEnvironment: false,
@@ -144,7 +141,6 @@ Future<Process> _launch(
       'HOME': ?Platform.environment['HOME'],
       'PUB_CACHE': ?Platform.environment['PUB_CACHE'],
       'PATH': ?Platform.environment['PATH'],
-      'SCRIBE_ENGINE': ?Platform.environment['SCRIBE_ENGINE'],
       'PORT': '$port',
       'VALKEY_URL': _required('VALKEY_TEST_URL'),
       'DATABASE_URL': _required('DATABASE_TEST_URL'),
@@ -157,7 +153,6 @@ Future<_Started> _start(
   Map<String, String> variables, {
   bool declaresQueue = false,
   bool declaresRole = false,
-  bool unshared = false,
   String? migrationOwner,
 }) async {
   final port = await _freePort();
@@ -165,7 +160,6 @@ Future<_Started> _start(
     variables,
     declaresQueue: declaresQueue,
     declaresRole: declaresRole,
-    unshared: unshared,
     migrationOwner: migrationOwner,
     port: port,
   );
@@ -789,7 +783,8 @@ void main() {
       expect(routed.statusCode, 200);
       expect(
         routed.headers.value('content-security-policy'),
-        defaultContentSecurityPolicy,
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+        "form-action 'none'",
       );
       expect(
         routed.headers.value('access-control-allow-origin'),
@@ -858,11 +853,14 @@ void main() {
         ));
         expect(post.statusCode, 405);
         expect(post.headers.value('allow'), 'GET, HEAD');
-        expect(await utf8.decodeStream(post), engineMethodNotAllowed);
+        expect(
+          await utf8.decodeStream(post),
+          '{"error":{"kind":"methodNotAllowed",'
+          '"message":"This route does not answer this method."}}',
+        );
         expect(await server.stop(), 0, reason: '${server.output}');
       },
       timeout: _slow,
-      skip: engineOnly('the routes of scribe answer these themselves'),
     );
 
     test('serves on one isolate with ISOLATES=1', () async {
@@ -876,28 +874,6 @@ void main() {
       expect(isolates, hasLength(1));
       expect(await server.stop(), 0, reason: '${server.output}');
     }, timeout: _slow);
-
-    test(
-      'serves on one isolate, with a warning, when the project binds '
-      'its port without sharing it',
-      () async {
-        final server = await _start({'ISOLATES': '4'}, unshared: true);
-
-        final isolates = {
-          for (var request = 0; request < 20; request++)
-            await server.isolateOf('/isolate'),
-        };
-
-        expect(isolates, hasLength(1));
-        expect(server.output.toString(), contains('without shared: true'));
-        expect(server.output.toString(), contains('"isolates":1'));
-        expect(await server.stop(), 0, reason: '${server.output}');
-      },
-      timeout: _slow,
-      skip: shelfOnly(
-        'every isolate attaches to the engine the first started, and listen is not called',
-      ),
-    );
 
     test('finishes the requests in flight on every isolate, then exits 0 on '
         'SIGTERM', () async {

@@ -35,8 +35,6 @@ import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
 import 'package:test/test.dart';
 
-import '../../../support/engine_mode.dart';
-
 final class _Echo extends Subscription {
   @override
   Object? receive(ReceiveContext<Object?> context) => context.message;
@@ -222,22 +220,21 @@ void main() {
 
         expect(await from('http://app.test', 'app.test'), _switching);
         expect(await from('http://app.test', 'app.test:80'), _switching);
-        final forwarded = onEngine ? _forbidden : _switching;
         expect(
           await from('https://app.test', 'app.test', 'https'),
-          forwarded,
+          _forbidden,
           reason: 'the engine reads X-Forwarded-Proto behind trusted proxies',
         );
         expect(
           await from('https://app.test', 'app.test:443', 'https'),
-          forwarded,
+          _forbidden,
         );
         expect(await from('http://app.test:8080', 'app.test:8080'), _switching);
         expect(await from('HTTP://App.Test', 'app.TEST'), _switching);
         expect(await from('https://app.test', 'app.test'), _forbidden);
         expect(
           await from('http://app.test', 'app.test', 'https'),
-          onEngine ? _switching : _forbidden,
+          _switching,
         );
         expect(await from('http://app.test:8080', 'app.test'), _forbidden);
         expect(await from('http://app.test.evil', 'app.test'), _forbidden);

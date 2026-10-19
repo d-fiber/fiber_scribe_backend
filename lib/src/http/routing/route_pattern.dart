@@ -109,8 +109,7 @@ final class _RoutePattern {
   /// `<name|regexp>` parameter after it.
   static final _parser = RegExp(r'([^<]*)(?:<([^>|]+)(?:\|([^>]*))?>)?');
 
-  /// The route as it was written, such as `/users/<id>`, which names the
-  /// route in the metrics of the server ([MatchedRoute]).
+  /// The route as it was written, such as `/users/<id>`.
   final String source;
 
   /// The text of the route before its first parameter, the whole route

@@ -169,7 +169,7 @@ final class _RealtimeSession {
           final held = waiting;
           if (held == null) return _forward(event, followed);
           if (held.length >= Subscription.maxPendingEvents) {
-            return _cut(Subscription.slowReaderCode, 'too slow');
+            return _close(Subscription.slowReaderCode, 'too slow');
           }
           held.add(event);
         },
@@ -345,7 +345,7 @@ final class _RealtimeSession {
       return;
     }
     if (_viewing >= Subscription.maxPendingEvents) {
-      _cut(Subscription.slowReaderCode, 'too slow');
+      _close(Subscription.slowReaderCode, 'too slow');
       return;
     }
     _viewing++;
@@ -408,7 +408,7 @@ final class _RealtimeSession {
   void _send(List<int> frame) {
     if (!_open) return;
     if (!_socket.sendUtf8Text(frame)) {
-      _cut(Subscription.slowReaderCode, 'too slow');
+      _close(Subscription.slowReaderCode, 'too slow');
     }
   }
 
@@ -433,15 +433,6 @@ final class _RealtimeSession {
     }
     _socket.close(code, reason).ignore();
     onEnd();
-  }
-
-  /// Ends the session with [code] and [reason] for a client that does not
-  /// read, then destroys the connection a second later: the close frame
-  /// waits behind everything the client did not read, so its answer would
-  /// never come.
-  void _cut(int code, String reason) {
-    _close(code, reason);
-    Timer(const Duration(seconds: 1), _socket.destroy);
   }
 
   /// Answers one [frame] of the client.

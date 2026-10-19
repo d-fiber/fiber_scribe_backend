@@ -32,6 +32,17 @@ import 'dart:io';
 
 import 'package:scribe/scribe.dart';
 
+/// The body of the 404 of a path no route serves, the JSON the engine
+/// answers and that scribe's own routers answer too.
+const missingBody = '{"error":{"kind":"missing","message":"Route not found."}}';
+
+/// The body of the 405 of a method a route does not answer, or one the
+/// engine does not know, the JSON the engine answers and that scribe's own
+/// routers answer too.
+const methodNotAllowedBody =
+    '{"error":{"kind":"methodNotAllowed",'
+    '"message":"This route does not answer this method."}}';
+
 /// What a client received from a server started by [send].
 final class Reply {
   /// The reply with [status], [headers] and [body].
@@ -51,10 +62,10 @@ final class Reply {
 /// Serves [handler] on a free loopback port, sends it one [method] request
 /// for [path], and returns what came back once the server is closed.
 ///
-/// Going through shelf_io is the only way a test reaches a
+/// Going through the engine is the only way a test reaches a
 /// [RequestContext], whose constructor is private, and it exercises what a
-/// real client sees: the status, the headers shelf_io adds, the body as it
-/// was written.
+/// real client sees: the status, the headers the engine adds, the body as
+/// it was written.
 ///
 /// ```dart
 /// final reply = await send((context) => Response(body: 'hi'), 'GET', '/');

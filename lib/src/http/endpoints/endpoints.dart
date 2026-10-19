@@ -96,8 +96,7 @@ final class Endpoints {
     if (method == HttpMethod.head && get != null) {
       return _headOf(await _answer(get, context));
     }
-    return Response(
-      statusCode: HttpStatus.methodNotAllowed,
+    return methodNotAllowedAnswer.copyWith(
       headers: {HttpHeaders.allowHeader: _allow},
     );
   }
@@ -107,14 +106,12 @@ final class Endpoints {
   ///
   /// The body of the request is bound to the [Endpoint.maxBodyBytes] and
   /// the [Endpoint.bodyTimeout] of [endpoint] first, so the signature
-  /// check, the decoding and the route itself all read it within both, and
-  /// the deadline of the request is fitted to the endpoint
-  /// ([fitRequestDeadline]).
+  /// check, the decoding and the route itself all read it within both; the
+  /// engine bounds them first, with the same values ([engineRoutesOf]).
   static Future<Response> _answer(
     Endpoint<Object?> endpoint,
     RequestContext context,
   ) async {
-    fitRequestDeadline(endpoint.deadline, atLeast: endpoint.bodyTimeout);
     context.request
       .._maxBodyBytes = endpoint.maxBodyBytes
       .._bodyTimeout = endpoint.bodyTimeout;

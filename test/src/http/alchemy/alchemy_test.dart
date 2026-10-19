@@ -226,38 +226,8 @@ void main() {
     });
   });
 
-  group('withoutAlchemy', () {
-    final handler = withoutAlchemy((context) => Response(body: 'project'));
-
-    test('answers 404 at the path of alchemy and below it', () async {
-      for (final path in [
-        '/_alchemy',
-        '/_alchemy/',
-        '/_alchemy/index.html',
-        '/%5Falchemy/',
-      ]) {
-        final reply = await send(handler, 'GET', path);
-
-        expect(reply.status, HttpStatus.notFound, reason: path);
-        expect(reply.body, isNot('project'), reason: path);
-      }
-    });
-
-    test('leaves every other path to the project', () async {
-      for (final path in ['/', '/todos', '/_alchemyx', '/_Alchemy']) {
-        expect(
-          (await send(handler, 'GET', path)).body,
-          'project',
-          reason: path,
-        );
-      }
-    });
-  });
-
-  group('the development server', () {
-    final handler = withAlchemy(
-      withoutAlchemy((context) => Response(body: 'route of every path')),
-    );
+  group('the reserve of the development server', () {
+    final handler = withAlchemy((context) => Router.routeNotFound);
 
     test('answers the page of alchemy to this machine', () async {
       final reply = await send(handler, 'GET', '/_alchemy/');
@@ -265,7 +235,7 @@ void main() {
       expect(reply.body, contains('<base href="/_alchemy/">'));
     });
 
-    test('never lets a route answer below alchemy', () async {
+    test('answers 404 below alchemy to what it does not serve', () async {
       final missing = await send(handler, 'GET', '/_alchemy/missing');
       final otherHost = await send(
         handler,
@@ -276,7 +246,7 @@ void main() {
 
       expect(missing.status, HttpStatus.notFound);
       expect(otherHost.status, HttpStatus.notFound);
-      expect(await _getFromNetwork(handler, '/_alchemy/'), 'Not Found');
+      expect(await _getFromNetwork(handler, '/_alchemy/'), missingBody);
     });
   });
 

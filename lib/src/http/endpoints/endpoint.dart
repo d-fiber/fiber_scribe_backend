@@ -121,13 +121,14 @@ abstract class Endpoint<T> {
   Duration get bodyTimeout => Request.defaultBodyTimeout;
 
   /// How long after its arrival a call of this endpoint is answered 503 by
-  /// the [requestDeadline] of the server, or null, the default, to keep the
-  /// deadline of the server or of the folder, raised to [bodyTimeout] when
-  /// it is shorter.
+  /// the engine, or null, the default, for [defaultRequestDeadline] raised
+  /// to [bodyTimeout] when it is shorter.
   ///
-  /// The server answers every request within thirty seconds
-  /// ([defaultRequestDeadline]), so that a route waiting on a service that
-  /// hangs does not hold its connection for as long as the service likes.
+  /// The engine answers every request within the deadline of its route,
+  /// fixed when the server starts ([engineRoutesOf]), so that a route
+  /// waiting on a service that hangs does not hold its connection for as
+  /// long as the service likes; the route goes on, and keeps its place
+  /// under the cap of concurrent requests until it settles.
   /// A route that builds a report for minutes sets a longer one, and a
   /// route that must answer fast or not at all a shorter one; a route that
   /// raises [bodyTimeout] for an upload gets at least that much without
@@ -295,3 +296,13 @@ abstract class _BodyEndpoint<T> extends Endpoint<T> {
     );
   }
 }
+
+/// The deadline the engine gives a route whose class sets none, thirty
+/// seconds, raised to its [Endpoint.bodyTimeout] when that is longer.
+///
+/// It matches [Request.defaultBodyTimeout], so a route that reads its
+/// body slowly meets one limit or the other at the same time, and stays
+/// under the minute after which nginx and the load balancers of AWS give
+/// up by default, so the client reads the refusal of scribe rather than
+/// theirs.
+const defaultRequestDeadline = Duration(seconds: 30);

@@ -31,55 +31,23 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:mime/mime.dart';
+import 'package:path/path.dart' as p;
+import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/http/server/static_files.dart';
 
 /// The path under which `scribe dev` serves alchemy, `/_alchemy`, which
 /// no route of a project answers, in development as in production.
 ///
 /// Alchemy answers in front of the routes under `scribe dev`, so a route
 /// that took this path would answer only once deployed, and differently
-/// from what its developer saw. [withoutAlchemy] keeps every request for
-/// it away from the routes in both modes, and `scribe build` refuses a
-/// route file whose path is this one or below it.
+/// from what its developer saw. The server keeps it in the table of the
+/// engine in both modes, ahead of every route of the project, so a route
+/// with a parameter at the root, such as `routes/[id].dart`, never answers
+/// it, and it answers 404 in production; `scribe build` refuses a route
+/// file whose path is this one or below it.
 const alchemyPath = '/_alchemy';
-
-/// [project], with every request for [alchemyPath] or a path below it
-/// answered 404 before it reaches the routes.
-///
-/// A route with a parameter at the root, such as `routes/[id].dart`, would
-/// otherwise answer `/_alchemy` once deployed while alchemy hides it under
-/// `scribe dev`: the same request would give two answers. Both modes of the
-/// server wrap their routes in this, and the development server puts
-/// [withAlchemy] in front for the machine that runs it. The path is
-/// compared as a [Router] compares it, the requested path that Dart
-/// already normalized, so `/%5Falchemy/`, read as `/_alchemy/`, is
-/// reserved too, and `/_Alchemy` is not, since paths are case-sensitive.
-///
-/// ```dart
-/// final handler = withoutAlchemy(routes);
-/// // GET /_alchemy/ answers 404, GET /todos goes to routes
-/// ```
-Handler withoutAlchemy(Handler project) {
-  return (context) =>
-      _isReserved(context.request.uri.path) ? _notFound : project(context);
-}
-
-/// Whether [path], a requested path as Dart normalized it, is
-/// [alchemyPath] or below it.
-///
-/// ```dart
-/// _isReserved('/_alchemy/main.dart.js'); // true
-/// _isReserved('/_alchemyx'); // false
-/// ```
-bool _isReserved(String path) {
-  return path == alchemyPath || path.startsWith('$alchemyPath/');
-}
-
-/// The answer to a request for [alchemyPath] that alchemy does not serve,
-/// one instance for every such request.
-final _notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
 
 /// [project], with alchemy served under [alchemyPath] in front of it, to
 /// the machine that runs the server only.
@@ -103,13 +71,13 @@ final _notFound = sharedResponse(HttpStatus.notFound, 'Not Found');
 /// would otherwise read alchemy as a page of its own origin; the third
 /// keeps out a page of another site or of another port of the machine,
 /// which a browser lets send a plain request. Any other request goes to
-/// [project] as if alchemy did not exist; the server wraps its routes in
-/// [withoutAlchemy], so such a request for [alchemyPath] answers 404.
+/// [project] as if alchemy did not exist; the server gives it a [project]
+/// that answers 404, so such a request for [alchemyPath] reaches no route.
 ///
 /// Every request alchemy accepts whose path is [alchemyPath] or below it
 /// gets the file of `site/` at the rest of the path, `index.html` for the
-/// path itself, with the protections of [createStaticFileHandler]; a path
-/// with no file there goes on to [project]. When the files of this
+/// path itself ([_siteFiles]); a path with no file there goes on to
+/// [project]. When the files of this
 /// package cannot be found, as in a compiled executable that carries no
 /// package configuration, [project] is returned as it is.
 ///
@@ -134,13 +102,7 @@ Handler withAlchemy(Handler project, {int? api}) {
       '$alchemyPath/api',
       (RequestContext context) => _forward(context.request, api),
     )
-    ..mount(
-      alchemyPath,
-      createStaticFileHandler(
-        path: site.toFilePath(),
-        defaultDocument: 'index.html',
-      ),
-    );
+    ..mount(alchemyPath, _siteFiles(site.toFilePath()));
   final withSite = Cascade().add(router.call).add(project).handler;
   return (context) =>
       _fromThisMachine(context.request) ? withSite(context) : project(context);
@@ -148,6 +110,51 @@ Handler withAlchemy(Handler project, {int? api}) {
 
 /// The folder of the compiled files of alchemy, as a package URI.
 final _site = Uri.parse('package:scribe/src/http/alchemy/site/');
+
+/// A handler that answers a `GET` or a `HEAD` with the file of [root] at
+/// the path of the request below its mount, `index.html` for a folder
+/// that holds one, with its type, and 404 for any other request.
+///
+/// The files are the compiled site this package ships, which does not
+/// change while the server runs, so they are listed once, here: a request
+/// names a file only when it is one of the list, so `..`, an encoded
+/// slash or a NUL never reach the disk, and a path outside the folder
+/// cannot be asked for.
+///
+/// ```dart
+/// final files = _siteFiles('/path/to/site');
+/// // GET main.dart.js answers the file, with text/javascript
+/// ```
+Handler _siteFiles(String root) {
+  final files = <String, File>{};
+  for (final entity in Directory(root).listSync(recursive: true)) {
+    if (entity is! File) continue;
+    final segments = p.split(p.relative(entity.path, from: root));
+    files[segments.join('/')] = entity;
+    if (segments.last == 'index.html') {
+      final folder = segments.sublist(0, segments.length - 1).join('/');
+      files[folder] = entity;
+      if (folder.isNotEmpty) files['$folder/'] = entity;
+    }
+  }
+  return (context) {
+    final request = context.request;
+    final file = files[request.url.pathSegments.join('/')];
+    if (file == null ||
+        (request.method != HttpMethod.get &&
+            request.method != HttpMethod.head)) {
+      return missingAnswer;
+    }
+    return Response.stream(
+      body: file.openRead(),
+      headers: {
+        HttpHeaders.contentTypeHeader:
+            lookupMimeType(file.path) ?? 'application/octet-stream',
+        HttpHeaders.contentLengthHeader: '${file.lengthSync()}',
+      },
+    );
+  };
+}
 
 /// The `Host` headers a request for alchemy may carry, the names of the
 /// machine itself with or without a port, in any case.

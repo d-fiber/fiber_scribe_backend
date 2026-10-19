@@ -51,11 +51,8 @@ import 'package:scribe/src/http/alchemy/alchemy.dart';
 import 'package:scribe/src/http/health/health.dart';
 import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/metrics/metrics_endpoint.dart';
-import 'package:scribe/src/http/metrics/request_metrics.dart';
-import 'package:scribe/src/http/middleware/cors.dart';
-import 'package:scribe/src/http/middleware/request_deadline.dart';
 import 'package:scribe/src/http/middleware/request_scope_middleware.dart';
-import 'package:scribe/src/http/middleware/security_headers.dart';
+import 'package:scribe/src/http/middleware/trusted_origins.dart';
 import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
@@ -63,7 +60,6 @@ import 'package:scribe/src/http/server/isolate_count.dart';
 import 'package:scribe/src/http/server/live_reload.dart';
 import 'package:scribe/src/http/server/server_migrations.dart';
 import 'package:scribe/src/http/server/shutdown.dart';
-import 'package:scribe/src/http/server/static_files.dart';
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 import 'package:scribe/src/process/metrics/metrics_hub.dart';
@@ -101,9 +97,13 @@ import 'package:scribe/src/types/models/json_model.dart';
 /// reactions, the consumers of the queues and the loop of the crons, and
 /// hands over to its [ServerMode]. With a role, the routes run behind the
 /// authentication of `auth`, which proves the bearer of an access token.
-/// In front of everything, the server answers its health probes under
-/// `/_health` and, to the bearer of `METRICS_TOKEN`, the metrics of the
-/// whole process on `/_metrics`. A variable that is missing or unusable, such as a certificate that is
+/// The engine of `scribe/core/` serves it: it routes each request by the
+/// table of [scribeRoutes], gives the files of `public/`, CORS for the
+/// origins of `CORS_ORIGINS`, the security headers and the deadline of
+/// each route, and answers what no route serves with the JSON of its
+/// refusals. Ahead of the routes, the server answers its health probes
+/// under `/_health` and, to the bearer of `METRICS_TOKEN`, the metrics of
+/// the whole process on `/_metrics`. A variable that is missing or unusable, such as a certificate that is
 /// not PEM or a key that is not 32 bytes, or a service that does not
 /// answer, stops it before it listens with a `ConfigurationError` or a
 /// [StateError] that names the variable and never quotes its value.
@@ -199,55 +199,35 @@ abstract base class ScribeServer {
   /// generated server returns from its `buildRoutes()`, or null, the
   /// default, for a server whose [routes] is written by hand.
   ///
-  /// The engine (`SCRIBE_ENGINE=1`) routes a request by itself, so it
-  /// takes this list as its table, one route per method of each file with
-  /// the bounds of its class, and hands each request to the handler of its
-  /// route without matching it again in Dart. A server that gives none is
-  /// served through one handler for every request, [routes], as shelf_io
-  /// serves it. shelf_io always serves [routes].
+  /// The engine routes a request by itself, so it takes this list as its
+  /// table, one route per method of each file with the bounds of its
+  /// class, and hands each request to the handler of its route without
+  /// matching it again in Dart. A server that gives none is served through
+  /// one handler for every request, [routes], which the engine reaches for
+  /// every path its table does not hold.
   List<ScribeRoute>? scribeRoutes() => null;
 
   /// The handler of `routes/`: the global middleware around a router that
   /// mounts each folder.
   ///
   /// It is built once each time the server starts listening, never per
-  /// request; the per-request scope is opened around it by this class.
+  /// request; the per-request scope is opened around it by this class. The
+  /// generated server serves [scribeRoutes] instead, and keeps this one for
+  /// a test that calls the routes in memory.
   Handler routes();
 
-  /// Starts listening with [handler] on [address] and [port].
-  ///
-  /// It calls [serve] with `shared: true`, so that every isolate of a
-  /// production server binds the same port and the connections spread
-  /// among them, and with the cap of concurrent requests of
-  /// `MAX_CONCURRENT_REQUESTS`, [defaultMaxConcurrentRequests] when it is
-  /// not set. A project whose `main.dart` declares `run` has the generated
-  /// server call that instead, to set its own TLS or header, and that
-  /// `run` binds with `shared: true` too, or the second isolate cannot
-  /// bind and the server stops before it serves.
-  ///
-  /// The engine (`SCRIBE_ENGINE=1`) does not call it: it starts from
-  /// settings read from the environment ([_start]), so the TLS or the
-  /// header a `run` of `main.dart` sets do not reach it.
-  Future<HttpServer> listen(
-    Handler handler,
-    InternetAddress address,
-    int port,
-  ) {
-    return serve(
-      handler,
-      address,
-      port,
-      shared: true,
-      maxConcurrentRequests: _maxConcurrentRequests(Environment.current),
-    );
-  }
-
   /// Opens every service, then serves in [mode] until the process ends.
+  ///
+  /// The settings of the engine are checked first, so that a
+  /// `MAX_CONCURRENT_REQUESTS` out of bounds, or a `CORS_ORIGINS` that is
+  /// not a list of origins, stops the server with a `ConfigurationError`
+  /// that names the variable, before a service opens or a migration runs.
   Future<void> run(ServerMode mode) async {
     final environment = _openEnvironment();
     final port = environment.get<int>('PORT', fallback: mode.fallbackPort);
     final isolates = mode._isolates(environment);
     _maxConcurrentRequests(environment);
+    TrustedOrigins.fromEnvironment();
     await _open(environment, mode.address, port, isolates: isolates);
     await mode._serve(this, mode.address, port, isolates: isolates);
   }
@@ -432,60 +412,23 @@ abstract base class ScribeServer {
   /// past which the cap would no longer bound the memory of a server.
   static const _maxRequestCap = 65536;
 
-  /// The handler of the whole server: the health probes under `/_health`
-  /// ([withHealth]) and the metrics on `/_metrics` ([withMetrics]) first,
-  /// then, counted by [requestMetrics], the files of `public/` when
-  /// [servesStaticFiles] and [routes] inside the scope of each request,
-  /// with the path of alchemy kept from both ([withoutAlchemy]).
-  ///
-  /// The probes and the scrapes answer before anything else, so no
-  /// middleware of the project refuses them and the metrics count only
-  /// what the project serves. `METRICS_TOKEN` is read here, each time the
-  /// server starts listening.
-  ///
-  /// With [scanOnce], `public/` is listed once, so a request for a route
-  /// never looks at the disk; without it, every request looks, so a file
-  /// added during development is served at once.
-  ///
-  /// The routes, and only them, run behind the protections of scribe, in
-  /// this order: [requestScope], so an authentication middleware records
-  /// the caller where the owner filter of the tables reads it;
+  /// The middleware of scribe around each route, in this order:
+  /// [requestScope], so an authentication middleware records the caller
+  /// where the owner filter of the tables reads it;
   /// [refusedSocketOpenings], which turns a WebSocket upgrade any
-  /// middleware below refused into the close code of its refusal; [cors],
-  /// for the origins of `CORS_ORIGINS`; [securityHeaders]; and
-  /// [requestDeadline], thirty seconds unless a route or a folder sets
-  /// another; then, with a role, the authentication of `auth`, before the
-  /// global middleware of the project. The files of `public/` and the
-  /// pages of alchemy get none of them: their pages need scripts that the
-  /// security headers forbid.
-  Handler _handler({required bool scanOnce}) {
-    final cascade = Cascade();
-    final withFiles = servesStaticFiles
-        ? cascade.add(createStaticFileHandler(scanOnce: scanOnce))
-        : cascade;
-    final project = withoutAlchemy(
-      withFiles.add(_protection().addHandler(routes())).handler,
-    );
-    return withHealth(
-      withMetrics(
-        const Pipeline().addMiddleware(requestMetrics()).addHandler(project),
-      ),
-    );
-  }
-
-  /// The protections of scribe around the routes, in the order [_handler]
-  /// describes, the authentication of `auth` last when a role is declared.
+  /// middleware below refused into the close code of its refusal; then,
+  /// with a role, the authentication of `auth`, before the global
+  /// middleware of the project.
   ///
-  /// Each middleware is built once here, so `CORS_ORIGINS` and
-  /// `TRUSTED_PROXY_HOPS` are read once, and the [Pipeline] wraps as many
+  /// CORS, the security headers and the deadline of a route are the
+  /// engine's, which sets them from [_engineSettings] and from the class of
+  /// each route (`engineRoutesOf`). Each middleware is built once here, so
+  /// `TRUSTED_PROXY_HOPS` is read once, and the [Pipeline] wraps as many
   /// handlers as the engine has routes.
   Pipeline _protection() {
     final scope = const Pipeline()
         .addMiddleware(requestScope())
-        .addMiddleware(refusedSocketOpenings())
-        .addMiddleware(cors())
-        .addMiddleware(securityHeaders())
-        .addMiddleware(requestDeadline());
+        .addMiddleware(refusedSocketOpenings());
     return roles.isEmpty
         ? scope
         : scope.addMiddleware(AuthCapability.authentication());
@@ -495,34 +438,25 @@ abstract base class ScribeServer {
   /// `public/` on every request and serves alchemy with its API on
   /// [alchemyApi], or in production.
   ///
-  /// shelf_io serves through [listen], the handler of [_handler] inside,
-  /// with alchemy in front in development ([withAlchemy]). The engine
-  /// (`SCRIBE_ENGINE=1`) starts on the table of [_EngineTable], with
-  /// settings read from the environment: `MAX_CONCURRENT_REQUESTS`, a cap
-  /// per isolate that the engine, which counts for the whole process,
-  /// takes [isolates] times, up to the 65536 it accepts, `CORS_ORIGINS`, `TRUSTED_PROXY_HOPS`, the files of `public/` listed
-  /// once in production when [servesStaticFiles], without a default
-  /// document, and no access log, since the routes keep `requestLogger`.
-  /// The engine counts its requests itself, under the names
-  /// `requestMetrics()` writes, so that middleware is left out, and the
-  /// scrapes of `/_metrics` end with the engine's text
-  /// ([MetricsHub.appended]). Throws an [engine.EngineStartError] when the
+  /// The engine starts on the table of [_EngineTable], with settings read
+  /// from the environment: `MAX_CONCURRENT_REQUESTS`, a cap per isolate
+  /// that the engine, which counts for the whole process, takes [isolates]
+  /// times, up to the 65536 it accepts; `CORS_ORIGINS`, the origins whose
+  /// pages may call the routes, the preflight of a path no route serves
+  /// refused; `TRUSTED_PROXY_HOPS`; the files of `public/`, listed once in
+  /// production when [servesStaticFiles], without a default document; and
+  /// no access log, since the routes keep `requestLogger`. The engine
+  /// counts its requests itself, as `scribe_http_requests_total` and
+  /// `scribe_http_request_duration_seconds` by route, and the scrapes of
+  /// `/_metrics` end with its text ([MetricsHub.appended]). Throws an [engine.EngineStartError] when the
   /// engine refuses its settings or its table.
-  Future<HttpServer> _start(
+  Future<EngineHttpServer> _start(
     InternetAddress address,
     int port, {
     required bool development,
     int isolates = 1,
     int? alchemyApi,
   }) async {
-    if (!servesOnEngine()) {
-      final handler = _handler(scanOnce: !development);
-      return listen(
-        development ? withAlchemy(handler, api: alchemyApi) : handler,
-        address,
-        port,
-      );
-    }
     final table = _EngineTable.of(
       this,
       development: development,
@@ -547,22 +481,20 @@ abstract base class ScribeServer {
   /// Serves on [address] and [port] once more after a hot reload, in
   /// development, [running] being the server of the code before it.
   ///
-  /// On the engine, a reload that leaves the table and the settings as
-  /// they were keeps [running] and hands it the handlers built on the new
+  /// A reload that leaves the table and the settings as they were keeps [running] and hands it the handlers built on the new
   /// code ([EngineHttpServer.swapHandlers]), so the engine does not
   /// restart for a change of code alone and keeps its connections. A
   /// route added or removed, a pattern, a method, a bound of a route or a
   /// setting read from the environment that changed needs a new table:
   /// [running] is closed and an engine started on the same port, which it
-  /// can bind at once since the engine sets `SO_REUSEADDR`. Under shelf_io,
-  /// [running] is always closed and a server opened on the new code.
+  /// can bind at once since the engine sets `SO_REUSEADDR`.
   Future<HttpServer> _reload(
     HttpServer? running,
     InternetAddress address,
     int port, {
     int? alchemyApi,
   }) async {
-    if (running is EngineHttpServer && servesOnEngine()) {
+    if (running is EngineHttpServer) {
       final table = _EngineTable.of(
         this,
         development: true,
@@ -616,7 +548,11 @@ abstract base class ScribeServer {
   /// Attaches this isolate, one of a production server other than the
   /// first, to the engine the first started, whose native address is
   /// [engineAddress], serving the same table on [address] and [port].
-  HttpServer _attach(int engineAddress, InternetAddress address, int port) {
+  EngineHttpServer _attach(
+    int engineAddress,
+    InternetAddress address,
+    int port,
+  ) {
     return attachEngine(
       engineAddress,
       address: address,
@@ -636,15 +572,15 @@ abstract base class ScribeServer {
 /// path below it, which [withHealth] answers 404 or 405, `/_metrics`
 /// ([withMetrics]), and `/_alchemy` and every path below it, which alchemy
 /// serves in development ([withAlchemy]) and which answer 404 in
-/// production ([withoutAlchemy]). A route of the project with a parameter
+/// production. A route of the project with a parameter
 /// at its root, such as `/<name>`, never answers them: the engine tries the
 /// paths without parameters first, and these patterns before the
 /// project's. Then come the routes of
 /// [ScribeServer.scribeRoutes], one per method of each, each inside the
 /// protections of scribe ([ScribeServer._protection]); a server without
 /// them has a fallback instead, its [ScribeServer.routes] inside the
-/// same protections, behind the probes, the scrapes and the reserve of
-/// alchemy, as shelf_io serves it. Every isolate builds the same table,
+/// same protections, which the engine reaches for every path the reserved
+/// routes do not hold. Every isolate builds the same table,
 /// so a route has the same number in all of them.
 ///
 /// ```dart
@@ -666,7 +602,7 @@ final class _EngineTable {
     final health = withHealth(notFound);
     final alchemy = development
         ? withAlchemy(notFound, api: alchemyApi)
-        : withoutAlchemy(notFound);
+        : notFound;
     final reserved = <(engine.EngineRoute, Handler)>[
       (_reserved(const ['GET'], livePath), health),
       (_reserved(const ['GET'], readyPath), health),
@@ -683,9 +619,7 @@ final class _EngineTable {
         [for (final (route, _) in reserved) route],
         EngineDispatch(
           [for (final (_, handler) in reserved) handler],
-          fallback: withHealth(
-            withMetrics(withoutAlchemy(protection.addHandler(server.routes()))),
-          ),
+          fallback: protection.addHandler(server.routes()),
         ),
       );
     }
@@ -820,18 +754,19 @@ final class DevelopmentMode extends ServerMode {
 /// A Dart isolate runs on one core at a time, so a server of one isolate
 /// leaves the other cores of its machine idle. This mode serves on the
 /// number of isolates `ISOLATES` gives, by default one per processor the
-/// process may use (`serverIsolates`), each binding the same port with
-/// `shared: true`, so the connections spread among them; `ISOLATES=1`
-/// serves on one. The first isolate opens every service and migrates,
-/// then starts the others, each of which opens its own services, runs
-/// `init` and listens, as one more instance of the server would. Valkey
-/// already joins the instances of a project, the crons through their
-/// occurrence lock, the queues through their broker, the realtime events
-/// through its channels and the rate limits through their counters, so
-/// two isolates of a process behave as two instances; the pool of
-/// `DATABASE_URL` is divided among them.
+/// process may use (`serverIsolates`); `ISOLATES=1` serves on one. The
+/// first isolate opens every service, migrates and starts the engine,
+/// whose first worker it is, then starts the others, each of which opens
+/// its own services, runs `init` and attaches to the engine as one more
+/// worker, as one more instance of the server would; the engine hands
+/// each request to the worker that holds the fewest. Valkey already joins
+/// the instances of a project, the crons through their occurrence lock,
+/// the queues through their broker, the realtime events through its
+/// channels and the rate limits through their counters, so two isolates
+/// of a process behave as two instances; the pool of `DATABASE_URL` is
+/// divided among them.
 ///
-/// `public/` is listed once at start. Once every isolate listens, it
+/// `public/` is listed once at start. Once every isolate serves, it
 /// starts watching SIGTERM and SIGINT, so that a signal sent as soon as
 /// the address shows is not lost, then prints the address it serves. On
 /// the signal, every isolate finishes its requests in flight and closes
@@ -870,15 +805,16 @@ final class ProductionMode extends ServerMode {
       development: false,
       isolates: isolates,
     );
-    final others = await _spawnOthers(
-      server,
-      listening.port,
-      isolates,
-      metrics,
-      engineAddress: listening is EngineHttpServer
-          ? listening.engineAddress
-          : null,
-    );
+    final others = await Future.wait([
+      for (var index = 1; index < isolates; index++)
+        _ServerIsolate.spawn(
+          server,
+          listening.port,
+          isolates: isolates,
+          metrics: metrics,
+          engineAddress: listening.engineAddress,
+        ),
+    ]);
     final stop = signalled();
     _log.info('listening', fields: {'isolates': others.length + 1});
     stdout.writeln(
@@ -891,69 +827,16 @@ final class ProductionMode extends ServerMode {
     ]);
     exit(0);
   }
-
-  /// Starts the isolates of [server] other than this one, [isolates] in
-  /// all, on [port], each joining the [metrics] hub of this one, and
-  /// answers them once each listens: each binds the port itself under
-  /// shelf_io, and attaches to the engine this isolate started, at
-  /// [engineAddress], under the engine.
-  ///
-  /// The second starts alone: when it cannot bind the port, because the
-  /// `run` of the project's `main.dart` binds without `shared: true`, the
-  /// server serves on this isolate alone, with a warning, rather than stop
-  /// a project that served before isolates. Its pool stays the share of
-  /// [isolates], so the warning says to share the port or set `ISOLATES=1`.
-  /// The others then start together.
-  static Future<List<_ServerIsolate>> _spawnOthers(
-    ScribeServer server,
-    int port,
-    int isolates,
-    SendPort metrics, {
-    required int? engineAddress,
-  }) async {
-    if (isolates == 1) return const [];
-    final second = await _ServerIsolate.spawn(
-      server,
-      port,
-      isolates: isolates,
-      metrics: metrics,
-      engineAddress: engineAddress,
-    );
-    if (second == null) {
-      _log.warning(
-        'the port is bound without shared: true, so the server serves on '
-        'one isolate with a share of the database pool; bind it with '
-        'shared: true in the run of main.dart, or set ISOLATES=1',
-        fields: {'isolates': isolates},
-      );
-      return const [];
-    }
-    final rest = await Future.wait([
-      for (var index = 2; index < isolates; index++)
-        _ServerIsolate.spawn(
-          server,
-          port,
-          isolates: isolates,
-          metrics: metrics,
-          engineAddress: engineAddress,
-        ),
-    ]);
-    return [second, for (final other in rest) ?other];
-  }
 }
 
 /// The log of the server, whose lines carry the scope `server`.
 const _log = Logger('server');
 
-/// What an isolate of the server reports when it cannot bind the port,
-/// because the first bound it without `shared: true`.
-const _unshared = 'unshared';
-
 /// An isolate of a production server other than the first, seen from the
 /// first: started by [spawn], stopped by [stop].
 ///
-/// It reports on one port: the port it takes its stop on once it listens,
-/// an error it did not catch, and its end. An error before it listens
+/// It reports on one port: the port it takes its stop on once it serves,
+/// an error it did not catch, and its end. An error before it serves
 /// fails [spawn]; an end that [stop] did not ask for ends the process with
 /// 1, so the platform starts a new one rather than leave a server serving
 /// on fewer cores than it was given.
@@ -965,8 +848,9 @@ const _unshared = 'unshared';
 ///   8080,
 ///   isolates: 4,
 ///   metrics: hub,
+///   engineAddress: listening.engineAddress,
 /// );
-/// await other?.stop();
+/// await other.stop();
 /// ```
 final class _ServerIsolate {
   /// An isolate not started yet.
@@ -974,20 +858,17 @@ final class _ServerIsolate {
 
   /// Starts an isolate that opens the services of [server] for a server of
   /// [isolates] isolates, joins the [metrics] hub of the first isolate and
-  /// listens on [port], or attaches to the engine at [engineAddress] when
-  /// the first isolate serves on the engine, and completes once it
-  /// listens.
+  /// attaches to the engine at [engineAddress], which serves [port], and
+  /// completes once it serves.
   ///
-  /// Answers null when the isolate could not bind [port], which the first
-  /// isolate bound without `shared: true`; the isolate has then closed its
-  /// services and ended. Throws the error the isolate stopped on, as a
-  /// [RemoteError], when it does not get to listen for another reason.
-  static Future<_ServerIsolate?> spawn(
+  /// Throws the error the isolate stopped on, as a [RemoteError], when it
+  /// does not get to serve.
+  static Future<_ServerIsolate> spawn(
     ScribeServer server,
     int port, {
     required int isolates,
     required SendPort metrics,
-    int? engineAddress,
+    required int engineAddress,
   }) async {
     final other = _ServerIsolate._();
     other._events.listen(other._receive);
@@ -999,9 +880,7 @@ final class _ServerIsolate {
       onExit: events,
       debugName: 'server',
     );
-    final commands = await other._listening.future;
-    if (commands == null) return null;
-    other._commands = commands;
+    other._commands = await other._serving.future;
     return other;
   }
 
@@ -1009,19 +888,14 @@ final class _ServerIsolate {
   final _events = ReceivePort();
 
   /// Completes with the port the isolate takes its stop on, once it
-  /// listens, with null when it could not bind the port, or with the error
-  /// it stopped on before.
-  final _listening = Completer<SendPort?>();
+  /// serves, or with the error it stopped on before.
+  final _serving = Completer<SendPort>();
 
   /// Completes when the isolate has ended.
   final _ended = Completer<void>();
 
   /// The port the isolate takes its stop on.
   late final SendPort _commands;
-
-  /// Whether the isolate got to listen, so that its end is not a failure
-  /// to start.
-  var _listened = false;
 
   /// Whether [stop] was called, so that the end of the isolate is expected.
   var _stopping = false;
@@ -1033,20 +907,16 @@ final class _ServerIsolate {
     return _ended.future;
   }
 
-  /// Takes one report of the isolate: its port once it listens, [_unshared]
-  /// when it cannot bind the port, an error as a list of its text and its
-  /// stack, or null at its end.
+  /// Takes one report of the isolate: its port once it serves, an error as
+  /// a list of its text and its stack, or null at its end.
   void _receive(Object? message) {
     switch (message) {
       case final SendPort commands:
-        _listened = true;
-        _listening.complete(commands);
-      case _unshared:
-        _listening.complete(null);
+        _serving.complete(commands);
       case [final String error, final String stack]:
         final failure = RemoteError(error, stack);
-        if (!_listening.isCompleted) {
-          _listening.completeError(failure, failure.stackTrace);
+        if (!_serving.isCompleted) {
+          _serving.completeError(failure, failure.stackTrace);
         } else {
           _log.error(
             'an isolate of the server failed',
@@ -1057,11 +927,11 @@ final class _ServerIsolate {
       case null:
         _events.close();
         _ended.complete();
-        if (!_listening.isCompleted) {
-          _listening.completeError(
-            StateError('an isolate of the server ended before it listened'),
+        if (!_serving.isCompleted) {
+          _serving.completeError(
+            StateError('an isolate of the server ended before it served'),
           );
-        } else if (_listened && !_stopping) {
+        } else if (!_stopping) {
           _log.error('an isolate of the server ended, so the process ends');
           exit(1);
         }
@@ -1071,43 +941,27 @@ final class _ServerIsolate {
 
 /// The body of an isolate [_ServerIsolate.spawn] starts: it opens the
 /// services of the server for itself, joins the metrics hub of the first
-/// isolate, so a scrape that lands here reads the whole process, listens
-/// on the port, or attaches to the engine of the first isolate when the
-/// last field of [start] gives its address, sends the port it takes its
-/// stop on through the fifth field of [start], and on the stop
-/// shuts down as the first isolate does, then ends.
-///
-/// When the port cannot be bound, it sends [_unshared] instead, closes
-/// what it opened and ends.
+/// isolate, so a scrape that lands here reads the whole process, attaches
+/// to the engine of the first isolate, whose address is the last field of
+/// [start], sends the port it takes its stop on through the fifth field
+/// of [start], and on the stop shuts down as the first isolate does, then
+/// ends.
 ///
 /// The environment is read again, from the variables of the process and
 /// the file the server was built with, so it is the same as the first
 /// isolate's.
 Future<void> _serveIsolate(
-  (ScribeServer, int, int, SendPort, SendPort, int?) start,
+  (ScribeServer, int, int, SendPort, SendPort, int) start,
 ) async {
   final (server, port, isolates, metrics, events, engineAddress) = start;
   const mode = ProductionMode();
   final environment = server._openEnvironment();
   await server._open(environment, mode.address, port, isolates: isolates);
   MetricsHub.join(metrics);
-  final HttpServer listening;
-  try {
-    listening = engineAddress == null
-        ? await server.listen(
-            server._handler(scanOnce: true),
-            mode.address,
-            port,
-          )
-        : server._attach(engineAddress, mode.address, port);
-  } on SocketException {
-    events.send(_unshared);
-    await closeServices();
-    Isolate.exit();
-  }
+  final serving = server._attach(engineAddress, mode.address, port);
   final commands = ReceivePort();
   events.send(commands.sendPort);
   await commands.first;
-  await shutDown(listening);
+  await shutDown(serving);
   Isolate.exit();
 }

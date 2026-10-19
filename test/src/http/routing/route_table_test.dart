@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'package:scribe/scribe.dart';
-import 'package:scribe/src/http/runtime.dart' show MatchedRoute;
 import 'package:test/test.dart';
 
 import '../../support/serving.dart';
@@ -166,7 +165,7 @@ void main() {
       final reply = await send(table.call, 'GET', '/users/7/more');
 
       expect(reply.status, 404);
-      expect(reply.body, 'Route not found');
+      expect(reply.body, missingBody);
       expect(calls, isEmpty);
     });
 
@@ -183,21 +182,6 @@ void main() {
         ..get('/b', (RequestContext context) => Response(body: 'b'));
 
       expect((await send(router.call, 'GET', '/b')).body, 'b');
-    });
-
-    test('names the route that answered in the metrics', () async {
-      final record = MatchedRoute();
-      final table = RouteTable([
-        ScribeRoute('/users/<id>', _echo('user'), folder: '/users'),
-      ]);
-
-      await send(
-        (context) => record.recordIn(() => table(context)),
-        'GET',
-        '/users/7',
-      );
-
-      expect(record.pattern, '/users/<id>');
     });
 
     test('refuses two routes with the same pattern', () {
