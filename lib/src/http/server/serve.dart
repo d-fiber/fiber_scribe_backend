@@ -485,7 +485,10 @@ const _serveLog = Logger('http');
 /// logs of the host in clear. The log of scribe masks both (`Redaction`),
 /// writes the path without its query, and, inside the scope of a request,
 /// its identifier, which the 500 of `requestScope()` sends back. The
-/// answer says nothing of the error.
+/// answer says nothing of the error: it is the refusal of kind `internal`
+/// the engine answers when a route fails on its side,
+/// `{"error":{"kind":"internal","message":"Internal Server Error"}}`, so
+/// the SDK gives both the same case.
 ///
 /// ```dart
 /// } on Object catch (error, stackTrace) {
@@ -500,13 +503,17 @@ Response failedRequest(Request request, Object error, StackTrace stackTrace) {
     error: error,
     stackTrace: stackTrace,
   );
-  return _internalError;
+  return _internalError();
 }
 
-/// The 500 of [failedRequest], one instance for every failure.
-final _internalError = sharedResponse(
-  HttpStatus.internalServerError,
-  'Internal Server Error',
+/// The 500 of [failedRequest] and of a response the engine path cannot
+/// send, the refusal of kind `internal` the engine itself answers, built
+/// for each failure since a body is read once.
+Response _internalError() => Response.json(
+  statusCode: HttpStatus.internalServerError,
+  body: const {
+    'error': {'kind': 'internal', 'message': 'Internal Server Error'},
+  },
 );
 
 /// [response] when dart:io can write each of its headers, and a 500

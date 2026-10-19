@@ -322,7 +322,7 @@ Future<void> _answerOnEngine(
   final refused = _unsendableHeader(response._headers);
   if (refused != null) {
     _logUnsendable(refused);
-    return _answerOnEngine(exchange, _internalError);
+    return _answerOnEngine(exchange, _internalError());
   }
   final status = response.statusCode;
   if (status < 200 || status > 599) {
@@ -330,7 +330,7 @@ Future<void> _answerOnEngine(
       'a status the engine cannot send, answered 500 instead',
       fields: {'status': status},
     );
-    return _answerOnEngine(exchange, _internalError);
+    return _answerOnEngine(exchange, _internalError());
   }
   final head = exchange.head.method == 'HEAD';
   final headers = [
@@ -348,7 +348,7 @@ Future<void> _answerOnEngine(
     final kept = response._keptText;
     if (kept == null) {
       _serveLog.error('a response body was read before it was sent');
-      return _answerOnEngine(exchange, _internalError);
+      return _answerOnEngine(exchange, _internalError());
     }
     exchange.respond(
       status,

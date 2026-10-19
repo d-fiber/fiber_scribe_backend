@@ -86,6 +86,9 @@ Handler _serving({Caller? signedIn}) {
       .addHandler(router.call);
 }
 
+const internalErrorBody =
+    '{"error":{"kind":"internal","message":"Internal Server Error"}}';
+
 const _admin = AuthenticatedCaller(id: 'ana', role: 'admin');
 const _member = AuthenticatedCaller(id: 'bob', role: 'member');
 
@@ -206,7 +209,8 @@ void main() {
       final reply = await send(handler, 'GET', '/fails?token=abc123');
 
       expect(reply.status, 500);
-      expect(reply.body, 'Internal Server Error');
+      expect(reply.headers['content-type'], startsWith('application/json'));
+      expect(reply.body, internalErrorBody);
       final entry = log.entries.single;
       expect(entry['request_id'], reply.headers['x-request-id']);
       expect(entry['request_id'], isNotNull);
