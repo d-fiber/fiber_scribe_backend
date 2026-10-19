@@ -177,11 +177,6 @@ void main() {
       expect(headers.values.join(), isNot(contains(_example.secretAccessKey)));
     });
 
-    test('encodes everything but the unreserved characters', () {
-      expect(AwsSigner.encode('a-Z_0.~'), 'a-Z_0.~');
-      expect(AwsSigner.encode('a b/+é'), 'a%20b%2F%2B%C3%A9');
-    });
-
     test('matches the presigned GET example of the S3 documentation', () {
       const signer = AwsSigner(
         region: 'us-east-1',

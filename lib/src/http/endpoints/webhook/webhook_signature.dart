@@ -31,10 +31,7 @@
 /// before it reads the body.
 library;
 
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-import 'package:scribe/src/http/auth/same_secret.dart';
+import 'package:engine/kit.dart';
 import 'package:scribe/src/process/config/environment.dart';
 
 /// The signature a webhook sender puts on each request, and the variable
@@ -51,7 +48,9 @@ import 'package:scribe/src/process/config/environment.dart';
 ///
 /// The signature covers the body as UTF-8, which is the bytes the sender
 /// sent for every JSON webhook; the comparison takes the same time
-/// whatever the signature presented.
+/// whatever the signature presented. Both forms are checked by the kit of
+/// the engine (`verifyStandardWebhook`, `verifyHmacWebhook`), so a
+/// TypeScript project accepts the same requests.
 ///
 /// ```dart
 /// @override
@@ -87,10 +86,13 @@ sealed class WebhookSignature {
 
   /// How old a signed timestamp may be, five minutes: a request replayed
   /// later carries a valid signature, and only its age stops it.
+  /// It is the bound the kit checks (`engine_kit::webhook::MAX_AGE_SECONDS`),
+  /// given here to the code that reads it.
   static const maxAge = Duration(minutes: 5);
 
   /// How far in the future a signed timestamp may be, thirty seconds, which
-  /// only covers the drift between two clocks.
+  /// only covers the drift between two clocks, the bound the kit checks
+  /// (`engine_kit::webhook::MAX_DRIFT_SECONDS`).
   static const maxDrift = Duration(seconds: 30);
 
   /// Whether a request with [headers] could carry this signature: the
@@ -166,32 +168,17 @@ final class _StandardSignature extends WebhookSignature {
     DateTime now,
   ) {
     final id = headers['webhook-id'];
-    final timestamp = int.tryParse(headers['webhook-timestamp'] ?? '');
+    final timestamp = headers['webhook-timestamp'];
     final signatures = headers['webhook-signature'];
     if (id == null || timestamp == null || signatures == null) return false;
-    final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
-    if (nowSeconds - timestamp > WebhookSignature.maxAge.inSeconds ||
-        timestamp - nowSeconds > WebhookSignature.maxDrift.inSeconds) {
-      return false;
-    }
-    final List<int> keyBytes;
-    try {
-      keyBytes = base64.decode(
-        key.startsWith('whsec_') ? key.substring(6) : key,
-      );
-    } on FormatException {
-      return false;
-    }
-    final expected = base64.encode(
-      Hmac(sha256, keyBytes).convert(utf8.encode('$id.$timestamp.$body')).bytes,
+    return verifyStandardWebhook(
+      secret: key,
+      id: id,
+      timestamp: timestamp,
+      signatures: signatures,
+      body: body,
+      now: now,
     );
-    var matches = false;
-    for (final entry in signatures.split(' ')) {
-      if (entry.startsWith('v1,') && sameSecret(expected, entry.substring(3))) {
-        matches = true;
-      }
-    }
-    return matches;
   }
 }
 
@@ -232,13 +219,6 @@ final class _HmacSignature extends WebhookSignature {
   ) {
     final presented = headers[header];
     if (presented == null) return false;
-    final hex = presented.startsWith('sha256=')
-        ? presented.substring(7)
-        : presented;
-    final expected = Hmac(
-      sha256,
-      utf8.encode(key),
-    ).convert(utf8.encode(body)).toString();
-    return sameSecret(expected, hex.toLowerCase());
+    return verifyHmacWebhook(secret: key, presented: presented, body: body);
   }
 }

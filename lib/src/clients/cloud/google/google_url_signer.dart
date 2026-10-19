@@ -29,10 +29,9 @@
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart';
 import 'package:scribe/src/clients/cloud/google/google_service_account.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/signing/signed_time.dart';
 
 /// Signs Cloud Storage URLs with the service account of the container,
 /// without a key file.
@@ -41,7 +40,9 @@ import 'package:scribe/src/clients/cloud/signing/signed_time.dart';
 /// Google: the string to sign is sent to the `signBlob` method of the IAM
 /// Credentials API, which signs it with a key Google holds for the account.
 /// The account needs the role `roles/iam.serviceAccountTokenCreator` on
-/// itself for that call.
+/// itself for that call. The canonical request and the string to sign are
+/// built by the kit of the engine (`googleUrlRequest`), so a TypeScript
+/// project signs the same address.
 ///
 /// A caller keeps one signer next to the account, and asks it for a read
 /// address each time a client must download an object directly.
@@ -105,34 +106,17 @@ final class GoogleUrlSigner {
     required String email,
     required DateTime at,
     required Duration expires,
-  }) {
-    checkPresignedLifetime(expires);
-    final time = basicIsoTimestamp(at);
-    final path = '/$bucket/${object.split('/').map(_encode).join('/')}';
-    final query = [
-      'X-Goog-Algorithm=GOOG4-RSA-SHA256',
-      'X-Goog-Credential=${_encode('$email/${_scope(time)}')}',
-      'X-Goog-Date=$time',
-      'X-Goog-Expires=${expires.inSeconds}',
-      'X-Goog-SignedHeaders=host',
-    ].join('&');
-    return GoogleCanonicalRequest(
-      path,
-      query,
-      'GET\n$path\n$query\nhost:$host\n\nhost\nUNSIGNED-PAYLOAD',
-    );
-  }
+  }) => googleUrlRequest(
+    bucket: bucket,
+    object: object,
+    email: email,
+    at: at,
+    expires: expires,
+  );
 
   /// The string the account signs for [request], made at [at].
-  static String stringToSign(GoogleCanonicalRequest request, DateTime at) {
-    final time = basicIsoTimestamp(at);
-    return [
-      'GOOG4-RSA-SHA256',
-      time,
-      _scope(time),
-      sha256.convert(utf8.encode(request.text)).toString(),
-    ].join('\n');
-  }
+  static String stringToSign(GoogleCanonicalRequest request, DateTime at) =>
+      googleStringToSign(request.text, at);
 
   /// Releases the connections of the client.
   void close() => _client.close();
@@ -161,31 +145,8 @@ final class GoogleUrlSigner {
       for (final byte in signed) byte.toRadixString(16).padLeft(2, '0'),
     ].join();
   }
-
-  /// The credential scope of a request signed at [time], the day followed
-  /// by `/auto/storage/goog4_request`.
-  static String _scope(String time) =>
-      '${time.substring(0, 8)}/auto/storage/goog4_request';
-
-  /// [value] percent-encoded as the V4 scheme wants it, with spaces as
-  /// `%20`, `~` left as is and `*` as `%2A`.
-  static String _encode(String value) => Uri.encodeQueryComponent(
-    value,
-  ).replaceAll('+', '%20').replaceAll('%7E', '~').replaceAll('*', '%2A');
 }
 
 /// The canonical request of a signed URL: its path, its query before the
-/// signature, and the text whose hash is signed.
-final class GoogleCanonicalRequest {
-  /// A request of [path] and [query], whose canonical form is [text].
-  const GoogleCanonicalRequest(this.path, this.query, this.text);
-
-  /// The encoded path, `/<bucket>/<object>`.
-  final String path;
-
-  /// The query, without the signature.
-  final String query;
-
-  /// The canonical request, as hashed into the string to sign.
-  final String text;
-}
+/// signature, and the text whose hash is signed, as the kit builds it.
+typedef GoogleCanonicalRequest = GoogleUrlRequest;

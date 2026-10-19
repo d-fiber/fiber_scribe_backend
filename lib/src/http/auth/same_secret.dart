@@ -28,7 +28,7 @@
 // in legal action.
 
 /// The comparison that proves a secret: the internal secret of a service,
-/// the signature of a webhook.
+/// the token of `/_metrics`.
 library;
 
 import 'dart:convert';
