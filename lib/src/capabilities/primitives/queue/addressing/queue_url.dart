@@ -27,7 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart';
 import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
+import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The address of the broker, read from `QUEUE_URL`, whose scheme picks the
@@ -75,24 +77,27 @@ sealed class QueueUrl {
   ///
   /// Every scheme of an address of Valkey goes to [ValkeyUrl.parse], the
   /// `+sentinel` and `+cluster` forms included, whose list of hosts is not
-  /// a URI, and the prefix is the one [ValkeyUrl.prefix] reads.
+  /// a URI, and the prefix is the one [ValkeyUrl.prefix] reads. Pub/Sub
+  /// and SQS are read by the kit, so that a server in any language accepts
+  /// and refuses the same addresses.
   factory QueueUrl.parse(String raw) {
     final separator = raw.indexOf('://');
     if (separator > 0 && ValkeyUrl.speaks(raw.substring(0, separator))) {
-      final valkey = ValkeyUrl.parse(raw, variable: _variable);
+      final valkey = ValkeyUrl.parse(raw, variable: 'QUEUE_URL');
       return ValkeyQueueUrl(valkey, prefix: valkey.prefix);
     }
-    final uri = Uri.tryParse(raw);
-    if (uri == null) {
-      throw ConfigurationError.invalid(_variable, 'a broker address');
-    }
-    return switch (uri.scheme) {
-      'pubsub' => PubSubQueueUrl._fromUri(uri),
-      'sqs' => SqsQueueUrl._fromUri(uri),
-      _ => throw ConfigurationError.unsupportedScheme(
-        _variable,
-        'valkey://, valkeys://, redis://, rediss://, one of them followed '
-        'by +sentinel or +cluster, pubsub:// or sqs://',
+    return switch (configuredAddress(() => readQueueAddress(raw))) {
+      final PubSubAddress address => PubSubQueueUrl._(
+        project: address.project,
+        create: address.create,
+        prefix: address.prefix,
+        emulator: address.emulator,
+      ),
+      final SqsAddress address => SqsQueueUrl._(
+        region: address.region,
+        endpoint: address.endpoint,
+        create: address.create,
+        prefix: address.prefix,
       ),
     };
   }
@@ -100,39 +105,6 @@ sealed class QueueUrl {
   /// What every queue name and every queue key in Valkey starts with,
   /// empty when the address has no `prefix`.
   String get prefix;
-
-  /// The variable every error names.
-  static const String _variable = 'QUEUE_URL';
-
-  /// The prefixes allowed: 16 characters at most, so that a prefixed name
-  /// stays within the 80 characters SQS accepts.
-  static final RegExp _prefix = RegExp(r'^[a-z0-9-]{0,16}$');
-
-  /// The `prefix` parameter of [uri], empty when absent.
-  ///
-  /// Throws a [ConfigurationError] for a prefix [_prefix] refuses.
-  static String _readPrefix(Uri uri) {
-    final prefix = uri.queryParameters['prefix'] ?? '';
-    if (!_prefix.hasMatch(prefix)) {
-      throw ConfigurationError.invalid(
-        _variable,
-        'a prefix of at most 16 lowercase letters, digits or dashes',
-      );
-    }
-    return prefix;
-  }
-
-  /// Whether the `create` parameter of [uri] is `true`, false when absent.
-  ///
-  /// Throws a [ConfigurationError] for any value but `true` or `false`.
-  static bool _readCreate(Uri uri) => switch (uri.queryParameters['create']) {
-    null || 'false' => false,
-    'true' => true,
-    _ => throw ConfigurationError.invalid(
-      _variable,
-      'create=true or create=false',
-    ),
-  };
 }
 
 /// A broker on Valkey Streams, the case for the VPS.
@@ -156,26 +128,6 @@ final class PubSubQueueUrl extends QueueUrl {
     required this.prefix,
     this.emulator,
   });
-
-  /// The case [uri] describes, `pubsub://<project>`.
-  ///
-  /// Throws a [ConfigurationError] when the host is not a Google Cloud
-  /// project identifier: 6 to 30 lowercase letters, digits or dashes,
-  /// starting with a letter.
-  factory PubSubQueueUrl._fromUri(Uri uri) {
-    if (!RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(uri.host)) {
-      throw ConfigurationError.invalid(
-        QueueUrl._variable,
-        'pubsub://<project>, with a Google Cloud project identifier',
-      );
-    }
-    return PubSubQueueUrl._(
-      project: uri.host,
-      create: QueueUrl._readCreate(uri),
-      prefix: QueueUrl._readPrefix(uri),
-      emulator: uri.queryParameters['emulator'],
-    );
-  }
 
   /// The Google Cloud project that holds the topics.
   final String project;
@@ -201,37 +153,6 @@ final class SqsQueueUrl extends QueueUrl {
     required this.create,
     required this.prefix,
   });
-
-  /// The case [uri] describes, `sqs://<region>`.
-  ///
-  /// Throws a [ConfigurationError] when the host is not a region such as
-  /// `eu-west-3`, or the `endpoint` parameter is not an http or https
-  /// address.
-  factory SqsQueueUrl._fromUri(Uri uri) {
-    if (!RegExp(r'^[a-z]{2}(-[a-z]+)+-\d$').hasMatch(uri.host)) {
-      throw ConfigurationError.invalid(
-        QueueUrl._variable,
-        'sqs://<region>, such as sqs://eu-west-3',
-      );
-    }
-    final endpoint = uri.queryParameters['endpoint'];
-    final parsed = endpoint == null
-        ? Uri.https('sqs.${uri.host}.amazonaws.com', '/')
-        : Uri.tryParse(endpoint);
-    if (parsed == null ||
-        !parsed.isScheme('http') && !parsed.isScheme('https')) {
-      throw ConfigurationError.invalid(
-        QueueUrl._variable,
-        'an http(s) endpoint',
-      );
-    }
-    return SqsQueueUrl._(
-      region: uri.host,
-      endpoint: parsed,
-      create: QueueUrl._readCreate(uri),
-      prefix: QueueUrl._readPrefix(uri),
-    );
-  }
 
   /// The region of the queues, such as `eu-west-3`.
   final String region;

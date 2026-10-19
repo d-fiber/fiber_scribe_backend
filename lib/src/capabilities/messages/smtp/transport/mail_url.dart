@@ -27,9 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:io';
-
-import 'package:scribe/src/process/config/service_address.dart';
+import 'package:engine/kit.dart';
+import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// How an SMTP connection is protected, read from the scheme of `MAIL_URL`
@@ -107,86 +106,30 @@ final class MailUrl {
     this.credentials,
   });
 
-  /// The SMTP server [uri] names, with its security from its scheme and its
-  /// `tls` parameter, and its default port from its security.
-  ///
-  /// Throws a [ConfigurationError] for `tls=none` after `smtps://`, any
-  /// other value of `tls`, or a plain connection to another machine.
-  factory MailUrl._fromUri(Uri uri) {
-    final security = switch ((uri.scheme, uri.queryParameters['tls'])) {
-      ('smtps', null) => SmtpSecurity.implicitTls,
-      ('smtp', null) => SmtpSecurity.startTls,
-      ('smtp', 'none') => SmtpSecurity.none,
-      _ => throw ConfigurationError.invalid(
-        _variable,
-        'tls=none only after smtp://',
-      ),
-    };
-    if (security == SmtpSecurity.none && !_isLocal(uri.host)) {
-      throw ConfigurationError.invalid(
-        _variable,
-        'tls=none only for a server on this machine, so that no password crosses a network in the clear',
-      );
-    }
-    final (:user, :password) = ServiceAddress(uri).credentials;
-    return MailUrl._(
-      host: uri.host,
-      port: uri.hasPort ? uri.port : security.defaultPort,
-      security: security,
-      credentials: user == null ? null : (user: user, password: password),
-    );
-  }
-
   /// The address in [raw].
+  ///
+  /// The kit reads it, so that a server in any language accepts and
+  /// refuses the same addresses: `tls=none` only after `smtp://` and only
+  /// for a server on this machine or a name without a dot.
   ///
   /// Throws a [ConfigurationError] naming `MAIL_URL` when it is not usable.
   /// The message never quotes the address, which holds a password.
   factory MailUrl.parse(String raw) {
-    final uri = Uri.tryParse(raw);
-    if (uri == null || uri.host.isEmpty) {
-      throw ConfigurationError.invalid(
-        _variable,
-        'an smtp:// or smtps:// address',
-      );
-    }
-    return switch (uri.scheme) {
-      'smtp' || 'smtps' => MailUrl._fromUri(uri),
-      _ => throw ConfigurationError.unsupportedScheme(
-        _variable,
-        'smtp:// or smtps://',
-      ),
-    };
+    final address = configuredAddress(() => readMailAddress(raw));
+    final user = address.user;
+    return MailUrl._(
+      host: address.host,
+      port: address.port,
+      security: switch (address.security) {
+        'implicit-tls' => SmtpSecurity.implicitTls,
+        'none' => SmtpSecurity.none,
+        _ => SmtpSecurity.startTls,
+      },
+      credentials: user == null
+          ? null
+          : (user: user, password: address.password),
+    );
   }
-
-  /// The variable the address is read from, which errors name.
-  static const String _variable = 'MAIL_URL';
-
-  /// Whether [host] is this machine, or a name without a dot, such as the
-  /// name of a service in a compose file.
-  ///
-  /// An address is local only when it is a loopback one, `127.0.0.0/8` or
-  /// `::1`: `[2001:4860:4860::8888]` has no dot and is not. A label of
-  /// digits, or `0x` and hexadecimal digits, is not a name either: the
-  /// resolver reads `134744072` and `0x08080808` as the address `8.8.8.8`.
-  ///
-  /// ```dart
-  /// MailUrl._isLocal('mailpit'); // true
-  /// MailUrl._isLocal('134744072'); // false
-  /// ```
-  static bool _isLocal(String host) {
-    if (InternetAddress.tryParse(host) case final address?) {
-      return address.isLoopback;
-    }
-    return host == 'localhost' ||
-        !host.contains('.') && !_numericLabel.hasMatch(host);
-  }
-
-  /// A label the resolver reads as an address: decimal digits, or `0x` and
-  /// hexadecimal digits.
-  static final RegExp _numericLabel = RegExp(
-    r'^(?:0x[0-9a-f]*|[0-9]+)$',
-    caseSensitive: false,
-  );
 
   /// The host name or address of the server.
   final String host;

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
+import 'package:engine/kit.dart';
 import 'package:scribe/src/capabilities/messages/sms/drivers/brevo_sender.dart';
 import 'package:scribe/src/capabilities/messages/sms/drivers/ovh_sender.dart';
 import 'package:scribe/src/capabilities/messages/sms/drivers/sns_sender.dart';
@@ -36,6 +36,7 @@ import 'package:scribe/src/capabilities/messages/sms/drivers/vonage_sender.dart'
 import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
+import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The provider of SMS that `SMS_URL` names, and the sender that reaches it.
@@ -63,148 +64,59 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 abstract final class SmsUrl {
   /// The sender of the provider [raw] names.
   ///
+  /// The kit reads the address, so that a server in any language accepts
+  /// and refuses the same ones; this only builds the driver it names.
+  ///
   /// Throws a [ConfigurationError] naming `SMS_URL`, never quoting it,
   /// when the scheme is unknown or a setting the provider needs is missing
   /// or malformed.
-  static SmsSender sender(String raw) {
-    final uri = Uri.tryParse(raw);
-    if (uri == null) throw _invalid('an address such as twilio://...');
-    final query = uri.queryParameters;
-    final (user, password) = _credentials(uri);
-    final base = _endpoint(query['endpoint'], uri.host);
-    return switch (uri.scheme) {
-      'twilio' => TwilioSender(
-        account: _required(query['account'] ?? user, 'account'),
-        user: _required(user, 'user'),
-        secret: _required(password, 'secret'),
-        from: _number(query['from']),
-        messagingService: _onlyOne(
-          query['messaging_service'],
-          query['from'],
-          'from or messaging_service',
+  static SmsSender sender(String raw) =>
+      switch (configuredAddress(() => readSmsAddress(raw))) {
+        final TwilioAddress twilio => TwilioSender(
+          account: twilio.account,
+          user: twilio.user,
+          secret: twilio.secret,
+          from: twilio.from,
+          messagingService: twilio.messagingService,
+          base: twilio.endpoint,
         ),
-        base: base,
-      ),
-      'sns' => SnsSender(
-        AwsApi(
-          region: _region(uri.host),
-          service: 'sns',
-          credentials: AwsCredentialChain(
-            environment: user == null
-                ? null
-                : {
-                    'AWS_ACCESS_KEY_ID': user,
-                    'AWS_SECRET_ACCESS_KEY': _required(password, 'secret'),
-                  },
+        final SnsAddress sns => SnsSender(
+          AwsApi(
+            region: sns.region,
+            service: 'sns',
+            credentials: AwsCredentialChain(
+              environment: switch ((sns.accessKey, sns.secretKey)) {
+                (final String key, final String secret) => {
+                  'AWS_ACCESS_KEY_ID': key,
+                  'AWS_SECRET_ACCESS_KEY': secret,
+                },
+                _ => null,
+              },
+            ),
           ),
+          region: sns.region,
+          senderId: sns.senderId,
+          origination: sns.origination,
+          base: sns.endpoint,
         ),
-        region: _region(uri.host),
-        senderId: _senderId(query['sender_id']),
-        origination: _number(query['origination']),
-        base: _endpoint(query['endpoint'], ''),
-      ),
-      'vonage' => VonageSender(
-        key: _required(user, 'key'),
-        secret: _required(password, 'secret'),
-        from: _required(_number(query['from']), 'from'),
-        base: base,
-      ),
-      'brevo' => BrevoSender(
-        key: _required(user, 'key'),
-        sender: _required(query['sender'], 'sender'),
-        base: base,
-      ),
-      'ovh' => OvhSender(
-        applicationKey: _required(user, 'application key'),
-        applicationSecret: _required(password, 'application secret'),
-        consumerKey: _required(query['consumer'], 'consumer'),
-        service: _required(query['service'], 'service'),
-        sender: _required(query['sender'], 'sender'),
-        base: base ?? Uri.https(uri.host.isEmpty ? 'eu.api.ovh.com' : uri.host),
-      ),
-      _ => throw ConfigurationError.unsupportedScheme(
-        'SMS_URL',
-        'twilio://, sns://, vonage://, brevo:// or ovh://',
-      ),
-    };
-  }
-
-  /// The user and the password of [uri], decoded, each null when absent.
-  static (String?, String?) _credentials(Uri uri) {
-    if (uri.userInfo.isEmpty) return (null, null);
-    final colon = uri.userInfo.indexOf(':');
-    final user = colon < 0 ? uri.userInfo : uri.userInfo.substring(0, colon);
-    final password = colon < 0 ? null : uri.userInfo.substring(colon + 1);
-    return (
-      Uri.decodeComponent(user),
-      password == null ? null : Uri.decodeComponent(password),
-    );
-  }
-
-  /// The address the driver calls: [endpoint] when given, https on [host]
-  /// when it names one, or null for the provider's own.
-  ///
-  /// Throws a [ConfigurationError] for an endpoint that is not https, or
-  /// http on this machine.
-  static Uri? _endpoint(String? endpoint, String host) {
-    if (endpoint == null) return host.isEmpty ? null : Uri.https(host);
-    final parsed = Uri.tryParse(endpoint);
-    final local = {'localhost', '127.0.0.1', '::1'}.contains(parsed?.host);
-    if (parsed == null ||
-        !(parsed.scheme == 'https' || (parsed.scheme == 'http' && local))) {
-      throw _invalid('an https endpoint, or http on this machine');
-    }
-    return parsed;
-  }
-
-  /// [value], or a [ConfigurationError] naming [setting] when it is absent
-  /// or empty.
-  static String _required(String? value, String setting) =>
-      value == null || value.isEmpty
-      ? throw _invalid('an address with its $setting')
-      : value;
-
-  /// [one], when exactly one of [one] and [other] is given; null when only
-  /// [other] is.
-  ///
-  /// Throws a [ConfigurationError] naming [settings] when both or neither
-  /// are.
-  static String? _onlyOne(String? one, String? other, String settings) {
-    if ((one == null) == (other == null)) {
-      throw _invalid('an address with exactly one of $settings');
-    }
-    return one;
-  }
-
-  /// The number [value] spells, its `+` read back when the query turned it
-  /// into a space, a name such as `Scribe` kept as it is, or null.
-  static String? _number(String? value) {
-    if (value == null) return null;
-    final restored = value.startsWith(' ') ? '+${value.substring(1)}' : value;
-    if (!restored.startsWith('+')) return restored;
-    return normalizePhone(restored) ??
-        (throw _invalid('a number in form E.164, such as +15005550006'));
-  }
-
-  /// The region [host] names, such as `eu-west-3`.
-  ///
-  /// Throws a [ConfigurationError] when it does not look like one.
-  static String _region(String host) =>
-      RegExp(r'^[a-z]{2}(-[a-z]+)+-\d$').hasMatch(host)
-      ? host
-      : throw _invalid('sns://<region>, such as sns://eu-west-3');
-
-  /// The sender name of SNS, 3 to 11 letters, digits or dashes with a
-  /// letter among them, or null.
-  static String? _senderId(String? value) {
-    if (value == null) return null;
-    final valid =
-        RegExp(r'^[A-Za-z0-9-]{3,11}$').hasMatch(value) &&
-        value.contains(RegExp('[A-Za-z]'));
-    return valid ? value : throw _invalid('a sender_id of 3 to 11 letters');
-  }
-
-  /// The error that says `SMS_URL` is not [expected].
-  static ConfigurationError _invalid(String expected) =>
-      ConfigurationError.invalid('SMS_URL', expected);
+        final VonageAddress vonage => VonageSender(
+          key: vonage.key,
+          secret: vonage.secret,
+          from: vonage.from,
+          base: vonage.endpoint,
+        ),
+        final BrevoAddress brevo => BrevoSender(
+          key: brevo.key,
+          sender: brevo.sender,
+          base: brevo.endpoint,
+        ),
+        final OvhAddress ovh => OvhSender(
+          applicationKey: ovh.applicationKey,
+          applicationSecret: ovh.applicationSecret,
+          consumerKey: ovh.consumer,
+          service: ovh.service,
+          sender: ovh.sender,
+          base: ovh.endpoint,
+        ),
+      };
 }

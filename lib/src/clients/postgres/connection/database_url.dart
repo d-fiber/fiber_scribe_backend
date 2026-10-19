@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:math' as math;
-
+import 'package:engine/kit.dart';
 import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/connection/target_session.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
+import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/process/config/service_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
@@ -121,6 +121,9 @@ final class DatabaseUrl {
   /// from `DATABASE_READ_URL` or `DATABASE_DIRECT_URL`, and [application] is
   /// the `application_name` Postgres shows in `pg_stat_activity`.
   ///
+  /// The kit reads the address, so that a server in any language accepts
+  /// and refuses the same ones; this builds the pool from what it reads.
+  ///
   /// [sharedBy] is the number of isolates of the process that each open a
   /// pool on this address, as a production server of several isolates
   /// does: the `pool` is divided among them, rounded up and at least two
@@ -146,111 +149,50 @@ final class DatabaseUrl {
     String application = 'backend',
     int sharedBy = 1,
   }) {
-    final (uri, hostList) = _split(raw, variable);
-    if (uri.scheme != 'postgres' && uri.scheme != 'postgresql') {
-      throw ConfigurationError.unsupportedScheme(
-        variable,
-        'postgres:// or postgresql://',
-      );
-    }
-    final database = uri.pathSegments.isEmpty ? '' : uri.pathSegments.first;
-    final query = uri.queryParameters;
-    final address = ServiceAddress(uri);
-    final hosts = _hosts(
-      _hostText(hostList, query['host'], variable),
-      address.boundedParameter(variable, 'port', 5432, min: 1, max: 65535),
-      variable,
-    );
-    if (database.isEmpty) {
-      throw ConfigurationError.invalid(
-        variable,
-        'an address with a host and a database name',
-      );
-    }
-    final credentials = address.credentials;
-    final schema = query['schema'];
-    if (schema != null && !SqlIdentifier.isValid(schema)) {
-      throw ConfigurationError.invalid(
-        variable,
-        'a schema that is an identifier',
-      );
-    }
-    final queryTimeout = address.boundedParameter(
-      variable,
-      'query_timeout_ms',
-      30000,
-      min: 100,
-      max: 600000,
-    );
-    final lockTimeout = address.boundedParameter(
-      variable,
-      'lock_timeout_ms',
-      10000,
-      min: 100,
-      max: 600000,
-    );
-    final idleTimeout = address.boundedParameter(
-      variable,
-      'idle_transaction_timeout_ms',
-      60000,
-      min: 1000,
-      max: 3600000,
-    );
-    final transactionPooler = switch (query['pooler']) {
-      null || 'none' => false,
-      'transaction' => true,
-      _ => throw ConfigurationError.invalid(
-        variable,
-        'a pooler that is none or transaction',
+    final address = configuredAddress(
+      () => readDatabaseAddress(
+        raw,
+        variable: variable,
+        certificateAuthority: certificateAuthority != null,
+        sharedBy: sharedBy,
       ),
-    };
+    );
+    final queryTimeout = address.queryTimeout.inMilliseconds;
+    final lockTimeout = address.lockTimeout.inMilliseconds;
+    final idleTimeout = address.idleTransactionTimeout.inMilliseconds;
+    final schema = address.schema;
+    final transactionPooler = address.transactionPooler;
     final localSettings = <(String, String)>[
       ('statement_timeout', '$queryTimeout'),
       ('lock_timeout', '$lockTimeout'),
       ('idle_in_transaction_session_timeout', '$idleTimeout'),
       if (schema != null) ('search_path', SqlIdentifier.quote(schema)),
     ];
-    final sslMode = hosts.first.socket
-        ? _socketSslMode(variable, query['sslmode'])
-        : _sslMode(variable, query['sslmode']);
-    if (certificateAuthority != null && sslMode != pg.SslMode.verifyFull) {
-      throw ConfigurationError.invalid(
-        'DATABASE_CA_CERT',
-        'a certificate used with sslmode=verify-full',
-      );
-    }
     return DatabaseUrl._(
       List.unmodifiable([
-        for (final (:host, :port, :socket) in hosts)
+        for (final host in address.hosts)
           pg.Endpoint(
-            host: host,
-            port: port,
-            isUnixSocket: socket,
-            database: Uri.decodeComponent(database),
-            username: credentials.user,
-            password: credentials.password,
+            host: host.name,
+            port: host.port,
+            isUnixSocket: host.socket,
+            database: address.database,
+            username: address.user,
+            password: address.password,
           ),
       ]),
-      TargetSession.parse(query['target_session_attrs'], variable: variable),
+      TargetSession.parse(address.targetSession, variable: variable),
       pg.PoolSettings(
-        sslMode: sslMode,
+        sslMode: switch (address.sslMode) {
+          'disable' => pg.SslMode.disable,
+          'require' => pg.SslMode.require,
+          _ => pg.SslMode.verifyFull,
+        },
         securityContext: certificateAuthority == null
             ? null
             : trustingPem(certificateAuthority, variable: 'DATABASE_CA_CERT'),
-        maxConnectionCount: _share(
-          address.boundedParameter(variable, 'pool', 10, min: 2, max: 100),
-          sharedBy,
-        ),
-        queryTimeout: Duration(milliseconds: queryTimeout),
-        connectTimeout: Duration(
-          milliseconds: address.boundedParameter(
-            variable,
-            'connect_timeout_ms',
-            10000,
-            min: 100,
-            max: 120000,
-          ),
-        ),
+        maxConnectionCount: address.pool,
+        queryTimeout: address.queryTimeout,
+        connectTimeout: address.connectTimeout,
         applicationName: application,
         timeZone: 'UTC',
         onOpen: (connection) async {
@@ -269,30 +211,11 @@ final class DatabaseUrl {
         },
       ),
       schema,
-      Duration(
-        milliseconds: address.boundedParameter(
-          variable,
-          'slow_query_ms',
-          500,
-          min: 1,
-          max: 600000,
-        ),
-      ),
+      address.slowQuery,
       transactionPooler: transactionPooler,
       localSettings: transactionPooler ? localSettings : const [],
     );
   }
-
-  /// The connections each of [isolates] holds out of [pool]: [pool]
-  /// divided among them, rounded up, and at least two, the fewest a pool
-  /// of `pool` accepts.
-  ///
-  /// ```dart
-  /// DatabaseUrl._share(10, 4); // 3
-  /// DatabaseUrl._share(10, 8); // 2
-  /// ```
-  static int _share(int pool, int isolates) =>
-      math.max(2, (pool + isolates - 1) ~/ isolates);
 
   /// The hosts of the database in the order connections try them, each
   /// with the database and the user that connects.
@@ -332,162 +255,4 @@ final class DatabaseUrl {
   /// transaction mode, by name, in place of the ones a connection sets when
   /// it opens; none otherwise.
   final List<(String, String)> localSettings;
-
-  /// The address in [raw] without its hosts, and the hosts as written,
-  /// `db1:5432,db2`.
-  ///
-  /// [Uri] reads one host and port only, so the list of hosts is cut out
-  /// of the authority before the rest is parsed.
-  ///
-  /// Throws a [ConfigurationError] naming [variable] when [raw] is not a
-  /// URL.
-  static (Uri, String) _split(String raw, String variable) {
-    final schemeEnd = raw.indexOf('://');
-    final rest = schemeEnd < 0 ? '' : raw.substring(schemeEnd + 3);
-    final authorityEnd = rest.indexOf(RegExp('[/?#]'));
-    final authority = authorityEnd < 0 ? rest : rest.substring(0, authorityEnd);
-    final hostsStart = authority.lastIndexOf('@') + 1;
-    final uri = Uri.tryParse(
-      '${raw.substring(0, schemeEnd + 3)}'
-      '${authority.substring(0, hostsStart)}'
-      '${authorityEnd < 0 ? '' : rest.substring(authorityEnd)}',
-    );
-    if (schemeEnd < 0 || uri == null) {
-      throw ConfigurationError.invalid(variable, 'a postgres:// address');
-    }
-    return (uri, authority.substring(hostsStart));
-  }
-
-  /// The hosts an address writes, from [beforePath], the hosts between
-  /// `@` and the database name, or from [parameter], its `host` parameter.
-  ///
-  /// The parameter is how libpq writes the directory of a Unix socket,
-  /// which has slashes a host cannot hold before the path,
-  /// `postgres://app@/main?host=/cloudsql/project:region:instance`.
-  ///
-  /// Throws a [ConfigurationError] naming [variable] when the address
-  /// writes hosts in both places, or in neither.
-  static String _hostText(
-    String beforePath,
-    String? parameter,
-    String variable,
-  ) {
-    if (parameter != null && beforePath.isNotEmpty) {
-      throw ConfigurationError.invalid(
-        variable,
-        'hosts written before the database name or in host=, not both',
-      );
-    }
-    final hosts = parameter ?? beforePath;
-    if (hosts.isEmpty) {
-      throw ConfigurationError.invalid(
-        variable,
-        'an address with a host and a database name',
-      );
-    }
-    return hosts;
-  }
-
-  /// Each of the comma-separated [hosts], with its port, [port] when it
-  /// has none; an IPv6 address is written in brackets,
-  /// `[2001:db8::1]:5432`.
-  ///
-  /// A host that starts with a slash, as it is or percent-encoded
-  /// (`%2Fcloudsql%2Fproject:region:instance`), is the directory of a Unix
-  /// socket, as libpq reads it: the connection opens the socket
-  /// `.s.PGSQL.<port>` in it, and the directory may hold colons, so its
-  /// port can only come from [port], the `port` parameter.
-  ///
-  /// Throws a [ConfigurationError] naming [variable] for an empty host, a
-  /// host with a character no host name has, a port outside 1 to 65535, or
-  /// sockets and network hosts in one address, which share no TLS mode.
-  static List<_Host> _hosts(String hosts, int port, String variable) {
-    final read = [
-      for (final written in hosts.split(','))
-        _host(written, port) ??
-            (throw ConfigurationError.invalid(
-              variable,
-              'hosts written host:port, separated by commas',
-            )),
-    ];
-    if (read.any((host) => host.socket != read.first.socket)) {
-      throw ConfigurationError.invalid(
-        variable,
-        'hosts that are all Unix sockets or all network hosts',
-      );
-    }
-    return read;
-  }
-
-  /// The host [written] says, with [port] when it writes none, or null
-  /// when it is not a host.
-  static _Host? _host(String written, int port) {
-    if (!_percentEncoded.hasMatch(written)) return null;
-    final String directory;
-    try {
-      directory = Uri.decodeComponent(written);
-    } on FormatException {
-      return null;
-    }
-    if (directory.startsWith('/')) {
-      if (directory.contains('\x00')) return null;
-      final trimmed = directory.endsWith('/')
-          ? directory.substring(0, directory.length - 1)
-          : directory;
-      return (host: '$trimmed/.s.PGSQL.$port', port: port, socket: true);
-    }
-    final match = _hostPattern.firstMatch(written);
-    if (match == null) return null;
-    final own = match.group(3) == null ? port : int.parse(match.group(3)!);
-    if (own < 1 || own > 65535) return null;
-    return (host: match.group(1) ?? match.group(2)!, port: own, socket: false);
-  }
-
-  /// A text whose every `%` opens an escape of two hexadecimal digits.
-  static final RegExp _percentEncoded = RegExp(r'^(?:%[0-9A-Fa-f]{2}|[^%])*$');
-
-  /// A host name or IPv4 address, or an IPv6 address in brackets, then an
-  /// optional port.
-  static final RegExp _hostPattern = RegExp(
-    r'^(?:\[([0-9A-Fa-f:.]+)\]|([A-Za-z0-9._-]+))(?::([0-9]{1,5}))?$',
-  );
-
-  /// The TLS mode of the `sslmode` parameter [value] of an address of
-  /// Unix sockets, which is always none.
-  ///
-  /// A socket never leaves the machine, and Postgres refuses TLS on one,
-  /// as libpq never asks for it there; the Cloud SQL connector that
-  /// listens on it carries the traffic over TLS of its own.
-  ///
-  /// Throws a [ConfigurationError] naming [variable] for an `sslmode`
-  /// other than `disable`, which could not be honoured.
-  static pg.SslMode _socketSslMode(String variable, String? value) {
-    if (value != null && value != 'disable') {
-      throw ConfigurationError.invalid(
-        variable,
-        'no sslmode but disable on a Unix socket',
-      );
-    }
-    return pg.SslMode.disable;
-  }
-
-  /// The TLS mode of the `sslmode` parameter [value], `verify-full` when
-  /// absent.
-  ///
-  /// Throws a [ConfigurationError] naming [variable], the variable the
-  /// address comes from, for any value but `disable`, `require` and
-  /// `verify-full`.
-  static pg.SslMode _sslMode(String variable, String? value) => switch (value) {
-    null || 'verify-full' => pg.SslMode.verifyFull,
-    'require' => pg.SslMode.require,
-    'disable' => pg.SslMode.disable,
-    _ => throw ConfigurationError.invalid(
-      variable,
-      'an sslmode of disable, require or verify-full',
-    ),
-  };
 }
-
-/// A host of an address: the name or address, or the path of a Unix
-/// socket, its port, and whether it is a socket.
-typedef _Host = ({String host, int port, bool socket});

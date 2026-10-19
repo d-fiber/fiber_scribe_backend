@@ -37,8 +37,11 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 typedef ServiceCredentials = ({String? user, String? password});
 
 /// An address of a service read from an environment variable, such as
-/// `VALKEY_URL`, `DATABASE_URL`, `BUCKET_URL` or `MAIL_URL`, with the
-/// readings every such address shares.
+/// `VALKEY_URL`, with the readings every such address shares.
+///
+/// `DATABASE_URL`, `MAIL_URL`, `SMS_URL`, `QUEUE_URL` and `BUCKET_URL` are
+/// read by the kit instead, through `configuredAddress` in
+/// `kit_address.dart`, so that every language reads them the same way.
 ///
 /// Each service parses its own scheme and its own parameters, but they all
 /// carry their credentials the same way, `user:password@host`, and bound

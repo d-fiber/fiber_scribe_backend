@@ -30,7 +30,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:engine/kit.dart';
+import 'package:engine/kit.dart' hide MailAddress;
 import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
 import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
 import 'package:scribe/src/capabilities/messages/smtp/message/mail_attachment.dart';

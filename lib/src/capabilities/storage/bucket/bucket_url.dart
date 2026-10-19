@@ -27,8 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart';
 import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/process/config/service_address.dart';
+import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The address of the buckets, read from `BUCKET_URL`, whose scheme picks
@@ -58,31 +59,23 @@ sealed class BucketUrl {
   ///
   /// Throws a [ConfigurationError] naming `BUCKET_URL` when it is not
   /// usable. The message never quotes the address, which may hold a secret.
-  factory BucketUrl.parse(String raw) {
-    final uri = Uri.tryParse(raw);
-    if (uri == null || !_name.hasMatch(uri.host)) {
-      throw ConfigurationError.invalid(
-        _variable,
-        'an s3:// or gs:// address whose name is 3 to 55 lowercase letters, '
-        'digits or dashes',
-      );
-    }
-    return switch (uri.scheme) {
-      's3' => S3BucketUrl._fromUri(uri),
-      'gs' => GcsBucketUrl._fromUri(uri),
-      _ => throw ConfigurationError.unsupportedScheme(
-        _variable,
-        's3:// or gs://',
-      ),
-    };
-  }
-
-  /// The variable the address is read from, which refusals name.
-  static const String _variable = 'BUCKET_URL';
-
-  /// The form of a name, 3 to 55 lowercase letters, digits or dashes, not
-  /// starting or ending with a dash.
-  static final RegExp _name = RegExp(r'^[a-z0-9][a-z0-9-]{1,53}[a-z0-9]$');
+  ///
+  /// The kit reads it, so that a server in any language accepts and
+  /// refuses the same addresses.
+  factory BucketUrl.parse(String raw) =>
+      switch (configuredAddress(() => readBucketAddress(raw))) {
+        final S3Address address => S3BucketUrl._(
+          address.name,
+          region: address.region,
+          endpoint: address.endpoint,
+          accessKey: address.accessKey,
+          secretKey: address.secretKey,
+        ),
+        final GcsAddress address => GcsBucketUrl._(
+          address.name,
+          emulator: address.emulator,
+        ),
+      };
 
   /// The name both buckets start with.
   final String name;
@@ -115,47 +108,6 @@ final class S3BucketUrl extends BucketUrl {
     this.secretKey,
   });
 
-  /// The S3 address [uri] holds.
-  ///
-  /// The region is `us-east-1` unless given, and S3 itself, without an
-  /// endpoint, needs it given. Throws a [ConfigurationError] for an endpoint
-  /// that is not http or https, a missing region, or credentials without a
-  /// secret.
-  factory S3BucketUrl._fromUri(Uri uri) {
-    final query = uri.queryParameters;
-    final region = query['region'] ?? 'us-east-1';
-    final endpoint = query['endpoint'];
-    final parsed = endpoint == null ? null : Uri.tryParse(endpoint);
-    if (endpoint != null &&
-        (parsed == null ||
-            !(parsed.isScheme('http') || parsed.isScheme('https')))) {
-      throw ConfigurationError.invalid(
-        BucketUrl._variable,
-        'an http(s) endpoint',
-      );
-    }
-    if (endpoint == null && query['region'] == null) {
-      throw ConfigurationError.invalid(
-        BucketUrl._variable,
-        'a region for S3, or an endpoint for another server',
-      );
-    }
-    final (:user, :password) = ServiceAddress(uri).credentials;
-    if ((user == null) != (password == null)) {
-      throw ConfigurationError.invalid(
-        BucketUrl._variable,
-        'key:secret@ before the name',
-      );
-    }
-    return S3BucketUrl._(
-      uri.host,
-      region: region,
-      endpoint: parsed,
-      accessKey: user,
-      secretKey: password,
-    );
-  }
-
   /// The region the requests are signed for.
   final String region;
 
@@ -175,10 +127,6 @@ final class S3BucketUrl extends BucketUrl {
 final class GcsBucketUrl extends BucketUrl {
   /// The Cloud Storage buckets named [name], on [emulator] when given.
   const GcsBucketUrl._(super.name, {this.emulator});
-
-  /// The Cloud Storage address [uri] holds.
-  factory GcsBucketUrl._fromUri(Uri uri) =>
-      GcsBucketUrl._(uri.host, emulator: uri.queryParameters['emulator']);
 
   /// The `host:port` of an emulator, reached in plain HTTP without a token,
   /// or null for Cloud Storage itself.
