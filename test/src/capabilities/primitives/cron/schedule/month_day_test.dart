@@ -28,60 +28,48 @@
 // in legal action.
 
 import 'package:scribe/capabilities.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/calendar_month.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final november2026 = CalendarMonth(2026, 11);
-  final february2026 = CalendarMonth(2026, 2);
-
-  List<int> days(MonthDay choice, CalendarMonth month) => [
-    for (var day = 1; day <= 31; day++)
-      if (choice.daysIn(month).contains(day)) day,
-  ];
-
-  test('reads the shape of a month', () {
-    expect(november2026.length, 30);
-    expect(november2026.firstWeekday, CalendarMonth.sunday);
-    expect(february2026.length, 28);
-  });
+  int? dayIn(MonthDay choice, int year, int month) {
+    final start = DateTime.utc(year, month);
+    final fired = Schedule.monthly(
+      choice,
+      at: TimeOfDay.midnight,
+    ).next(start.subtract(const Duration(microseconds: 1)));
+    return fired.month == month ? fired.day : null;
+  }
 
   test('fires on a fixed day only in the months that have it', () {
-    expect(days(const MonthDay.on(15), february2026), [15]);
-    expect(days(const MonthDay.on(30), february2026), isEmpty);
+    expect(dayIn(const MonthDay.on(15), 2026, 2), 15);
+    expect(dayIn(const MonthDay.on(30), 2026, 2), isNull);
   });
 
   test('counts back from the last day', () {
-    expect(days(MonthDay.last, november2026), [30]);
-    expect(days(MonthDay.last, CalendarMonth(2028, 2)), [29]);
-    expect(days(const MonthDay.beforeLast(2), february2026), [26]);
-    expect(days(const MonthDay.beforeLast(30), february2026), isEmpty);
+    expect(dayIn(MonthDay.last, 2026, 11), 30);
+    expect(dayIn(MonthDay.last, 2028, 2), 29);
+    expect(dayIn(const MonthDay.beforeLast(2), 2026, 2), 26);
+    expect(dayIn(const MonthDay.beforeLast(30), 2026, 2), isNull);
   });
 
   test('moves a weekend day to the nearest business day of the month', () {
-    expect(days(const MonthDay.nearestBusinessDay(15), november2026), [16]);
-    expect(days(const MonthDay.nearestBusinessDay(14), november2026), [13]);
-    expect(
-      days(const MonthDay.nearestBusinessDay(1), CalendarMonth(2026, 8)),
-      [3],
-    );
-    expect(
-      days(const MonthDay.nearestBusinessDay(31), CalendarMonth(2026, 5)),
-      [29],
-    );
-    expect(days(const MonthDay.nearestBusinessDay(30), february2026), isEmpty);
+    expect(dayIn(const MonthDay.nearestBusinessDay(15), 2026, 11), 16);
+    expect(dayIn(const MonthDay.nearestBusinessDay(14), 2026, 11), 13);
+    expect(dayIn(const MonthDay.nearestBusinessDay(1), 2026, 8), 3);
+    expect(dayIn(const MonthDay.nearestBusinessDay(31), 2026, 5), 29);
+    expect(dayIn(const MonthDay.nearestBusinessDay(30), 2026, 2), isNull);
   });
 
   test('finds the last business day', () {
-    expect(days(MonthDay.lastBusinessDay, CalendarMonth(2026, 5)), [29]);
-    expect(days(MonthDay.lastBusinessDay, november2026), [30]);
+    expect(dayIn(MonthDay.lastBusinessDay, 2026, 5), 29);
+    expect(dayIn(MonthDay.lastBusinessDay, 2026, 11), 30);
   });
 
   test('finds the last and the nth of a weekday', () {
-    expect(days(const MonthDay.lastOf(Weekday.friday), november2026), [27]);
-    expect(days(const MonthDay.nth(2, Weekday.friday), november2026), [13]);
-    expect(days(const MonthDay.nth(5, Weekday.monday), november2026), [30]);
-    expect(days(const MonthDay.nth(5, Weekday.friday), november2026), isEmpty);
+    expect(dayIn(const MonthDay.lastOf(Weekday.friday), 2026, 11), 27);
+    expect(dayIn(const MonthDay.nth(2, Weekday.friday), 2026, 11), 13);
+    expect(dayIn(const MonthDay.nth(5, Weekday.monday), 2026, 11), 30);
+    expect(dayIn(const MonthDay.nth(5, Weekday.friday), 2026, 11), isNull);
   });
 
   test('refuses numbers outside their bounds, even built at run time', () {

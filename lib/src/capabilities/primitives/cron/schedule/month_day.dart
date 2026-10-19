@@ -27,9 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show ScheduleDays;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/bit_set.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/calendar_month.dart';
 import 'package:scribe/src/capabilities/primitives/cron/schedule/weekday.dart';
 
 /// A day of the month a monthly schedule fires on: a fixed day, the last
@@ -127,10 +126,10 @@ sealed class MonthDay {
   @internal
   void check();
 
-  /// The days of [month] this choice fires on, one or none; it is the
-  /// `DaySelection` of a monthly schedule.
+  /// This choice as the days the kit reads, which names the day of each
+  /// month it fires on, or none.
   @internal
-  BitSet daysIn(CalendarMonth month);
+  ScheduleDays get days;
 }
 
 /// A fixed day of the month.
@@ -146,30 +145,26 @@ final class _OnDay extends MonthDay {
   void check() => _bound(day, 1, 31, 'day');
 
   @override
-  BitSet daysIn(CalendarMonth month) =>
-      day <= month.length ? BitSet.of(day) : BitSet.empty;
+  ScheduleDays get days => ScheduleDays.dayOfMonth(day);
 }
 
 /// A day counted back from the last of the month, the last itself for 0.
 final class _BeforeLast extends MonthDay {
-  /// The day [days] days before the last.
-  const _BeforeLast(this.days)
+  /// The day [count] days before the last.
+  const _BeforeLast(this.count)
     : assert(
-        days >= 0 && days <= 30,
+        count >= 0 && count <= 30,
         'a month has at most 30 days before its last',
       );
 
   /// How many days before the last, 0 for the last day.
-  final int days;
+  final int count;
 
   @override
-  void check() => _bound(days, 0, 30, 'days');
+  void check() => _bound(count, 0, 30, 'days');
 
   @override
-  BitSet daysIn(CalendarMonth month) {
-    final day = month.length - days;
-    return day >= 1 ? BitSet.of(day) : BitSet.empty;
-  }
+  ScheduleDays get days => ScheduleDays.beforeLastDay(count);
 }
 
 /// The nth of a weekday in the month.
@@ -188,10 +183,7 @@ final class _NthOfWeekday extends MonthDay {
   void check() => _bound(rank, 1, 5, 'rank');
 
   @override
-  BitSet daysIn(CalendarMonth month) {
-    final day = month.firstDayOn(weekday.number) + 7 * (rank - 1);
-    return day <= month.length ? BitSet.of(day) : BitSet.empty;
-  }
+  ScheduleDays get days => ScheduleDays.nthWeekday(rank, weekday.number);
 }
 
 /// The last of a weekday in the month.
@@ -206,8 +198,7 @@ final class _LastOfWeekday extends MonthDay {
   void check() {}
 
   @override
-  BitSet daysIn(CalendarMonth month) =>
-      BitSet.of(month.lastDayOn(weekday.number));
+  ScheduleDays get days => ScheduleDays.lastWeekday(weekday.number);
 }
 
 /// The weekday nearest a day of the month, without leaving it.
@@ -223,14 +214,7 @@ final class _NearestBusinessDay extends MonthDay {
   void check() => _bound(day, 1, 31, 'day');
 
   @override
-  BitSet daysIn(CalendarMonth month) {
-    if (day > month.length) return BitSet.empty;
-    return BitSet.of(switch (month.weekdayOf(day)) {
-      CalendarMonth.saturday => day == 1 ? 3 : day - 1,
-      CalendarMonth.sunday => day == month.length ? day - 2 : day + 1,
-      _ => day,
-    });
-  }
+  ScheduleDays get days => ScheduleDays.nearestBusinessDay(day);
 }
 
 /// The last weekday of the month.
@@ -242,8 +226,7 @@ final class _LastBusinessDay extends MonthDay {
   void check() {}
 
   @override
-  BitSet daysIn(CalendarMonth month) =>
-      _NearestBusinessDay(month.length).daysIn(month);
+  ScheduleDays get days => ScheduleDays.lastBusinessDay;
 }
 
 /// Throws an [ArgumentError] naming [name] unless [value] lies between

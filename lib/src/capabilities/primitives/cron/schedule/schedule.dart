@@ -27,16 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show CronSchedule, ScheduleDays;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/bit_set.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/calendar_pattern.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/day_selection.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/calendar/weekday_set.dart';
 import 'package:scribe/src/capabilities/primitives/cron/schedule/month_day.dart';
 import 'package:scribe/src/capabilities/primitives/cron/schedule/time_of_day.dart';
 import 'package:scribe/src/capabilities/primitives/cron/schedule/time_zone.g.dart';
 import 'package:scribe/src/capabilities/primitives/cron/schedule/weekday.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 /// When a cron fires: the instants of its occurrences.
 ///
@@ -110,16 +106,15 @@ sealed class Schedule {
     if (minute < 0 || minute > 59) {
       throw ArgumentError.value(minute, 'minute', 'must be 0 to 59');
     }
-    return Calendar._([
-      CalendarPattern(minutes: BitSet.of(minute), hours: BitSet.range(0, 23)),
-    ], zone.location);
+    return Calendar._(zone, ScheduleDays.everyDay, [
+      for (var hour = 0; hour < 24; hour++) (hour, minute),
+    ]);
   }
 
   /// At each of [times], every day, on the clocks of [zone].
   ///
   /// Use it for work that belongs to a time of day for people: a digest at
-  /// 08:00 local time, a report at 18:30. Times that share a minute share
-  /// one pattern.
+  /// 08:00 local time, a report at 18:30. A time given twice fires once.
   ///
   /// ```dart
   /// Schedule.daily(const [TimeOfDay.midnight]);                                // 00:00 UTC
@@ -133,7 +128,7 @@ sealed class Schedule {
     TimeZone zone = TimeZone.utc,
   }) {
     if (times.isEmpty) throw ArgumentError.value(times, 'times', 'is empty');
-    return Calendar._(_patternsAt(times, null), zone.location);
+    return Calendar._(zone, ScheduleDays.everyDay, _timesOf(times));
   }
 
   /// At [at], Monday to Friday, on the clocks of [zone].
@@ -163,8 +158,9 @@ sealed class Schedule {
   }) {
     if (days.isEmpty) throw ArgumentError.value(days, 'days', 'is empty');
     return Calendar._(
-      _patternsAt([at], WeekdaySet(days).daysIn),
-      zone.location,
+      zone,
+      ScheduleDays.weekdays([for (final day in days) day.number]),
+      _timesOf([at]),
     );
   }
 
@@ -187,7 +183,7 @@ sealed class Schedule {
     TimeZone zone = TimeZone.utc,
   }) {
     day.check();
-    return Calendar._(_patternsAt([at], day.daysIn), zone.location);
+    return Calendar._(zone, day.days, _timesOf([at]));
   }
 
   /// The first instant strictly after [after], in UTC.
@@ -196,27 +192,30 @@ sealed class Schedule {
   /// occurrence; [after] itself is never answered, so `next(next(t))` moves
   /// forward.
   ///
+  /// The instants are computed by the kit of `package:engine`, the same
+  /// computation a TypeScript instance of the fleet reaches, so both name
+  /// the same occurrence.
+  ///
   /// ```dart
   /// Schedule.every(const Duration(minutes: 30)).next(DateTime.utc(2026, 10, 1, 9, 1)); // 09:30 UTC
   /// ```
-  DateTime next(DateTime after);
+  ///
+  /// Throws a [StateError] when there is no occurrence within thirty years,
+  /// which no factory builds.
+  DateTime next(DateTime after) =>
+      _computed.next(after) ??
+      (throw StateError('This pattern has no occurrence in 30 years.'));
 
-  /// The patterns that fire at [times] on [days], one per minute shared by
-  /// some of the times, after checking each time.
-  static List<CalendarPattern> _patternsAt(
-    List<TimeOfDay> times,
-    DaySelection? days,
-  ) {
-    final hoursByMinute = <int, BitSet>{};
+  /// This schedule as the kit computes it.
+  CronSchedule get _computed;
+
+  /// [times] as the `(hour, minute)` pairs the kit reads, after checking
+  /// each.
+  static List<(int, int)> _timesOf(List<TimeOfDay> times) {
     for (final time in times) {
       time.check();
-      hoursByMinute[time.minute] =
-          (hoursByMinute[time.minute] ?? BitSet.empty) | BitSet.of(time.hour);
     }
-    return [
-      for (final MapEntry(key: minute, value: hours) in hoursByMinute.entries)
-        CalendarPattern(minutes: BitSet.of(minute), hours: hours, days: days),
-    ];
+    return [for (final time in times) (time.hour, time.minute)];
   }
 }
 
@@ -232,7 +231,17 @@ final class Every extends Schedule {
   /// one.
   ///
   /// Throws an [ArgumentError] otherwise.
-  Every(this.period) {
+  Every(this.period) : _computed = CronSchedule.every(_checked(period));
+
+  /// The time between two occurrences.
+  final Duration period;
+
+  @override
+  final CronSchedule _computed;
+
+  /// [period], after checking it is a whole number of minutes, at least
+  /// one.
+  static Duration _checked(Duration period) {
     if (period < const Duration(minutes: 1) ||
         period.inMicroseconds % Duration.microsecondsPerMinute != 0) {
       throw ArgumentError.value(
@@ -241,16 +250,7 @@ final class Every extends Schedule {
         'must be a whole number of minutes',
       );
     }
-  }
-
-  /// The time between two occurrences.
-  final Duration period;
-
-  @override
-  DateTime next(DateTime after) {
-    final step = period.inMilliseconds;
-    final slot = after.millisecondsSinceEpoch ~/ step + 1;
-    return DateTime.fromMillisecondsSinceEpoch(slot * step, isUtc: true);
+    return period;
   }
 }
 
@@ -258,21 +258,21 @@ final class Every extends Schedule {
 /// [Schedule.hourly], [Schedule.daily], [Schedule.weekdays],
 /// [Schedule.weekly] or [Schedule.monthly].
 ///
-/// It holds one or more patterns and fires at the earliest instant any of
-/// them names, which is how `Schedule.daily(const [TimeOfDay(8), TimeOfDay(20, 30)])`
-/// fires twice a day.
+/// It fires at the earliest instant any of its times names, which is how
+/// `Schedule.daily(const [TimeOfDay(8), TimeOfDay(20, 30)])` fires twice a
+/// day.
 final class Calendar extends Schedule {
-  /// The schedule of [_patterns], read on the clocks of [location].
-  const Calendar._(this._patterns, this.location);
+  /// The schedule of [times] on [days], read on the clocks of [zone].
+  Calendar._(this.zone, ScheduleDays days, List<(int, int)> times)
+    : _computed = CronSchedule.calendar(
+        zone: zone.name,
+        days: days,
+        times: times,
+      );
 
-  /// The patterns, any of which fires.
-  final List<CalendarPattern> _patterns;
-
-  /// The time zone whose clocks the patterns are read on.
-  final tz.Location location;
+  /// The time zone whose clocks the times are read on.
+  final TimeZone zone;
 
   @override
-  DateTime next(DateTime after) => _patterns
-      .map((pattern) => pattern.next(after, location))
-      .reduce((a, b) => a.isBefore(b) ? a : b);
+  final CronSchedule _computed;
 }

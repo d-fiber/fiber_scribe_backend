@@ -173,4 +173,100 @@ void main() {
       );
     });
   });
+
+  group('the walk of the clocks', () {
+    test('fires at the next matching minute, strictly after the instant', () {
+      final at3 = DateTime.utc(2026, 10, 1, 3);
+      final schedule = Schedule.daily(const [TimeOfDay(3)]);
+      expect(schedule.next(DateTime.utc(2026, 10, 1, 2, 59, 59)), at3);
+      expect(schedule.next(at3), DateTime.utc(2026, 10, 2, 3));
+    });
+
+    test('reads several hours and minutes', () {
+      final quarters = Schedule.daily([
+        for (var hour = 9; hour <= 18; hour++)
+          for (var minute = 0; minute < 60; minute += 15)
+            TimeOfDay(hour, minute),
+      ]);
+      expect(
+        quarters.next(DateTime.utc(2026, 10, 1, 18, 46)),
+        DateTime.utc(2026, 10, 2, 9),
+      );
+      expect(
+        quarters.next(DateTime.utc(2026, 10, 1, 10, 31)),
+        DateTime.utc(2026, 10, 1, 10, 45),
+      );
+    });
+
+    test(
+      'fires only on the days selected, skipping the months without one',
+      () {
+        expect(
+          Schedule.monthly(
+            const MonthDay.on(31),
+            at: TimeOfDay.midnight,
+          ).next(DateTime.utc(2026, 4)),
+          DateTime.utc(2026, 5, 31),
+        );
+        expect(
+          Schedule.monthly(
+            const MonthDay.nth(5, Weekday.monday),
+            at: TimeOfDay.midnight,
+          ).next(DateTime.utc(2026, 10)),
+          DateTime.utc(2026, 11, 30),
+        );
+        expect(
+          Schedule.weekly(const [
+            Weekday.saturday,
+            Weekday.sunday,
+          ], at: const TimeOfDay(10)).next(DateTime.utc(2026, 10, 5)),
+          DateTime.utc(2026, 10, 10, 10),
+        );
+      },
+    );
+
+    test('reads the clocks of its zone, summer time included', () {
+      final eight = Schedule.daily(const [
+        TimeOfDay(8),
+      ], zone: TimeZone.europeParis);
+      expect(eight.next(DateTime.utc(2026, 7)), DateTime.utc(2026, 7, 1, 6));
+      expect(eight.next(DateTime.utc(2026, 12)), DateTime.utc(2026, 12, 1, 7));
+    });
+
+    test('skips a local time the change to summer time removes', () {
+      expect(
+        Schedule.daily(const [
+          TimeOfDay(2, 30),
+        ], zone: TimeZone.europeParis).next(DateTime.utc(2026, 3, 28, 12)),
+        DateTime.utc(2026, 3, 30, 0, 30),
+      );
+    });
+
+    test('fires once at a local time the change back repeats', () {
+      final schedule = Schedule.daily(const [
+        TimeOfDay(2, 30),
+      ], zone: TimeZone.europeParis);
+      final first = schedule.next(DateTime.utc(2026, 10, 24, 12));
+      expect(first, DateTime.utc(2026, 10, 25, 1, 30));
+      expect(schedule.next(first), DateTime.utc(2026, 10, 26, 1, 30));
+    });
+
+    test('names the instants scribe computed in Dart across both changes', () {
+      final schedule = Schedule.daily(const [
+        TimeOfDay(1, 30),
+      ], zone: TimeZone.americaNewYork);
+      final instants = <DateTime>[];
+      var at = DateTime.utc(2026, 10, 30);
+      for (var index = 0; index < 5; index++) {
+        instants.add(at = schedule.next(at));
+      }
+      expect(instants, [
+        DateTime.utc(2026, 10, 30, 5, 30),
+        DateTime.utc(2026, 10, 31, 5, 30),
+        DateTime.utc(2026, 11, 1, 5, 30),
+        DateTime.utc(2026, 11, 2, 6, 30),
+        DateTime.utc(2026, 11, 3, 6, 30),
+      ]);
+    });
+  });
 }

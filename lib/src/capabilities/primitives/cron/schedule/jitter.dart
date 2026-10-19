@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show jitteredStart;
 import 'package:meta/meta.dart';
 
 /// A delay before each occurrence of a cron, drawn from its name and its
@@ -72,29 +73,20 @@ final class Jitter {
   ///
   /// The delay stays below both [max] and the time to [following], so that
   /// occurrences keep their order even when [max] is longer than the period.
+  /// The delay is drawn by the kit of `package:engine`, from the 32-bit
+  /// FNV-1a hash of the UTF-16 code units of `<name>@<milliseconds>`, so a
+  /// TypeScript instance of the fleet draws the same.
   ///
   /// ```dart
   /// final jitter = Jitter(const Duration(minutes: 10));
   /// jitter.startOf('report', DateTime.utc(2026, 10, 1, 10), DateTime.utc(2026, 10, 1, 11));
-  /// // the same instant between 10:00 and 10:10 on every instance
+  /// // 10:09:16.952, the same instant on every instance
   /// ```
-  DateTime startOf(String name, DateTime occurrence, DateTime following) {
-    final gap = following.difference(occurrence);
-    final bound = (max < gap ? max : gap).inMilliseconds;
-    final delay = _draw('$name@${occurrence.millisecondsSinceEpoch}') % bound;
-    return occurrence.add(Duration(milliseconds: delay));
-  }
-
-  /// A number drawn from [text], the same on every instance and in every
-  /// version of Dart: the 32-bit FNV-1a hash of its code units.
-  ///
-  /// `String.hashCode` is not used, since nothing promises it stays the same
-  /// across processes.
-  static int _draw(String text) {
-    var hash = 0x811c9dc5;
-    for (final unit in text.codeUnits) {
-      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-    }
-    return hash;
-  }
+  DateTime startOf(String name, DateTime occurrence, DateTime following) =>
+      jitteredStart(
+        name,
+        max: max,
+        occurrence: occurrence,
+        following: following,
+      );
 }

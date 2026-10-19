@@ -27,14 +27,16 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show timeZones;
 import 'package:scribe/capabilities.dart';
 import 'package:test/test.dart';
 import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
 
 void main() {
+  zones.initializeTimeZones();
+
   test('names every zone of the database, and nothing else', () {
-    zones.initializeTimeZones();
     final database = tz.timeZoneDatabase.locations.keys
         .where((name) => name.contains('/'))
         .toSet();
@@ -52,19 +54,48 @@ void main() {
     );
   });
 
-  test('reads the rules of each zone, summer time included', () {
-    expect(TimeZone.utc.location, tz.UTC);
-    expect(TimeZone.europeParis.location.name, 'Europe/Paris');
-    final summer = tz.TZDateTime(TimeZone.europeParis.location, 2026, 7);
-    expect(summer.timeZoneOffset, const Duration(hours: 2));
-    for (final zone in TimeZone.values.skip(1)) {
-      expect(zone.location.name, zone.name);
+  test('names only zones the kit computes with', () {
+    final kit = timeZones().names.toSet();
+    expect(
+      {for (final zone in TimeZone.values) zone.name}.difference(kit),
+      isEmpty,
+      reason: 'the kit embeds another release than timezone',
+    );
+    for (final zone in TimeZone.values) {
+      expect(() => Schedule.hourly(zone: zone), returnsNormally);
+    }
+  });
+
+  test('reads the rules of each zone as timezone does, until 2037', () {
+    for (final zone in TimeZone.values) {
+      final location = zone == TimeZone.utc
+          ? tz.UTC
+          : tz.getLocation(zone.name);
+      final noon = Schedule.monthly(
+        const MonthDay.on(1),
+        at: const TimeOfDay(12),
+        zone: zone,
+      );
+      for (var year = 2026; year <= 2037; year++) {
+        for (var month = 1; month <= 12; month++) {
+          final expected = tz.TZDateTime(location, year, month, 1, 12).toUtc();
+          expect(
+            noon.next(expected.subtract(const Duration(minutes: 1))),
+            expected.native,
+            reason: '${zone.name} on $year-$month-01',
+          );
+        }
+      }
     }
   });
 
   test('keeps the POSIX sign of the Etc/GMT zones', () {
     expect(TimeZone.etcGmtPlus5.name, 'Etc/GMT+5');
-    final noon = tz.TZDateTime(TimeZone.etcGmtPlus5.location, 2026, 1, 1, 12);
-    expect(noon.timeZoneOffset, const Duration(hours: -5));
+    expect(
+      Schedule.daily(const [
+        TimeOfDay(12),
+      ], zone: TimeZone.etcGmtPlus5).next(DateTime.utc(2026)),
+      DateTime.utc(2026, 1, 1, 17),
+    );
   });
 }
