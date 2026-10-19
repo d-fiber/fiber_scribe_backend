@@ -29,13 +29,12 @@
 
 import 'dart:math';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' show totpCode, totpMatchingStep;
 import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base32.dart';
-import 'package:scribe/src/http/auth/same_secret.dart';
 
 /// The time-based one-time codes of an authenticator app (RFC 6238): six
 /// digits, renewed every thirty seconds, computed with HMAC-SHA1 from a
-/// secret the app and the server share.
+/// secret the app and the server share, by the kit of the engine.
 ///
 /// These are the parameters every app reads from a QR code without asking,
 /// Google Authenticator, Authy, 1Password and the others; a longer code or
@@ -66,40 +65,22 @@ abstract final class Totp {
   static int stepAt(DateTime at) =>
       at.millisecondsSinceEpoch ~/ period.inMilliseconds;
 
-  /// The code of six digits that [secret] gives for [step].
+  /// The code of six digits that [secret] gives for [step], computed by
+  /// the kit of the engine, so that every server of a project agrees on
+  /// it whatever its language.
   ///
   /// ```dart
   /// Totp.codeAt(utf8.encode('12345678901234567890'), 1); // 287082
   /// ```
-  static String codeAt(List<int> secret, int step) {
-    final counter = List.generate(
-      8,
-      (index) => (step >> (56 - 8 * index)) & 0xff,
-    );
-    final hash = Hmac(sha1, secret).convert(counter).bytes;
-    final offset = hash.last & 0x0f;
-    final binary =
-        ((hash[offset] & 0x7f) << 24) |
-        (hash[offset + 1] << 16) |
-        (hash[offset + 2] << 8) |
-        hash[offset + 3];
-    return (binary % 1000000).toString().padLeft(6, '0');
-  }
+  static String codeAt(List<int> secret, int step) => totpCode(secret, step);
 
   /// The step whose code [code] is, among the steps within [window] of
-  /// [now], or null when it is none of them.
+  /// [now], or null when it is none of them or not six digits.
   ///
   /// Every candidate is compared in constant time, and all of them are,
   /// so the time taken says nothing of which one matched.
-  static int? matchingStep(List<int> secret, String code, DateTime now) {
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) return null;
-    final current = stepAt(now);
-    int? found;
-    for (var step = current - window; step <= current + window; step++) {
-      if (sameSecret(codeAt(secret, step), code)) found ??= step;
-    }
-    return found;
-  }
+  static int? matchingStep(List<int> secret, String code, DateTime now) =>
+      totpMatchingStep(secret, code, now);
 
   /// The address an authenticator app reads from a QR code, naming the
   /// account [label] at [issuer].

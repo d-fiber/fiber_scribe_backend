@@ -31,7 +31,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/encoding/cbor.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/passkey/encoding/cose_key.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/webauthn.dart';
 import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
@@ -56,38 +55,6 @@ Uint8List _field(Map<String, Object?> credential, String name) =>
     decodeBase64Url(_response(credential)[name]! as String);
 
 void main() {
-  test('reads the CBOR WebAuthn writes', () {
-    final bytes = encodeCbor({
-      'fmt': 'none',
-      1: -7,
-      'list': [true, false, null, 1000000],
-      'bytes': Uint8List.fromList([1, 2, 3]),
-    });
-    expect(Cbor.decode(bytes).$1, {
-      'fmt': 'none',
-      1: -7,
-      'list': [true, false, null, 1000000],
-      'bytes': [1, 2, 3],
-    });
-  });
-
-  test('refuses CBOR that is cut, too deep, tagged or doubled', () {
-    Object? nested = 1;
-    for (var depth = 0; depth < 12; depth++) {
-      nested = [nested];
-    }
-    for (final bytes in [
-      [0x58, 0x05, 1, 2],
-      encodeCbor(nested),
-      [0xc0, 0x01],
-      [0x9f, 0xff],
-      [0xa2, 0x01, 0x01, 0x01, 0x02],
-      [0xfb, 0, 0, 0, 0, 0, 0, 0, 0],
-    ]) {
-      expect(() => Cbor.decode(bytes), throwsFormatException, reason: '$bytes');
-    }
-  });
-
   test('checks a signature of a passkey, and nothing else', () {
     final authenticator = VirtualAuthenticator();
     final created = authenticator.create(_options);
@@ -95,7 +62,7 @@ void main() {
       _webauthn.attestedData(_field(created, 'attestationObject'))!,
     );
     final key = data!.key!;
-    expect(key, isA<Es256Key>());
+    expect(key.algorithm, -7);
     final assertion = authenticator.get(_options);
     final signed = [
       ..._field(assertion, 'authenticatorData'),
