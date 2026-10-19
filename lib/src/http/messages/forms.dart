@@ -28,26 +28,31 @@
 // in legal action.
 
 import 'dart:collection';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:http_parser/http_parser.dart';
-import 'package:mime/mime.dart';
-
-/// The `key="value"` pairs of a `Content-Disposition` header.
-final _dispositionPair = RegExp('([a-zA-Z0-9-_]+)="(.*?)"');
+import 'package:engine/kit.dart' as kit;
+import 'package:scribe/src/types/errors/refusal.dart';
 
 /// The form a body carries, parsed from its content type.
 ///
 /// [headers] are the headers of the message, [body] reads it as text and
-/// [bytes] as a stream; only the one the encoding calls for is used, so a
-/// multipart body is never held in memory whole.
+/// [bytes] as a stream; only the one the encoding calls for is used. The
+/// reading is the kit's, in `scribe/core`, so that a TypeScript server
+/// reads the same fields from the same body: which content type is a form,
+/// where its boundary is, how a name is decoded, where a part ends. A
+/// multipart body is fed to the kit chunk by chunk, and each part is bound
+/// there: its head to 16 KiB, a text field to 1 MiB, and a form to 1000
+/// parts. The bytes of a file are kept as the chunks that carried them
+/// until the handler reads them, within the bound of the route.
 ///
 /// Throws a [StateError] naming the content type when it is neither
-/// `application/x-www-form-urlencoded` nor `multipart/form-data`, and a
-/// [FormatException] when a multipart body has no boundary or a part has
-/// no name.
+/// `application/x-www-form-urlencoded` nor `multipart/form-data`; a
+/// [FormatException] when a multipart body has no boundary, a part has no
+/// name, or the body does not follow the format; a [Refusal.tooLarge] when
+/// a part or the form is over a bound of the kit; and, for a URL-encoded
+/// body, an [ArgumentError] for an escape that does not read and a
+/// [FormatException] for bytes that are not UTF-8.
 ///
 /// ```dart
 /// final form = await parseFormData(
@@ -63,116 +68,124 @@ Future<FormData> parseFormData({
   required Stream<List<int>> Function() bytes,
 }) async {
   final contentType = headers[HttpHeaders.contentTypeHeader];
-  final encoding = _FormEncoding.of(contentType);
-  if (encoding == null) {
-    final mimeType = contentType == null
-        ? ''
-        : ContentType.parse(contentType).mimeType;
-    throw StateError('''
+  switch (kit.formEncoding(contentType)) {
+    case kit.NotAForm(:final mimeType):
+      throw StateError('''
 Body could not be parsed as form data due to an invalid MIME type.
-Expected MIME type: "${_UrlEncodedForm.mimeType}" OR "${_MultipartForm.mimeType}"
+Expected MIME type: "$_urlEncoded" OR "$_multipart"
 Actual MIME type: "$mimeType"
 ''');
-  }
-  return encoding.parse(body: body, bytes: bytes);
-}
-
-/// How a form is written in a body, which decides how it is read.
-sealed class _FormEncoding {
-  /// An encoding.
-  const _FormEncoding();
-
-  /// The encoding of a body sent with the content type [contentType], or
-  /// null when it is not a form.
-  static _FormEncoding? of(String? contentType) {
-    if (contentType == null) return null;
-    return switch (ContentType.parse(contentType).mimeType) {
-      _UrlEncodedForm.mimeType => const _UrlEncodedForm(),
-      _MultipartForm.mimeType => _MultipartForm(contentType),
-      _ => null,
-    };
-  }
-
-  /// The form of a body, read as text with [body] or as a stream with
-  /// [bytes], whichever this encoding needs.
-  Future<FormData> parse({
-    required Future<String> Function() body,
-    required Stream<List<int>> Function() bytes,
-  });
-}
-
-/// A form sent as `name=value&...`, which holds fields only.
-final class _UrlEncodedForm extends _FormEncoding {
-  /// The encoding.
-  const _UrlEncodedForm();
-
-  /// The MIME type of this encoding.
-  static const mimeType = 'application/x-www-form-urlencoded';
-
-  @override
-  Future<FormData> parse({
-    required Future<String> Function() body,
-    required Stream<List<int>> Function() bytes,
-  }) async {
-    return FormData(fields: Uri.splitQueryString(await body()), files: {});
-  }
-}
-
-/// A form sent in parts, which can carry files.
-final class _MultipartForm extends _FormEncoding {
-  /// The encoding of a body sent with the content type [_contentType],
-  /// which carries the boundary between parts.
-  const _MultipartForm(this._contentType);
-
-  /// The MIME type of this encoding.
-  static const mimeType = 'multipart/form-data';
-
-  /// The whole content type, boundary included.
-  final String _contentType;
-
-  /// Reads the parts as they arrive: a part with a file name becomes an
-  /// [UploadedFile] whose bytes are read when the handler asks for them,
-  /// any other part becomes a field decoded as UTF-8. A part that is not
-  /// `form-data` is skipped, and a name sent twice keeps its last part.
-  @override
-  Future<FormData> parse({
-    required Future<String> Function() body,
-    required Stream<List<int>> Function() bytes,
-  }) async {
-    final boundary = MediaType.parse(_contentType).parameters['boundary'];
-    if (boundary == null) {
+    case kit.UrlEncodedForm():
+      return FormData(fields: _urlEncodedFields(await body()), files: {});
+    case kit.MultipartWithoutBoundary():
       throw FormatException(
         'A multipart/form-data body needs a boundary in its content type.',
-        _contentType,
+        contentType,
       );
+    case kit.MultipartForm(:final parser):
+      try {
+        return await _MultipartReading(parser).read(bytes());
+      } finally {
+        parser.close();
+      }
+  }
+}
+
+/// The MIME type of a URL-encoded form.
+const _urlEncoded = 'application/x-www-form-urlencoded';
+
+/// The MIME type of a multipart form.
+const _multipart = 'multipart/form-data';
+
+/// The fields of [text], a URL-encoded body, as the kit reads them.
+///
+/// Throws an [ArgumentError] for a character beyond ASCII, a truncated
+/// escape or an escape that is not hexadecimal, with the messages of
+/// `Uri.splitQueryString`, and a [FormatException] for bytes that are not
+/// UTF-8.
+Map<String, String> _urlEncodedFields(String text) {
+  switch (kit.readUrlEncoded(text)) {
+    case kit.ReadUrlEncoded(:final fields):
+      return fields;
+    case kit.RefusedUrlEncoded(reason: kit.UrlEncodedRefusal.illegalEncoding):
+      throw ArgumentError('Illegal percent encoding in URI');
+    case kit.RefusedUrlEncoded(reason: kit.UrlEncodedRefusal.truncated):
+      throw ArgumentError('Truncated URI');
+    case kit.RefusedUrlEncoded(reason: kit.UrlEncodedRefusal.invalidHex):
+      throw ArgumentError('Invalid URL encoding');
+    case kit.RefusedUrlEncoded(reason: kit.UrlEncodedRefusal.notUtf8):
+      throw const FormatException('The form holds bytes that are not UTF-8.');
+  }
+}
+
+/// The reading of one multipart body: the fields and files its events
+/// give so far.
+final class _MultipartReading {
+  /// A reading by [_parser].
+  _MultipartReading(this._parser);
+
+  /// The parser of the body, in the kit.
+  final kit.MultipartParser _parser;
+
+  /// The text fields read so far; a name sent twice keeps its last value.
+  final Map<String, String> _fields = {};
+
+  /// The files read so far, by field name, each added at its start.
+  final Map<String, UploadedFile> _files = {};
+
+  /// The chunks of the file being read.
+  List<Uint8List> _chunks = [];
+
+  /// The form of [bytes], fed to the parser as they arrive.
+  ///
+  /// Throws what [parseFormData] throws for a multipart body, and any
+  /// error of [bytes], such as the [Refusal.tooLarge] of a body over the
+  /// bound of its route.
+  Future<FormData> read(Stream<List<int>> bytes) async {
+    await for (final chunk in bytes) {
+      _take(_parser.feed(chunk));
     }
-    final fields = <String, String>{};
-    final files = <String, UploadedFile>{};
-    await for (final part in MimeMultipartTransformer(boundary).bind(bytes())) {
-      final disposition = part.headers['content-disposition'];
-      if (disposition == null || !disposition.startsWith('form-data;')) {
-        continue;
-      }
-      final values = {
-        for (final pair in _dispositionPair.allMatches(disposition))
-          pair[1]!: pair[2]!,
-      };
-      final name = values['name'];
-      if (name == null) {
-        throw FormatException('A form-data part has no name.', disposition);
-      }
-      final fileName = values['filename'];
-      if (fileName == null) {
-        fields[name] = await utf8.decodeStream(part);
-      } else {
-        files[name] = UploadedFile(
-          fileName,
-          ContentType.parse(part.headers['content-type'] ?? 'text/plain'),
-          part,
-        );
+    _take(_parser.finish());
+    return FormData(fields: _fields, files: _files);
+  }
+
+  /// Adds what [events] complete to this reading.
+  ///
+  /// A part with a file name is an [UploadedFile] whose chunks are read
+  /// when the handler asks for them; any other `form-data` part is a field
+  /// decoded as UTF-8; a part that is not `form-data` never reaches here.
+  ///
+  /// Throws a [FormatException] or a [Refusal.tooLarge] for a refusal.
+  void _take(List<kit.FormEvent> events) {
+    for (final event in events) {
+      switch (event) {
+        case kit.FormField(:final name, :final value):
+          _fields[name] = value;
+        case kit.FormFileStart(
+          :final name,
+          :final fileName,
+          :final contentType,
+        ):
+          _chunks = [];
+          _files[name] = UploadedFile(
+            fileName,
+            ContentType.parse(contentType ?? 'text/plain'),
+            Stream.fromIterable(_chunks),
+          );
+        case kit.FormFileBytes(:final bytes):
+          _chunks.add(bytes);
+        case kit.FormFileEnd():
+          break;
+        case kit.FormRefused(kind: kit.FormRefusal.nameless, :final detail):
+          throw FormatException('A form-data part has no name.', detail);
+        case kit.FormRefused(kind: kit.FormRefusal.malformed, :final detail):
+          throw FormatException(
+            'The multipart/form-data body is malformed: $detail.',
+          );
+        case kit.FormRefused(kind: kit.FormRefusal.overBound, :final detail):
+          throw Refusal.tooLarge('The form holds $detail.');
       }
     }
-    return FormData(fields: fields, files: files);
   }
 }
 

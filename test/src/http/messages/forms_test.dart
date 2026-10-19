@@ -109,6 +109,38 @@ text
       await expectLater(request.formData(), throwsFormatException);
     });
 
+    test('refuses a body that ends before its closing boundary', () async {
+      final request = _multipart('''
+--$_boundary
+Content-Disposition: form-data; name="title"
+
+A pen
+''');
+
+      await expectLater(request.formData(), throwsFormatException);
+    });
+
+    test('refuses a text field over the bound of the kit with a 413', () async {
+      final request = _multipart('''
+--$_boundary
+Content-Disposition: form-data; name="notes"
+
+${'x' * (1024 * 1024 + 1)}
+--$_boundary--
+''');
+
+      await expectLater(
+        request.formData(),
+        throwsA(
+          isA<Refusal>().having(
+            (refusal) => refusal.kind,
+            'kind',
+            RefusalKind.tooLarge,
+          ),
+        ),
+      );
+    });
+
     test('refuses a multipart content type without a boundary', () async {
       final request = _multipart(
         _fieldAndFile,
