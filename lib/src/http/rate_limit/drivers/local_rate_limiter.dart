@@ -27,9 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:collection';
-import 'dart:math' as math;
-
+import 'package:engine/kit.dart';
 import 'package:scribe/src/http/rate_limit/drivers/rate_limit_driver.dart';
 import 'package:scribe/src/http/rate_limit/rate_decision.dart';
 import 'package:scribe/src/http/rate_limit/rate_limit.dart';
@@ -43,6 +41,11 @@ import 'package:scribe/src/http/rate_limit/rate_limit.dart';
 /// limit a caller meets is multiplied by the number of instances, which is
 /// still a limit where letting every call through would be none.
 ///
+/// The arithmetic and the buckets are those of [RateBuckets], in the kit of
+/// `scribe/core`, so that a TypeScript server makes the same decisions from
+/// the same calls; this class reads the clock and translates a [RateLimit]
+/// and the verdicts.
+///
 /// Each limit counts its buckets apart, as on Valkey: a caller who spends
 /// the quota of one route keeps the quota of the others.
 ///
@@ -55,77 +58,33 @@ final class LocalRateLimiter implements RateLimitDriver {
   /// The monotonic clock every bucket is read on, started with this limiter.
   final Stopwatch _clock = Stopwatch()..start();
 
-  /// The buckets counted so far, the least recently used first.
-  final LinkedHashMap<String, _LocalBucket> _buckets = LinkedHashMap();
+  /// The buckets counted so far, kept by the kit.
+  final RateBuckets _buckets = RateBuckets(capacity);
 
   /// Counts one call of [bucket] against [limit], at once.
   @override
-  RateDecision hit(RateLimit limit, String bucket) {
-    final now = _now;
-    final counted = _take(_keyOf(limit, bucket));
-    if (counted.blockedUntil > now) {
-      return Limited(_duration(counted.blockedUntil - now));
-    }
-    if (counted.forgottenAt <= now) counted.strikes = 0;
-    final window = limit.window.inMicroseconds.toDouble();
-    final interval = window / limit.limit;
-    final next = math.max(counted.arrival, now) + interval;
-    if (next - now <= window + _slack) {
-      counted.arrival = next;
-      return Allowed(((window - (next - now) + _slack) / interval).floor());
-    }
-    counted
-      ..strikes += 1
-      ..arrival = 0
-      ..forgottenAt = now + limit.strikeMemory.inMicroseconds;
-    final penalty = math
-        .min(
-          limit.penalty.inMicroseconds * math.pow(2, counted.strikes - 1),
-          limit.maxPenalty.inMicroseconds,
-        )
-        .toDouble();
-    counted.blockedUntil = now + penalty;
-    return Limited(_duration(penalty));
-  }
+  RateDecision hit(RateLimit limit, String bucket) =>
+      _decision(_buckets.hit(_keyOf(limit, bucket), _ruleOf(limit), _now));
 
   /// The decision the next call of [bucket] under [limit] would meet,
   /// without counting it.
   ///
   /// A bucket never counted is [Allowed] its whole [RateLimit.limit].
   @override
-  RateDecision peek(RateLimit limit, String bucket) {
-    final now = _now;
-    final counted = _buckets[_keyOf(limit, bucket)];
-    if (counted == null) return Allowed(limit.limit);
-    if (counted.blockedUntil > now) {
-      return Limited(_duration(counted.blockedUntil - now));
-    }
-    final window = limit.window.inMicroseconds.toDouble();
-    final interval = window / limit.limit;
-    final arrival = math.max(counted.arrival, now);
-    if (arrival + interval - now <= window + _slack) {
-      return Allowed(((window - (arrival - now) + _slack) / interval).floor());
-    }
-    return Limited(_duration(arrival + interval - now - window));
-  }
+  RateDecision peek(RateLimit limit, String bucket) =>
+      _decision(_buckets.peek(_keyOf(limit, bucket), _ruleOf(limit), _now));
 
   /// Gives back one call counted on [bucket] under [limit], one emission
   /// interval taken off its arrival time.
   @override
-  void refund(RateLimit limit, String bucket) {
-    final counted = _buckets[_keyOf(limit, bucket)];
-    if (counted == null || counted.blockedUntil > _now) return;
-    counted.arrival -= limit.window.inMicroseconds / limit.limit;
-  }
+  void refund(RateLimit limit, String bucket) =>
+      _buckets.refund(_keyOf(limit, bucket), _ruleOf(limit), _now);
 
   /// Forgets every bucket, once Valkey counts again.
   void clear() => _buckets.clear();
 
-  /// A microsecond, the rounding of an interval that is rarely whole.
-  static const double _slack = 1;
-
   /// The current time, in microseconds on [_clock].
-  double get _now => _clock.elapsedMicroseconds.toDouble();
+  int get _now => _clock.elapsedMicroseconds;
 
   /// The key [bucket] is counted under for [limit]: the key of the limit,
   /// then the bucket, as `ValkeyRateLimiter` and `MemoryRateLimiter` count
@@ -133,30 +92,18 @@ final class LocalRateLimiter implements RateLimitDriver {
   static String _keyOf(RateLimit limit, String bucket) =>
       '${limit.key}:$bucket';
 
-  /// The bucket [key], made the most recently used, and created if new.
-  _LocalBucket _take(String key) {
-    final bucket = _buckets.remove(key) ?? _LocalBucket();
-    if (_buckets.length >= capacity) _buckets.remove(_buckets.keys.first);
-    _buckets[key] = bucket;
-    return bucket;
-  }
+  /// [limit] as the kit counts it.
+  static RateRule _ruleOf(RateLimit limit) => RateRule(
+    limit: limit.limit,
+    window: limit.window,
+    penalty: limit.penalty,
+    maxPenalty: limit.maxPenalty,
+    strikeMemory: limit.strikeMemory,
+  );
 
-  /// The duration of [microseconds], rounded up to the next microsecond.
-  static Duration _duration(double microseconds) =>
-      Duration(microseconds: microseconds.ceil());
-}
-
-/// The state of one bucket, in microseconds on the clock of its limiter.
-final class _LocalBucket {
-  /// The theoretical arrival time of the next call.
-  double arrival = 0;
-
-  /// The end of the block, in the past when the bucket is not blocked.
-  double blockedUntil = 0;
-
-  /// The offences still remembered.
-  int strikes = 0;
-
-  /// When [strikes] are forgotten.
-  double forgottenAt = 0;
+  /// The decision of scribe that the [verdict] of the kit gives.
+  static RateDecision _decision(RateVerdict verdict) => switch (verdict) {
+    RateAllowed(:final remaining) => Allowed(remaining),
+    RateLimited(:final retryAfter) => Limited(retryAfter),
+  };
 }
