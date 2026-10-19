@@ -471,13 +471,14 @@ void main() {
       final padding = jpegBlock(0xFE, List.filled(60000, 0x41));
       final large = Uint8List.fromList([
         ..._cameraJpeg().sublist(0, 2),
-        ...padding,
-        ...padding,
+        for (var block = 0; block <= offLoopStripBytes ~/ 60000; block++)
+          ...padding,
         ..._cameraJpeg().sublist(2),
       ]);
 
       final cleaned = await withoutMetadata(FileType.jpeg, large);
 
+      expect(large.length, greaterThan(offLoopStripBytes));
       expect(cleaned, stripMetadata(FileType.jpeg, _cameraJpeg()));
     },
   );

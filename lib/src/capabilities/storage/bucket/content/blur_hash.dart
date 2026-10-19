@@ -27,28 +27,22 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// The base 83 alphabet of a blurhash, in the order of its digits.
-const String _alphabet =
-    r'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~';
+import 'package:engine/kit.dart' as kit;
 
 /// Whether [hash] is a well-formed blurhash, the preview a client sends
 /// with an image.
 ///
 /// Its first character gives the number of components, from 1 to 9 on each
 /// axis, which fixes its length at `4 + 2 × x × y` characters, every one
-/// from the base 83 alphabet.
+/// from the base 83 alphabet. The check is the one of the kit of
+/// `scribe/core` (`isValidBlurHash`), which a TypeScript server shares.
 ///
 /// The server does not compute it: decoding a 12-megapixel JPEG in Dart
 /// takes about 0.8 s of processor and 50 MB of memory per upload, where the
 /// phone that took the picture already has it decoded. The server only
 /// checks the text, so that what it stores is a preview and nothing else.
-bool isValidBlurHash(String hash) {
-  if (hash.length < 6) return false;
-  for (final character in hash.split('')) {
-    if (!_alphabet.contains(character)) return false;
-  }
-  final size = _alphabet.indexOf(hash[0]);
-  final x = size % 9 + 1;
-  final y = size ~/ 9 + 1;
-  return size < 81 && hash.length == 4 + 2 * x * y;
-}
+///
+/// ```dart
+/// isValidBlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'); // true
+/// ```
+bool isValidBlurHash(String hash) => kit.isValidBlurHash(hash);

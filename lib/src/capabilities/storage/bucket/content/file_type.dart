@@ -27,8 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:engine/kit.dart' as kit;
 
 /// The kinds of file a `BucketClient` accepts, with what each is served as and how
 /// its first bytes are checked.
@@ -40,6 +41,10 @@ import 'dart:typed_data';
 /// is short on purpose. SVG, HTML and JSON are not in it, because a browser
 /// runs or renders them: sent to a client that accepts [binary], they are
 /// served as `application/octet-stream`, to be downloaded.
+///
+/// The checks run in the kit of `scribe/core`, which names each kind as
+/// this enum names its values, `png`, `jpeg`, `heic`: a value renamed here
+/// must be renamed there.
 enum FileType {
   /// PNG, signature `89 50 4E 47 0D 0A 1A 0A`.
   png('image/png', ['png'], FileFamily.image),
@@ -142,109 +147,17 @@ enum FileType {
   }
 
   /// Whether [bytes] start the way this type does.
-  bool matches(Uint8List bytes) => switch (this) {
-    png => _starts(bytes, const [
-      0x89,
-      0x50,
-      0x4E,
-      0x47,
-      0x0D,
-      0x0A,
-      0x1A,
-      0x0A,
-    ]),
-    jpeg => _starts(bytes, const [0xFF, 0xD8, 0xFF]),
-    gif => _ascii(bytes, 0, 'GIF87a') || _ascii(bytes, 0, 'GIF89a'),
-    webp => _ascii(bytes, 0, 'RIFF') && _ascii(bytes, 8, 'WEBP'),
-    bmp => _ascii(bytes, 0, 'BM'),
-    ico => _starts(bytes, const [0x00, 0x00, 0x01, 0x00]),
-    tiff =>
-      _starts(bytes, const [0x49, 0x49, 0x2A, 0x00]) ||
-          _starts(bytes, const [0x4D, 0x4D, 0x00, 0x2A]),
-    avif => _brand(bytes, _avifBrands),
-    heic => _brand(bytes, _heifBrands),
-    mp4 =>
-      _ascii(bytes, 4, 'ftyp') &&
-          !_brand(bytes, {
-            ..._avifBrands,
-            ..._heifBrands,
-            ..._audioBrands,
-            'qt  ',
-          }),
-    mov => _brand(bytes, const {'qt  '}) || _quickTimeAtom(bytes),
-    webm => _starts(bytes, const [0x1A, 0x45, 0xDF, 0xA3]),
-    mp3 =>
-      _ascii(bytes, 0, 'ID3') ||
-          (bytes.length > 1 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0),
-    m4a => _brand(bytes, _audioBrands),
-    wav => _ascii(bytes, 0, 'RIFF') && _ascii(bytes, 8, 'WAVE'),
-    ogg => _ascii(bytes, 0, 'OggS'),
-    pdf => _ascii(bytes, 0, '%PDF-'),
-    text || csv => _isText(bytes),
-    zip =>
-      _starts(bytes, const [0x50, 0x4B, 0x03, 0x04]) ||
-          _starts(bytes, const [0x50, 0x4B, 0x05, 0x06]) ||
-          _starts(bytes, const [0x50, 0x4B, 0x07, 0x08]),
-    binary => true,
-  };
-
-  /// The `ftyp` brands of an AVIF image.
-  static const Set<String> _avifBrands = {'avif', 'avis'};
-
-  /// The `ftyp` brands of an HEIC or HEIF image.
-  static const Set<String> _heifBrands = {
-    'heic',
-    'heix',
-    'hevc',
-    'hevx',
-    'heim',
-    'heis',
-    'mif1',
-    'msf1',
-  };
-
-  /// The `ftyp` brands of an M4A sound.
-  static const Set<String> _audioBrands = {'M4A ', 'M4B ', 'M4P '};
-
-  /// Whether [bytes] start with [signature].
-  static bool _starts(Uint8List bytes, List<int> signature) {
-    if (bytes.length < signature.length) return false;
-    for (var index = 0; index < signature.length; index++) {
-      if (bytes[index] != signature[index]) return false;
-    }
-    return true;
-  }
-
-  /// Whether [bytes] hold the ASCII [text] at [offset].
-  static bool _ascii(Uint8List bytes, int offset, String text) =>
-      bytes.length >= offset + text.length &&
-      _starts(Uint8List.sublistView(bytes, offset), ascii.encode(text));
-
-  /// Whether [bytes] open an ISO media file whose major brand is one of
-  /// [brands].
-  static bool _brand(Uint8List bytes, Set<String> brands) =>
-      _ascii(bytes, 4, 'ftyp') &&
-      bytes.length >= 12 &&
-      brands.contains(latin1.decode(Uint8List.sublistView(bytes, 8, 12)));
-
-  /// Whether [bytes] open with one of the atoms an old QuickTime file
-  /// starts with, which has no `ftyp`.
-  static bool _quickTimeAtom(Uint8List bytes) =>
-      bytes.length >= 8 &&
-      const {'moov', 'mdat', 'wide', 'free', 'skip'}.contains(
-        latin1.decode(Uint8List.sublistView(bytes, 4, 8)),
-      );
-
-  /// Whether [bytes] are valid UTF-8 without a NUL byte.
-  static bool _isText(Uint8List bytes) {
-    if (bytes.contains(0)) return false;
-    try {
-      utf8.decode(bytes);
-      return true;
-    } on FormatException {
-      return false;
-    }
-  }
+  ///
+  /// The check is the one of the kit of `scribe/core` (`fileMatches`), so a
+  /// TypeScript server accepts the same files: only the first 12 bytes are
+  /// read, except for [text] and [csv], whose every byte must be UTF-8
+  /// without a NUL byte. An [mp4] is any ISO media file whose brand no
+  /// other type claims, and [binary] matches anything.
+  ///
+  /// ```dart
+  /// FileType.png.matches(Uint8List.fromList([0xFF, 0xD8, 0xFF])); // false
+  /// ```
+  bool matches(Uint8List bytes) => kit.fileMatches(name, bytes);
 }
 
 /// The family of a [FileType].
