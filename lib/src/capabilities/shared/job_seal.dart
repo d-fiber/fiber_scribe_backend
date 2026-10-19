@@ -28,11 +28,8 @@
 // in legal action.
 
 import 'dart:convert';
-import 'dart:math';
-import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
-import 'package:pointycastle/export.dart';
+import 'package:engine/kit.dart';
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 import 'package:scribe/src/types/models/json_model.dart';
@@ -52,7 +49,8 @@ import 'package:scribe/src/types/models/json_model.dart';
 /// it moves: they never reach the database nor the broker, and every
 /// instance holds them. Each key of the variable gives a key of its own,
 /// derived with HKDF-SHA256 under a label of the jobs, so a job and a
-/// column never share a key. The first key seals and every key opens, and
+/// column never share a key; the kit of `scribe/core` derives them and
+/// seals, so a TypeScript instance reads the same jobs. The first key seals and every key opens, and
 /// each sealed job names its key: a rotation puts the new key first and
 /// keeps the old one until the queues and their dead letters hold nothing
 /// it sealed.
@@ -77,8 +75,8 @@ import 'package:scribe/src/types/models/json_model.dart';
 /// seal.open(sealed, 'mail'); // throws a FormatException
 /// ```
 final class JobSeal {
-  /// A seal on [_keys], whose entry [_current] seals.
-  JobSeal._(this._keys, this._current);
+  /// A seal on [_cipher].
+  JobSeal._(this._cipher);
 
   /// The seal of the keys of `DATABASE_ENCRYPTION_KEYS`, read from the
   /// open `Environment`.
@@ -98,66 +96,32 @@ final class JobSeal {
   /// Throws a [ConfigurationError] naming the variable for a malformed
   /// entry, an identifier given twice, or a key that is not 32 bytes.
   factory JobSeal.parse(String spec) {
-    final keys = <String, Uint8List>{};
-    for (final entry in spec.split(',')) {
-      final separator = entry.indexOf(':');
-      final id = separator < 0 ? '' : entry.substring(0, separator).trim();
-      if (!_keyId.hasMatch(id) || keys.containsKey(id)) {
-        throw ConfigurationError.invalid(variable, 'id:base64 entries');
-      }
-      final List<int> key;
-      try {
-        key = base64.decode(entry.substring(separator + 1).trim());
-      } on FormatException {
-        throw ConfigurationError.invalid(variable, 'the key $id in base64');
-      }
-      if (key.length != 32) {
-        throw ConfigurationError.invalid(variable, 'the key $id of 32 bytes');
-      }
-      keys[id] = _derive(key);
+    try {
+      return JobSeal._(JobCipher.parse(spec));
+    } on KitFailure catch (failure) {
+      throw ConfigurationError.invalid(variable, failure.message);
     }
-    return JobSeal._(keys, keys.keys.first);
   }
 
   /// A seal on a random key that only this process holds.
   ///
   /// A job it seals opens on no other instance, so it serves a test or a
   /// server of one process, never a deployment of several instances.
-  factory JobSeal.ephemeral() => JobSeal._({
-    '_': Uint8List.fromList(List.generate(32, (_) => _random.nextInt(256))),
-  }, '_');
+  factory JobSeal.ephemeral() => JobSeal._(JobCipher.ephemeral());
 
   /// The variable the keys are read from.
   static const String variable = 'DATABASE_ENCRYPTION_KEYS';
 
-  /// The source of the keys of [JobSeal.ephemeral] and of the nonces,
-  /// secure since a nonce used twice under one key breaks AES-GCM.
-  static final Random _random = Random.secure();
-
-  /// The derived keys, 32 bytes each, by the identifier of the key of the
-  /// variable they come from.
-  final Map<String, Uint8List> _keys;
-
-  /// The identifier of the key that seals.
-  final String _current;
+  /// The derived keys, kept by the kit of `scribe/core`, which seals and
+  /// opens as it does for a TypeScript project.
+  final JobCipher _cipher;
 
   /// [plain] sealed for [purpose], the name of the queue it waits in:
   /// `<key>.<nonce, ciphertext and tag in base64url>`.
   ///
   /// [purpose] is the associated data, so a job copied from the queue of
   /// the SMS into that of the mail does not open.
-  String seal(String plain, String purpose) {
-    final nonce = Uint8List.fromList(
-      List.generate(12, (_) => _random.nextInt(256)),
-    );
-    final sealed = _cipher(
-      _keys[_current]!,
-      nonce,
-      purpose,
-      encrypt: true,
-    ).process(utf8.encode(plain));
-    return '$_current.${base64Url.encode([...nonce, ...sealed])}';
-  }
+  String seal(String plain, String purpose) => _cipher.seal(plain, purpose);
 
   /// The text [sealed] holds for [purpose].
   ///
@@ -165,25 +129,14 @@ final class JobSeal {
   /// not hold, and a [FormatException], which names neither the text nor
   /// the key, when it does not open otherwise: altered, sealed for another
   /// queue, or not sealed at all.
-  String open(String sealed, String purpose) {
-    final dot = sealed.indexOf('.');
-    final id = dot < 0 ? '' : sealed.substring(0, dot);
-    final key = _keys[id];
-    if (key == null && _keyId.hasMatch(id)) throw UnknownSealKey(purpose);
-    try {
-      final bytes = base64Url.decode(sealed.substring(dot + 1));
-      return utf8.decode(
-        _cipher(
-          key!,
-          Uint8List.sublistView(bytes, 0, 12),
-          purpose,
-          encrypt: false,
-        ).process(Uint8List.sublistView(bytes, 12)),
-      );
-    } on Object {
-      throw FormatException('A job of $purpose does not open.');
-    }
-  }
+  String open(String sealed, String purpose) =>
+      switch (_cipher.open(sealed, purpose)) {
+        OpenedJob(:final text) => text,
+        UnknownJobKey() => throw UnknownSealKey(purpose),
+        UnreadableJob() => throw FormatException(
+          'A job of $purpose does not open.',
+        ),
+      };
 
   /// [json] sealed for [purpose], as the one field `sealed` of the JSON
   /// the queue carries.
@@ -210,41 +163,6 @@ final class JobSeal {
     }
     return json;
   }
-
-  /// The key of the jobs derived from [key], a key of the variable, by
-  /// HKDF-SHA256 with the salt `scribe-job-seal` and the label
-  /// `sealed job v1`, one block of 32 bytes.
-  static Uint8List _derive(List<int> key) {
-    final pseudoRandom = Hmac(
-      sha256,
-      utf8.encode('scribe-job-seal'),
-    ).convert(key).bytes;
-    return Uint8List.fromList(
-      Hmac(
-        sha256,
-        pseudoRandom,
-      ).convert([...utf8.encode('sealed job v1'), 1]).bytes,
-    );
-  }
-
-  /// An AES-256-GCM cipher on [key] and [nonce], with a tag of 128 bits and
-  /// [purpose] as associated data, set to encrypt when [encrypt] and to
-  /// decrypt and check the tag otherwise.
-  static GCMBlockCipher _cipher(
-    Uint8List key,
-    Uint8List nonce,
-    String purpose, {
-    required bool encrypt,
-  }) => GCMBlockCipher(AESEngine())
-    ..init(
-      encrypt,
-      AEADParameters(
-        KeyParameter(key),
-        128,
-        nonce,
-        Uint8List.fromList(utf8.encode(purpose)),
-      ),
-    );
 }
 
 /// The refusal of a job sealed under a key the seal does not hold.
@@ -279,6 +197,3 @@ final class UnknownSealKey implements NotReadableYet {
       'UnknownSealKey: a job of $purpose is sealed under a key this '
       'instance does not hold.';
 }
-
-/// The identifier of a key, 1 to 16 letters, digits, `_` or `-`.
-final RegExp _keyId = RegExp(r'^[A-Za-z0-9_-]{1,16}$');

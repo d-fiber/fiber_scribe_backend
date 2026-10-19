@@ -27,11 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-import 'dart:typed_data';
-
+import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:pointycastle/export.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The key of the blind indexes of the searchable encrypted columns, read
@@ -45,7 +42,8 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// writing every searchable column again.
 ///
 /// There is one key of 32 bytes, or none, and [pgBlindIndex] throws without
-/// it.
+/// it. The kit of `scribe/core` keeps it and computes the index, as it does
+/// for a TypeScript project.
 ///
 /// The variable is set on the server, and `Postgres.open` hands it to
 /// [use]:
@@ -59,7 +57,7 @@ abstract final class SearchKey {
   static const String _variable = 'DATABASE_SEARCH_KEY';
 
   /// The key in use, or null when none is set.
-  static Uint8List? _key;
+  static SearchIndexKey? _key;
 
   /// Whether a key is set.
   static bool get configured => _key != null;
@@ -70,17 +68,12 @@ abstract final class SearchKey {
   /// base64.
   static void use(String? spec) {
     _key = null;
-    if (spec == null || spec.trim().isEmpty) return;
-    final Uint8List key;
+    if (spec == null) return;
     try {
-      key = base64.decode(spec.trim());
-    } on FormatException {
-      throw ConfigurationError.invalid(_variable, 'a key in base64');
+      _key = SearchIndexKey.parse(spec);
+    } on KitFailure catch (failure) {
+      throw ConfigurationError.invalid(_variable, failure.message);
     }
-    if (key.length != 32) {
-      throw ConfigurationError.invalid(_variable, 'a key of 32 bytes');
-    }
-    _key = key;
   }
 
   /// Forgets the key, for tests.
@@ -89,7 +82,8 @@ abstract final class SearchKey {
 }
 
 /// The blind index of [value] in the column [context], `table.column`: an
-/// HMAC-SHA256 under the search key, in URL-safe base64 without padding.
+/// HMAC-SHA256 under the search key of [context], a zero byte and [value],
+/// in URL-safe base64 without padding.
 ///
 /// Two equal values in one column give the same index, which an equality
 /// and a unique constraint read, and the same value in two columns gives
@@ -103,12 +97,5 @@ String pgBlindIndex(String value, String context) {
       'The column $context is searchable, and DATABASE_SEARCH_KEY is not set.',
     );
   }
-  final mac = HMac(SHA256Digest(), 64)..init(KeyParameter(key));
-  final input = Uint8List.fromList([
-    ...utf8.encode(context),
-    0,
-    ...utf8.encode(value),
-  ]);
-  final out = mac.process(input);
-  return base64Url.encode(out).replaceAll('=', '');
+  return key.index(value, context);
 }

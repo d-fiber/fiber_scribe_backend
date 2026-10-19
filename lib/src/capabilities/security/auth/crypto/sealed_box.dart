@@ -27,12 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-import 'dart:math';
-import 'dart:typed_data';
-
-import 'package:pointycastle/export.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
+import 'package:engine/kit.dart';
 
 /// A secret that `auth` must read back, kept in the database encrypted
 /// with AES-256-GCM under a key derived from the token secret.
@@ -44,6 +39,8 @@ import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
 /// row of another account does not open, and a copy of the table without
 /// `TOKEN_SECRET` gives nothing. The key comes from `TOKEN_SECRET`, which
 /// already travels with the data, so no key is added to the environment.
+/// The kit of `scribe/core` derives the key and seals, as it does for a
+/// TypeScript project.
 ///
 /// ```dart
 /// final box = SealedBox(settings.tokenSecret, 'totp v1');
@@ -52,58 +49,16 @@ import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
 /// ```
 final class SealedBox {
   /// A box keyed by [secret] for [purpose], whose key is derived from both.
-  SealedBox(String secret, String purpose)
-    : _key = Uint8List.fromList(deriveKey(secret, 'sealed $purpose'));
+  SealedBox(String secret, String purpose) : _box = SecretBox(secret, purpose);
 
-  /// The source of the nonces, secure since a nonce used twice under one
-  /// key breaks AES-GCM.
-  static final Random _random = Random.secure();
-
-  /// The AES-256 key.
-  final Uint8List _key;
+  /// The box of the kit, which holds the key.
+  final SecretBox _box;
 
   /// [plain] sealed for [context], in base64url: the nonce, the ciphertext
   /// and the tag.
-  String seal(List<int> plain, String context) {
-    final nonce = Uint8List.fromList(
-      List.generate(12, (_) => _random.nextInt(256)),
-    );
-    final sealed = _cipher(nonce, context, encrypt: true).process(
-      Uint8List.fromList(plain),
-    );
-    return base64Url.encode([...nonce, ...sealed]);
-  }
+  String seal(List<int> plain, String context) => _box.seal(plain, context);
 
   /// The bytes [sealed] holds for [context], or null when it does not open:
   /// altered, sealed for another context, or under another key.
-  List<int>? open(String sealed, String context) {
-    try {
-      final bytes = base64Url.decode(sealed);
-      if (bytes.length < 12 + 16) return null;
-      return _cipher(
-        Uint8List.sublistView(bytes, 0, 12),
-        context,
-        encrypt: false,
-      ).process(Uint8List.sublistView(bytes, 12));
-    } on Object {
-      return null;
-    }
-  }
-
-  /// An AES-256-GCM cipher on [nonce], with a tag of 128 bits and
-  /// [context] as associated data, set to encrypt when [encrypt].
-  GCMBlockCipher _cipher(
-    Uint8List nonce,
-    String context, {
-    required bool encrypt,
-  }) => GCMBlockCipher(AESEngine())
-    ..init(
-      encrypt,
-      AEADParameters(
-        KeyParameter(_key),
-        128,
-        nonce,
-        Uint8List.fromList(utf8.encode(context)),
-      ),
-    );
+  List<int>? open(String sealed, String context) => _box.open(sealed, context);
 }

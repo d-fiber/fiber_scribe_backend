@@ -39,6 +39,7 @@ library;
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 import 'package:scribe/src/http/auth/same_secret.dart';
 
 /// The SHA-256 of [text], in hexadecimal.
@@ -59,18 +60,14 @@ String hmacHex(String key, String text) =>
 /// access tokens and the chain of the refresh secrets. A key derived per
 /// purpose keeps them apart: a value made with one key is never accepted
 /// where the other is checked, and learning one derived key says nothing
-/// about the secret or the other keys.
+/// about the secret or the other keys. The kit of `scribe/core` derives it,
+/// so a TypeScript project derives the same key from the same secret.
 ///
 /// ```dart
 /// deriveKey(sessionSecret, 'access-token v1').length; // 32
 /// ```
-List<int> deriveKey(String secret, String purpose) {
-  final pseudoRandom = Hmac(
-    sha256,
-    utf8.encode('scribe-auth'),
-  ).convert(utf8.encode(secret)).bytes;
-  return Hmac(sha256, pseudoRandom).convert([...utf8.encode(purpose), 1]).bytes;
-}
+List<int> deriveKey(String secret, String purpose) =>
+    kit.deriveKey(secret, purpose);
 
 /// Whether the digest [presented] is [stored], compared in constant time.
 ///

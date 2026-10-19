@@ -27,12 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-import 'dart:math';
-import 'dart:typed_data';
-
+import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:pointycastle/export.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The keys that encrypt the columns declared `encrypted`, from
@@ -48,7 +44,9 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// first key encrypts and every key decrypts, so a key is rotated by putting
 /// a new one first and keeping the old one until no value it encrypted
 /// remains. Each stored value names its key, so a rotation needs no
-/// migration.
+/// migration. The keys are parsed and kept by the kit of `scribe/core`, the
+/// same code a TypeScript project encrypts with, so a value written by one
+/// reads on the other.
 ///
 /// The variable is set on the server, and `Postgres.open` hands it to
 /// [use]:
@@ -66,15 +64,11 @@ abstract final class ColumnKeys {
   /// The variable a wrong key is reported against.
   static const String _variable = 'DATABASE_ENCRYPTION_KEYS';
 
-  /// The keys in use, 32 bytes each, by identifier.
-  static final Map<String, Uint8List> _keys = {};
-
-  /// The identifier of the key that encrypts, the first of the variable, or
-  /// null when none is set.
-  static String? _current;
+  /// The keys in use, or null when none is set.
+  static ColumnCipher? _cipher;
 
   /// Whether keys were given.
-  static bool get configured => _current != null;
+  static bool get configured => _cipher != null;
 
   /// Uses the keys of [spec], `id:base64,id:base64`, or none when null or
   /// empty.
@@ -87,48 +81,17 @@ abstract final class ColumnKeys {
   static void use(String? spec) {
     reset();
     if (spec == null || spec.trim().isEmpty) return;
-    for (final entry in spec.split(',')) {
-      final separator = entry.indexOf(':');
-      final id = separator < 0 ? '' : entry.substring(0, separator).trim();
-      if (!_keyId.hasMatch(id)) {
-        throw ConfigurationError.invalid(_variable, 'id:base64 entries');
-      }
-      final Uint8List key;
-      try {
-        key = base64.decode(entry.substring(separator + 1).trim());
-      } on FormatException {
-        throw ConfigurationError.invalid(_variable, 'the key $id in base64');
-      }
-      if (key.length != 32) {
-        throw ConfigurationError.invalid(_variable, 'the key $id of 32 bytes');
-      }
-      if (_keys.containsKey(id)) {
-        throw ConfigurationError.invalid(_variable, 'the key $id given once');
-      }
-      _keys[id] = key;
-      _current ??= id;
+    try {
+      _cipher = ColumnCipher.parse(spec);
+    } on KitFailure catch (failure) {
+      throw ConfigurationError.invalid(_variable, failure.message);
     }
   }
 
   /// Forgets the keys, for tests.
   @visibleForTesting
-  static void reset() {
-    _keys.clear();
-    _current = null;
-  }
+  static void reset() => _cipher = null;
 }
-
-/// The identifier of a key, 1 to 16 letters, digits, `_` or `-`, which
-/// every encrypted value names.
-final RegExp _keyId = RegExp(r'^[A-Za-z0-9_-]{1,16}$');
-
-/// The start of every encrypted value, which names the format of what
-/// follows, so that a later format can be told apart from this one.
-const String _prefix = 'fiber1.';
-
-/// The source of the nonces, secure since a nonce used twice under one key
-/// breaks AES-GCM.
-final Random _random = Random.secure();
 
 /// [value] encrypted for the column [context], `table.column`, as the text
 /// stored in the database: `fiber1.<key>.<nonce, ciphertext and tag>`.
@@ -142,23 +105,14 @@ final Random _random = Random.secure();
 ///
 /// Throws a [StateError] when no key is configured.
 String pgEncrypt(String value, String context) {
-  final id = ColumnKeys._current;
-  if (id == null) {
+  final stored = ColumnKeys._cipher?.encrypt(value, context);
+  if (stored == null) {
     throw StateError(
       'The column $context is encrypted, and DATABASE_ENCRYPTION_KEYS is not '
       'set.',
     );
   }
-  final nonce = Uint8List.fromList(
-    List.generate(12, (_) => _random.nextInt(256)),
-  );
-  final sealed = _cipher(
-    ColumnKeys._keys[id]!,
-    nonce,
-    context,
-    encrypt: true,
-  ).process(utf8.encode(value));
-  return '$_prefix$id.${base64Url.encode([...nonce, ...sealed])}';
+  return stored;
 }
 
 /// The value of the column [context] that [stored] holds, decrypted.
@@ -183,53 +137,23 @@ String pgEncrypt(String value, String context) {
 /// ```
 String pgDecrypt(Object? stored, String context) {
   final text = stored! as String;
-  final dot = text.startsWith(_prefix) ? text.indexOf('.', _prefix.length) : -1;
-  final id = dot < 0 ? '' : text.substring(_prefix.length, dot);
-  if (!_keyId.hasMatch(id)) {
-    throw StateError(
+  return switch ((ColumnKeys._cipher ?? _noKeys).decrypt(text, context)) {
+    DecryptedColumn(:final value) => value,
+    NotEncryptedColumn() => throw StateError(
       'A value of $context is not encrypted: it was written into the '
       'database without the keys.',
-    );
-  }
-  final key = ColumnKeys._keys[id];
-  if (key == null) {
-    throw StateError(
+    ),
+    UnknownColumnKey(:final id) => throw StateError(
       'A value of $context was encrypted with the key $id, which is not in '
       'DATABASE_ENCRYPTION_KEYS.',
-    );
-  }
-  try {
-    final bytes = base64Url.decode(text.substring(dot + 1));
-    final plain = _cipher(
-      key,
-      Uint8List.sublistView(bytes, 0, 12),
-      context,
-      encrypt: false,
-    ).process(Uint8List.sublistView(bytes, 12));
-    return utf8.decode(plain);
-  } on Object {
-    throw StateError(
+    ),
+    AlteredColumn() => throw StateError(
       'A value of $context does not decrypt: it was altered, or written for '
       'another column.',
-    );
-  }
+    ),
+  };
 }
 
-/// An AES-256-GCM cipher on [key] and [nonce], with a tag of 128 bits and
-/// [context] as associated data, set to encrypt when [encrypt] and to
-/// decrypt and check the tag otherwise.
-GCMBlockCipher _cipher(
-  Uint8List key,
-  Uint8List nonce,
-  String context, {
-  required bool encrypt,
-}) => GCMBlockCipher(AESEngine())
-  ..init(
-    encrypt,
-    AEADParameters(
-      KeyParameter(key),
-      128,
-      nonce,
-      Uint8List.fromList(utf8.encode(context)),
-    ),
-  );
+/// A cipher without keys, which reads a stored value without decrypting
+/// it, so that [pgDecrypt] names what it found when no key is set.
+final ColumnCipher _noKeys = ColumnCipher.parse('');
