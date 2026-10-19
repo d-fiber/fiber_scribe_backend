@@ -35,7 +35,6 @@ import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/http/web_socket/route_socket.dart';
-import 'package:shelf/shelf.dart' as shelf;
 
 /// A handler that upgrades a request to a WebSocket and hands the
 /// [RouteSocket] to [onConnection].
@@ -214,7 +213,7 @@ bool _anyOrigin(ServedOrigin served, String origin) => true;
 ///
 /// It holds the handshake both [webSocketHandler] and
 /// [subscriptionUpgrade] answer with, which [webSocketHandler] describes.
-/// Once the socket is open, it throws a [shelf.HijackException], so that
+/// Once the socket is open, it throws a [WebSocketAccepted], so that
 /// the middleware above knows the request answered itself.
 Handler _upgrader(
   void Function(RouteSocket socket) onConnection, {
@@ -281,7 +280,7 @@ Handler _upgrader(
       );
     }
     onConnection(engineRouteSocket(socket, protocol));
-    throw const shelf.HijackException();
+    throw const WebSocketAccepted();
   };
 }
 

@@ -211,8 +211,8 @@ This can happen if $R was not provided to the request context:
   /// A parameter is one segment of the path, and the value keeps it so: a
   /// `%2F` stays `%2F` rather than becoming a slash, and `..%2F` or `%00`
   /// cannot turn into a path or a NUL in a route that builds a file name
-  /// or a storage key from it, as `shelf_router` gives it. A route that needs the text, a name with a space or an
-  /// accent, decodes it with `Uri.decodeComponent` and checks what it gets.
+  /// or a storage key from it. A route that needs the text, a name with a
+  /// space or an accent, decodes it with `Uri.decodeComponent` and checks what it gets.
   ///
   /// The name of a route file says which parameters exist, so asking for
   /// another one is a mistake in the route: it throws a [StateError] that

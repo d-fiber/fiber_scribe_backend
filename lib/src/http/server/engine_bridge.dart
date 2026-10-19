@@ -86,20 +86,7 @@ final class _EngineSource extends _RequestSource {
   Uri get requestedUri => _requestedUri;
 
   @override
-  String get handlerPath => '/';
-
-  /// The version of HTTP the request came with, `1.0`, `1.1` or `2`.
-  @override
-  String get protocolVersion {
-    final version = exchange.head.version;
-    return version.startsWith('HTTP/') ? version.substring(5) : version;
-  }
-
-  @override
   Map<String, String> get headers => _headers.single;
-
-  @override
-  Map<String, List<String>> get headersAll => _headers;
 
   @override
   int? get contentLength {
@@ -132,9 +119,6 @@ final class _EngineSource extends _RequestSource {
 
   @override
   Stream<List<int>> read() => _replaced?.read() ?? _shared.read();
-
-  @override
-  Completer<String>? get keptText => null;
 
   @override
   HttpConnectionInfo get connectionInfo => _connection;
@@ -284,7 +268,7 @@ final class _EngineConnection implements HttpConnectionInfo {
 }
 
 /// The request the engine handed over for [request], or null for a request
-/// built in memory or by shelf code.
+/// built in memory.
 ///
 /// The WebSocket upgrade of scribe accepts a socket through it.
 ///

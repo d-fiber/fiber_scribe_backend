@@ -35,9 +35,7 @@ part of '../runtime.dart';
 ///
 /// It is immutable and shared: a route, a mount or a [RequestContext.provide]
 /// makes a new state that points at the old one, instead of copying a map
-/// several times per request. The state only enters the shelf context when
-/// a request crosses into shelf code (`_stashed`), and comes back out with
-/// `_stateOf`.
+/// several times per request.
 final class _ContextState {
   /// The state of the given parts.
   const _ContextState({

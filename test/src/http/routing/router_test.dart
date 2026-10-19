@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'package:scribe/scribe.dart';
-import 'package:shelf/shelf.dart' as shelf;
 import 'package:test/test.dart';
 
 import '../../support/serving.dart';
@@ -396,7 +395,7 @@ void main() {
       expect(reply.body, 'a?b=c');
     });
 
-    test('keeps a body read above for the routes below, past shelf', () async {
+    test('keeps a body read above for the routes below a mount', () async {
       final items = Router()
         ..post('/<id>', (RequestContext context, String id) async {
           return Response(body: '$id ${await context.request.body()}');
@@ -408,7 +407,10 @@ void main() {
       final app = Router()
         ..mount(
           '/items',
-          items.call.use(fromShelfMiddleware((inner) => inner)),
+          items.call.use(
+            (inner) =>
+                (context) => inner(context),
+          ),
         );
 
       final reply = await send(
@@ -419,23 +421,6 @@ void main() {
       );
 
       expect(reply.body, '7 sent');
-    });
-
-    test('hands shelf code the request as the mount left it', () async {
-      final api = fromShelfHandler(
-        (request) => shelf.Response.ok(
-          '${request.handlerPath} ${request.url} '
-          '${request.context['shelf_router/params']}',
-        ),
-      );
-      final app = Router()
-        ..mount('/api/<version>', (RequestContext context, String version) {
-          return api(context);
-        });
-
-      final reply = await send(app.call, 'GET', '/api/v1/x/y?z=1');
-
-      expect(reply.body, '/api/v1/ x/y?z=1 {version: v1, __path: x/y}');
     });
 
     test(

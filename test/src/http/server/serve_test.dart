@@ -32,8 +32,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:scribe/scribe.dart';
+import 'package:scribe/src/http/web_socket/route_socket.dart';
 import 'package:scribe/testing.dart';
-import 'package:shelf/shelf.dart' as shelf;
 import 'package:test/test.dart';
 
 import '../../support/serving.dart';
@@ -412,7 +412,7 @@ void main() {
       'opening a socket',
       () async {
         final server = await serve(
-          (context) => throw const shelf.HijackException(),
+          (context) => throw const WebSocketAccepted(),
           InternetAddress.loopbackIPv4,
           0,
         );
@@ -494,28 +494,6 @@ void main() {
 
       expect(reply.body, InternetAddress.loopbackIPv4.address);
     });
-
-    test(
-      'answers a handler built from shelf, through a scribe middleware',
-      () async {
-        final handler =
-            fromShelfHandler(
-              (request) => shelf.Response.ok('shelf ${request.url}'),
-            ).use(
-              fromShelfMiddleware(
-                (inner) => (request) async {
-                  final response = await inner(request);
-                  return response.change(headers: {'x-from': 'shelf'});
-                },
-              ),
-            );
-
-        final reply = await send(handler, 'GET', '/a');
-
-        expect(reply.body, 'shelf a');
-        expect(reply.headers['x-from'], 'shelf');
-      },
-    );
 
     test('requestLogger writes one line per request', () async {
       final lines = <String>[];

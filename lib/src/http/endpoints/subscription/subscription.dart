@@ -473,7 +473,7 @@ abstract class Subscription extends Endpoint<void> {
       final refused = await upgrade(context);
       _OpenSockets.give(caller);
       return refused;
-    } on shelf.HijackException {
+    } on WebSocketAccepted {
       rethrow;
     } on Object {
       _OpenSockets.give(caller);

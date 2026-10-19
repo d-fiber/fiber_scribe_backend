@@ -40,9 +40,8 @@ part of '../runtime.dart';
 /// other line, so a platform that reads the log as JSON reads them too,
 /// and they carry the identifier of the request and its trace when the
 /// middleware runs inside `requestScope()`. With [logger], they go to it
-/// instead, in the text format of shelf's `logRequests`, with `true` as
-/// second argument for a request whose handler threw, so a logger written
-/// for shelf fits as it is.
+/// instead as lines of text ([_Access.textLine]), with `true` as second
+/// argument for a request whose handler threw.
 ///
 /// A query often carries a secret a client cannot put in a header, the
 /// token of a WebSocket a browser opens say, so the value of every pair
@@ -64,7 +63,7 @@ Middleware requestLogger({
 }) {
   final record = logger == null
       ? _logAccess
-      : (_Access access) => logger(access.shelfLine, access.error != null);
+      : (_Access access) => logger(access.textLine, access.error != null);
   return (handler) => (context) async {
     final startTime = DateTime.now();
     final watch = Stopwatch()..start();
@@ -72,7 +71,7 @@ Middleware requestLogger({
     final Response response;
     try {
       response = await handler(context);
-    } on shelf.HijackException {
+    } on WebSocketAccepted {
       rethrow;
     } on Object catch (error, stack) {
       record(
@@ -143,10 +142,11 @@ final class _Access {
     return '${uri.path}?${Redaction.redactText(query)}';
   }
 
-  /// This request in the text format of shelf's `logRequests`, masked:
-  /// the arrival, the time taken, the method, the status and [path], or,
-  /// for a failure, the error and its stack after them.
-  String get shelfLine {
+  /// This request as a line of text, masked: the arrival, the time taken
+  /// padded to 15 characters, the method padded to 7, the status in
+  /// brackets and [path], or, for a failure, the arrival, the time, the
+  /// method and [path] separated by tabs, then the error and its stack.
+  String get textLine {
     if (error != null) {
       return Redaction.redactText(
         '$startTime\t$elapsed\t$method\t$path\n$error\n$stackTrace',

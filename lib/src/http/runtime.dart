@@ -31,10 +31,8 @@
 ///
 /// A request and a response hold what they carry in representations of
 /// scribe's own, private, so a project writes its routes against scribe
-/// alone, whatever writes the messages: the engine of `scribe/core/`
-/// serves them, shelf code a route calls through `fromShelfHandler` reads
-/// them, and only the boundary with each (`server/serve.dart`,
-/// `server/shelf_bridge.dart`, `server/engine_bridge.dart`,
+/// alone: the engine of `scribe/core/` serves them, and only the boundary
+/// with it (`server/serve.dart`, `server/engine_bridge.dart`,
 /// `server/engine_serve.dart`) touches it. The parts share those private
 /// fields, which is why they form a single library: a router rewrites the
 /// path of a request, a cascade reads the status of a response, and
@@ -81,7 +79,6 @@ import 'package:scribe/src/types/pagination/cursor_page.dart';
 import 'package:scribe/src/types/scope/caller.dart';
 import 'package:scribe/src/types/scope/request_scope.dart';
 import 'package:scribe/src/types/scope/system.dart';
-import 'package:shelf/shelf.dart' as shelf;
 
 part 'context/context.dart';
 part 'context/context_state.dart';
@@ -115,19 +112,6 @@ part 'routing/router.dart';
 part 'server/engine_bridge.dart';
 part 'server/engine_serve.dart';
 part 'server/serve.dart';
-part 'server/shelf_bridge.dart';
-
-/// The key of the shelf context under which the route parameters are put
-/// when a request crosses into shelf code.
-///
-/// It is the key `package:shelf_router` uses, so a shelf middleware that
-/// reads route parameters finds them when it runs inside a scribe router.
-const _routeParamsKey = 'shelf_router/params';
-
-/// The key of the shelf response context that marks [Router.routeNotFound]
-/// and every copy of it while the response goes through shelf code, so an
-/// enclosing router still tries its next route once it comes back.
-const _routeNotFoundKey = 'scribe/routeNotFound';
 
 /// The parameters of a request no router matched, shared so reading them
 /// allocates nothing.

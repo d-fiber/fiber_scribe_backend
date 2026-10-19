@@ -111,14 +111,19 @@ void main() {
       expect((await send(wrapped, 'GET', '/')).body, 'first second');
     });
 
-    test('a provided value crosses a shelf middleware and a cascade', () async {
+    test('a provided value crosses a middleware and a cascade', () async {
       Response handler(RequestContext context) {
         return Response(body: context.read<String>());
       }
 
       final cascade = Cascade()
           .add((context) => Response(statusCode: 404))
-          .add(handler.use(fromShelfMiddleware((inner) => inner)))
+          .add(
+            handler.use(
+              (inner) =>
+                  (context) => inner(context),
+            ),
+          )
           .handler;
       final wrapped = cascade.use(provider<String>((context) => 'kept'));
 

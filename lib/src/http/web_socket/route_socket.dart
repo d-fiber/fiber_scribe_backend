@@ -136,3 +136,27 @@ final class RouteSocket {
 @internal
 RouteSocket engineRouteSocket(engine.EngineSocket socket, String? protocol) =>
     RouteSocket._(socket, protocol);
+
+/// What the upgrade of a WebSocket throws once the engine accepted its
+/// socket, so that the middleware above the route knows the request
+/// answered itself and sends nothing.
+///
+/// A request that opened a socket has no response to return, and a
+/// response would be sent on a connection the socket now carries. Each
+/// middleware that wraps the answer of a route, `requestScope()`,
+/// `requestLogger()`, a `Subscription`, lets it through untouched, and the
+/// server sends nothing for it; one thrown by a request that accepted no
+/// socket is answered 500.
+///
+/// ```dart
+/// try {
+///   return await handler(context);
+/// } on WebSocketAccepted {
+///   rethrow;
+/// }
+/// ```
+@internal
+final class WebSocketAccepted implements Exception {
+  /// The signal of a socket accepted.
+  const WebSocketAccepted();
+}

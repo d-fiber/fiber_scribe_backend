@@ -32,14 +32,14 @@ part of '../runtime.dart';
 /// What a [Request] reads of the message a client sent: its method, the
 /// URL it asked for, its headers, its body and the connection it came on.
 ///
-/// The request a route reads is the same whatever received it, so where
-/// the message lives is this class's business alone: a request built in
+/// The request a route reads is the same whatever built it, so where the
+/// message lives is this class's business alone: a request built in
 /// memory, by a test or by [Request.copyWith], holds it here
-/// ([_MemorySource]), and one the server received reads it from what the
-/// server handed over ([_ShelfSource], from shelf_io). A source written
-/// for another server gives the same members from its own head and body:
-/// the headers by a name whose case does not matter, each with all its
-/// values, the cookies a client sent over HTTP/2 in several fields joined
+/// ([_MemorySource]), and one the engine received reads it from what the
+/// engine handed over (`_EngineSource`). Each source gives the same
+/// members from its own head and body: the headers by a name whose case
+/// does not matter, the values of a repeated one joined by commas, the
+/// cookies a client sent over HTTP/2 in several fields joined
 /// by `; ` into one, as a single field would carry them; the body as a
 /// stream read once, with its declared length; and the address of the
 /// peer.
@@ -50,7 +50,6 @@ part of '../runtime.dart';
 ///
 /// ```dart
 /// final source = _MemorySource('GET', Uri.parse('http://localhost/a'));
-/// source.handlerPath; // /
 /// source.carriesBody; // false
 /// ```
 sealed class _RequestSource {
@@ -63,21 +62,9 @@ sealed class _RequestSource {
   /// The whole URL the client asked for, scheme and host included.
   Uri get requestedUri;
 
-  /// The part of [requestedUri]'s path that whatever handed the request
-  /// over already took, `/` when it took none: shelf code that changed its
-  /// path before it handed the request to scribe.
-  String get handlerPath;
-
-  /// The version of HTTP the request came with, such as `1.1`.
-  String get protocolVersion;
-
   /// The headers, by a name whose case does not matter, the values of a
   /// repeated one joined by commas.
   Map<String, String> get headers;
-
-  /// The headers, by a name whose case does not matter, each with all its
-  /// values.
-  Map<String, List<String>> get headersAll;
 
   /// The length the request declares for its body, or null when it
   /// declares none, as a chunked body does.
@@ -87,18 +74,13 @@ sealed class _RequestSource {
   /// a chunked body, whose length is only known once it is read.
   bool get carriesBody;
 
-  /// Whether the body was handed out already, by [read] or by the code
-  /// the request came from.
+  /// Whether the body was handed out already, by [read].
   bool get bodyTaken;
 
   /// The body, as its bytes arrive.
   ///
   /// Throws a [StateError] when it was handed out already.
   Stream<List<int>> read();
-
-  /// The text of the body that code which held the request before scribe
-  /// read and kept, or null.
-  Completer<String>? get keptText;
 
   /// The connection the request arrived on, or null for a request no
   /// server received.
@@ -113,10 +95,10 @@ sealed class _RequestSource {
 /// A request held in memory: the source of a [Request] built by a
 /// constructor, by a test or by [Request.copyWith].
 ///
-/// It checks what shelf checked of a request it built: a method that is
-/// not empty, an absolute URL without a fragment and whose path and query
-/// parse, so a test that builds a request it could not have received
-/// learns it at once.
+/// It checks what a server would have read: a method that is not empty,
+/// an absolute URL without a fragment and whose path and query parse, so a
+/// test that builds a request it could not have received learns it at
+/// once.
 final class _MemorySource extends _RequestSource {
   /// The request sent with [method] to [requestedUri], with [headers] and
   /// [body], a text encoded with [encoding], bytes or a stream.
@@ -156,16 +138,7 @@ final class _MemorySource extends _RequestSource {
   final _Body _body;
 
   @override
-  String get handlerPath => '/';
-
-  @override
-  String get protocolVersion => '1.1';
-
-  @override
   Map<String, String> get headers => _headers.single;
-
-  @override
-  Map<String, List<String>> get headersAll => _headers;
 
   @override
   int? get contentLength {
@@ -185,9 +158,6 @@ final class _MemorySource extends _RequestSource {
 
   @override
   Stream<List<int>> read() => _body.read();
-
-  @override
-  Completer<String>? get keptText => null;
 
   @override
   HttpConnectionInfo? get connectionInfo => null;

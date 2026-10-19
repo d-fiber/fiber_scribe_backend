@@ -29,12 +29,12 @@
 
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
+import 'package:scribe/src/http/web_socket/route_socket.dart';
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/process/logging/trace_context.dart';
 import 'package:scribe/src/types/errors/refusal.dart';
 import 'package:scribe/src/types/scope/request_scope.dart';
 import 'package:scribe/src/types/values/identifier.dart';
-import 'package:shelf/shelf.dart' show HijackException;
 
 /// The middleware that runs each request inside its own [RequestScope].
 ///
@@ -115,7 +115,7 @@ Middleware requestScope() {
       () => RequestScope.run(scope, () async {
         try {
           return await handler(context);
-        } on HijackException {
+        } on WebSocketAccepted {
           rethrow;
         } on Refusal catch (refusal) {
           return Failure(refusal).toResponse();

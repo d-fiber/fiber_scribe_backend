@@ -46,7 +46,7 @@ const _fallbackRoute = 0xFFFFFFFF;
 ///
 /// A request that opens a WebSocket goes to its handler as any other: the
 /// upgrade of scribe accepts the socket the engine checked and throws a
-/// [shelf.HijackException], after which the request is answered already.
+/// [WebSocketAccepted], after which the request is answered already.
 ///
 /// ```dart
 /// final dispatch = EngineDispatch([(context) => Response(body: 'hi')]);
@@ -144,7 +144,7 @@ final class EngineDispatch {
   /// carries, the 500 of [failedRequest] when it throws, or null when the
   /// request answered itself.
   ///
-  /// A [shelf.HijackException] says the request answered itself, a socket
+  /// A [WebSocketAccepted] says the request answered itself, a socket
   /// accepted, and nothing more is to be sent. One thrown by a handler that
   /// answered nothing is answered 500 through [failedRequest].
   static Future<Response?> _answer(
@@ -156,7 +156,7 @@ final class EngineDispatch {
       return await handler(
         RequestContext._sharing(request, const _ContextState()),
       );
-    } on shelf.HijackException catch (error, stackTrace) {
+    } on WebSocketAccepted catch (error, stackTrace) {
       if (exchange.answered) return null;
       return failedRequest(request, error, stackTrace);
     } on Object catch (error, stackTrace) {

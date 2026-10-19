@@ -65,21 +65,15 @@ class Response with _MessageBody implements Result<Never> {
 
   /// A response whose [body] is sent as its chunks arrive.
   ///
-  /// The server buffers what it writes unless [bufferOutput] is false, in
-  /// which case each chunk goes out at once: what a server-sent event or a
-  /// progress stream needs, and what costs a system call per chunk when
-  /// the chunks are small.
+  /// The engine writes each chunk as soon as it has room for it, so a
+  /// server-sent event or a progress stream reaches the client as it is
+  /// written, and a client that reads slowly holds the stream back rather
+  /// than the memory of the server.
   Response.stream({
     int statusCode = 200,
     Stream<List<int>>? body,
     Map<String, Object>? headers,
-    bool bufferOutput = true,
-  }) : this._(
-         statusCode,
-         _Body(body),
-         _expandedHeaders(headers),
-         bufferOutput: bufferOutput,
-       );
+  }) : this._(statusCode, _Body(body), _expandedHeaders(headers));
 
   /// A response with the bytes of [body].
   Response.bytes({
@@ -118,25 +112,18 @@ class Response with _MessageBody implements Result<Never> {
        );
 
   /// A response of [statusCode] with [body] and [headers], completed with
-  /// what the body tells of itself ([_framed]), written at once unless
-  /// [_bufferOutput] is false.
+  /// what the body tells of itself ([_framed]).
   ///
-  /// [_routeNotFound] marks [Router.routeNotFound] and its copies, and
-  /// [_shelfContext] holds what a response built by shelf code carried for
-  /// shelf_io, handed back to it as it was. Throws an [ArgumentError] for a
-  /// status under 100.
+  /// [_routeNotFound] marks [Router.routeNotFound] and its copies. Throws an
+  /// [ArgumentError] for a status under 100.
   Response._(
     this.statusCode,
     _Body body,
     Map<String, List<String>>? headers, {
-    bool bufferOutput = true,
     bool routeNotFound = false,
-    Map<String, Object> shelfContext = const {},
   }) : _body = body,
        _headers = _framed(headers, body),
-       _bufferOutput = bufferOutput,
-       _routeNotFound = routeNotFound,
-       _shelfContext = shelfContext {
+       _routeNotFound = routeNotFound {
     if (statusCode < 100) {
       throw ArgumentError('Invalid status code: $statusCode.');
     }
@@ -174,12 +161,6 @@ class Response with _MessageBody implements Result<Never> {
   @override
   Response toResponse() => this;
 
-  /// The key of the shelf response context that shelf_io reads to decide
-  /// whether to buffer what it writes, set in [context] when
-  /// [Response.stream] was told not to buffer.
-  @visibleForTesting
-  static const shelfBufferOutputContextKey = 'shelf.io.buffer_output';
-
   /// The body of this response, read once.
   final _Body _body;
 
@@ -187,18 +168,9 @@ class Response with _MessageBody implements Result<Never> {
   /// knows it.
   final _Headers _headers;
 
-  /// Whether the server may buffer what it writes of the body, false for a
-  /// stream whose chunks must go out as they come.
-  final bool _bufferOutput;
-
   /// Whether this response is [Router.routeNotFound] or a copy of it, which
   /// an enclosing router answers by trying its next route.
   final bool _routeNotFound;
-
-  /// What a response built by shelf code carried in its context for
-  /// shelf_io, handed back to shelf as it was; empty for a response scribe
-  /// built.
-  final Map<String, Object> _shelfContext;
 
   /// The text [body] read and keeps, null before the first read; a copy
   /// with the same body keeps it too.
@@ -232,15 +204,6 @@ class Response with _MessageBody implements Result<Never> {
   @override
   Map<String, String> get headers => _headers.single;
 
-  /// What this response asks of a shelf server: [shelfBufferOutputContextKey]
-  /// set to false for a stream that must not be buffered, and what shelf
-  /// code that built it attached. It cannot be modified.
-  @visibleForTesting
-  Map<String, Object> get context => UnmodifiableMapView({
-    ..._shelfContext,
-    if (!_bufferOutput) shelfBufferOutputContextKey: false,
-  });
-
   /// A copy of this response with [headers] added or replaced, or another
   /// [body]. A header set to null is removed, whatever the case of its
   /// name.
@@ -254,9 +217,7 @@ class Response with _MessageBody implements Result<Never> {
       statusCode,
       body == null ? _body : _Body(body),
       _changedHeaders(_headers, headers),
-      bufferOutput: _bufferOutput,
       routeNotFound: _routeNotFound,
-      shelfContext: _shelfContext,
     );
     if (body == null) copy._keptText = _keptText;
     return copy;
@@ -268,9 +229,7 @@ class Response with _MessageBody implements Result<Never> {
     statusCode,
     _Body.unannounced(),
     _headers,
-    bufferOutput: _bufferOutput,
     routeNotFound: _routeNotFound,
-    shelfContext: _shelfContext,
   );
 
   /// Whether [headers] set a content type, whatever the case of its name.

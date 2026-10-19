@@ -166,12 +166,12 @@ class Request with _MessageBody {
   final Map<String, String> _params;
 
   /// The part of the requested path the mounts above this request took,
-  /// written as shelf writes a handler path, such as `/users/` or
-  /// `/users`, or null when it is the one of [_source].
+  /// with a slash at its end unless it is the whole path, such as
+  /// `/users/` or `/users`, or null when no mount took any.
   ///
   /// A mount does not build a request of its own, which would copy the
-  /// headers of the source: it notes the path here, and [url],
-  /// [_routingPath] and the request shelf code receives read it.
+  /// headers of the source: it notes the path here, and [url] and
+  /// [_routingPath] read it.
   final String? _handlerPath;
 
   /// The [url] of this request, kept once read.
@@ -182,13 +182,12 @@ class Request with _MessageBody {
 
   /// The text [body] read and keeps, null before the first read.
   ///
-  /// The requests a router derives from this one carry it, and so does the
-  /// request shelf code receives (`_shelfRequestOf`), so that shelf code
-  /// which hands the request back to scribe leaves it readable.
+  /// The requests a router derives from this one carry it, so a body a
+  /// middleware read stays readable for the route below.
   Completer<String>? _keptText;
 
   @override
-  Completer<String>? get _kept => _keptText ?? _source.keptText;
+  Completer<String>? get _kept => _keptText;
 
   /// The largest body a read of a request may take before an endpoint
   /// sets its own bound, 16 MiB unless a project changes it.
@@ -292,7 +291,7 @@ class Request with _MessageBody {
     final requested = _source.requestedUri;
     return _url ??= Uri(
       path: requested.path.substring(
-        (_handlerPath ?? _source.handlerPath).length,
+        (_handlerPath ?? '/').length,
       ),
       query: requested.query,
     );
@@ -311,7 +310,7 @@ class Request with _MessageBody {
   /// ```
   String get _routingPath {
     final path = _source.requestedUri.path;
-    final handlerPath = _handlerPath ?? _source.handlerPath;
+    final handlerPath = _handlerPath ?? '/';
     if (handlerPath.length >= path.length) return '/';
     return path.substring(handlerPath.length - 1);
   }
@@ -336,9 +335,8 @@ class Request with _MessageBody {
   /// This request inside a mount that took the requested path up to
   /// [length], with [params] as the parameters of its pattern.
   ///
-  /// The handler path follows the rule of shelf: it ends with a slash
-  /// unless it is the whole requested path. The text [body] kept goes
-  /// along.
+  /// The part taken ends with a slash unless it is the whole requested
+  /// path. The text [body] kept goes along.
   Request _mountedAt(int length, Map<String, String> params) {
     final path = _source.requestedUri.path;
     return Request._(
@@ -418,7 +416,7 @@ class Request with _MessageBody {
     String? path,
     Object? body,
   }) {
-    final handlerPath = _handlerPath ?? _source.handlerPath;
+    final handlerPath = _handlerPath ?? '/';
     final copy = Request._(
       headers == null && body == null
           ? _source

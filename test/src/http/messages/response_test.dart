@@ -156,20 +156,6 @@ void main() {
       );
     });
 
-    test('stream asks the server not to buffer only when told to', () {
-      expect(
-        Response.stream(body: const Stream.empty()).context,
-        isNot(contains(Response.shelfBufferOutputContextKey)),
-      );
-      expect(
-        Response.stream(
-          body: const Stream.empty(),
-          bufferOutput: false,
-        ).context[Response.shelfBufferOutputContextKey],
-        false,
-      );
-    });
-
     test('movedPermanently answers 301 with the location', () async {
       final response = Response.movedPermanently(
         location: '/new',

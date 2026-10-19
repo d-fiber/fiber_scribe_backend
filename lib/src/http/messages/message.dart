@@ -177,16 +177,16 @@ String _bodyText(List<int> bytes, Map<String, String> headers) {
 /// The body of an HTTP message, which a [Request] and a [Response] read the
 /// same way.
 ///
-/// A shelf body is a stream that can be listened to once, yet a middleware
+/// A body is a stream that can be listened to once, yet a middleware
 /// often reads the body before the handler does, or after it to log it.
 /// [body] therefore reads the text once and keeps it, so every later call,
 /// from any middleware, returns the same text, and an error while reading
 /// is returned by every call.
 mixin _MessageBody {
-  /// The body of the wrapped shelf message, as its bytes arrive.
+  /// The body of this message, as its bytes arrive.
   Stream<List<int>> _readBody();
 
-  /// The body of the wrapped shelf message, read whole as text.
+  /// The body of this message, read whole as text.
   Future<String> _readBodyText();
 
   /// The text an earlier [body] kept, or null before the first.

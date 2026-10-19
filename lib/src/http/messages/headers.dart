@@ -145,8 +145,8 @@ List<String> _headerValues(Object value) => switch (value) {
 /// in UTF-8 because it is not plain ASCII, or in another charset given with
 /// it, names that charset in its `Content-Type`, `application/octet-stream`
 /// when there was none. A stream, whose length is not known, adds nothing:
-/// the server frames it. These are the rules shelf applies to its messages,
-/// kept so that a message reads the same headers once scribe holds it.
+/// the server frames it, so a message reads the headers it will be sent
+/// with from the moment it is built.
 ///
 /// ```dart
 /// _framed(null, _Body('hi')); // {content-length: [2]}

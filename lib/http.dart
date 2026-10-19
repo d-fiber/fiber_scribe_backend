@@ -95,8 +95,6 @@ export 'src/http/runtime.dart'
         Subscription,
         Webhook,
         defaultRequestDeadline,
-        fromShelfHandler,
-        fromShelfMiddleware,
         requestLogger,
         serve;
 export 'src/http/server/live_reload.dart' show hotReload;
