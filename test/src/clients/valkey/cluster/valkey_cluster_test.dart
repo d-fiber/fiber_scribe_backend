@@ -30,8 +30,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:scribe/src/clients/valkey/cluster/key_slot.dart';
-import 'package:scribe/src/clients/valkey/cluster/valkey_cluster.dart';
+import 'package:engine/services.dart' show valkeyKeySlot, valkeySlotCount;
 import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
 import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
 import 'package:test/test.dart';
@@ -39,7 +38,7 @@ import 'package:test/test.dart';
 import '../../../support/clients.dart';
 import '../fake_valkey.dart';
 
-const _half = slotCount ~/ 2;
+const _half = valkeySlotCount ~/ 2;
 
 final class _Node {
   _Node._(this.fake);
@@ -96,14 +95,14 @@ Object? Function(List<Object?> command) _movedUnlessOwned(
   int Function() elsewhere,
 ) => (command) {
   if (command case [_, final String key, ...]) {
-    final slot = keySlot(key);
+    final slot = valkeyKeySlot(key);
     if (!owns(slot)) return FakeError('MOVED $slot 127.0.0.1:${elsewhere()}');
   }
   return self()._store(command);
 };
 
-ValkeyCluster _cluster(List<int> ports, {String extra = ''}) {
-  final cluster = ValkeyCluster(
+ValkeyClient _cluster(List<int> ports, {String extra = ''}) {
+  final cluster = ValkeyClient(
     ValkeyUrl.parse(
       'valkey+cluster://:secret@'
       '${ports.map((port) => '127.0.0.1:$port').join(',')}?pool=1$extra',
@@ -124,24 +123,17 @@ Future<void> _until(bool Function() condition) async {
 }
 
 void main() {
-  group('ValkeyCluster', () {
+  group('ValkeyClient of a +cluster address', () {
     late _Node low;
     late _Node high;
 
     setUp(() async {
       List<Object?> slots() => [
         _range(0, _half - 1, low.port),
-        _range(_half, slotCount - 1, high.port),
+        _range(_half, valkeySlotCount - 1, high.port),
       ];
       low = await _Node.start(slots);
       high = await _Node.start(slots);
-    });
-
-    test('is the client of a +cluster address', () {
-      expect(
-        ValkeyClient(ValkeyUrl.parse('valkey+cluster://127.0.0.1:7000')),
-        isA<ValkeyCluster>(),
-      );
     });
 
     test('sends each command to the node that owns its slot', () async {
@@ -192,9 +184,9 @@ void main() {
       List<Object?> slots() => split
           ? [
               _range(0, _half - 1, old.port),
-              _range(_half, slotCount - 1, fresh.port),
+              _range(_half, valkeySlotCount - 1, fresh.port),
             ]
-          : [_range(0, slotCount - 1, old.port)];
+          : [_range(0, valkeySlotCount - 1, old.port)];
       fresh = await _Node.start(slots);
       old = await _Node.start(
         slots,
@@ -224,13 +216,13 @@ void main() {
     test('sends a command that got ASK after ASKING, once', () async {
       late _Node source;
       late _Node target;
-      List<Object?> slots() => [_range(0, slotCount - 1, source.port)];
+      List<Object?> slots() => [_range(0, valkeySlotCount - 1, source.port)];
       target = await _Node.start(slots);
       source = await _Node.start(
         slots,
         answer: (command) => switch (command) {
           ['GET', 'foo'] => FakeError(
-            'ASK ${keySlot('foo')} 127.0.0.1:${target.port}',
+            'ASK ${valkeyKeySlot('foo')} 127.0.0.1:${target.port}',
           ),
           _ => source._store(command),
         },
@@ -256,7 +248,7 @@ void main() {
     test('gives up after a chain of redirections', () async {
       late _Node ping;
       late _Node pong;
-      List<Object?> slots() => [_range(0, slotCount - 1, ping.port)];
+      List<Object?> slots() => [_range(0, valkeySlotCount - 1, ping.port)];
       pong = await _Node.start(
         slots,
         answer: (command) => FakeError('MOVED 1 127.0.0.1:${ping.port}'),
@@ -279,7 +271,7 @@ void main() {
       );
       expect(
         ping.data.length + pong.data.length,
-        ValkeyCluster.maxRedirects + 1,
+        ValkeyClient.maxRedirects + 1,
       );
     });
 
@@ -288,7 +280,7 @@ void main() {
         () => [
           [
             0,
-            slotCount - 1,
+            valkeySlotCount - 1,
             ['203.0.113.7', 6379, 'outside'],
           ],
         ],
@@ -310,7 +302,7 @@ void main() {
       test('follows no $kind to a node outside the network', () async {
         late _Node liar;
         liar = await _Node.start(
-          () => [_range(0, slotCount - 1, liar.port)],
+          () => [_range(0, valkeySlotCount - 1, liar.port)],
           answer: (command) => FakeError('$kind 1 203.0.113.7:6379'),
         );
         final cluster = _cluster([liar.port]);

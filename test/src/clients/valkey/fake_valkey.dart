@@ -30,8 +30,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-
-import 'package:scribe/src/clients/valkey/protocol/resp_reader.dart';
+import 'dart:typed_data';
 
 /// What a [FakeValkey] answers to a command: the reply to encode, or
 /// [FakeValkey.hangUp] to close the connection instead.
@@ -110,16 +109,15 @@ final class FakeValkey {
     accepted++;
     _clients.add(client);
     client.done.ignore();
-    final reader = RespReader();
+    final reader = _CommandReader();
     client.listen(
       (chunk) {
         reader.add(chunk);
         for (
-          var command = reader.next();
-          !identical(command, RespReader.incomplete);
-          command = reader.next()
+          var arguments = reader.next();
+          arguments != null;
+          arguments = reader.next()
         ) {
-          final arguments = command! as List<Object?>;
           commands.add(arguments);
           final reply = _answer(arguments);
           if (identical(reply, hangUp)) {
@@ -160,4 +158,47 @@ final class FakeError {
 final class _HangUp {
   /// The single instance.
   const _HangUp();
+}
+
+/// A reader of the commands a client sends, arrays of bulk strings, cut
+/// from the chunks of a socket.
+///
+/// The fake only reads what the client of scribe writes, so a command that
+/// is not such an array is a bug of the test, which it reports by throwing.
+final class _CommandReader {
+  /// The bytes received and not yet read as a command.
+  final BytesBuilder _pending = BytesBuilder();
+
+  /// Keeps [chunk] for the next commands.
+  void add(List<int> chunk) => _pending.add(chunk);
+
+  /// The next whole command, its arguments decoded from UTF-8, or null when
+  /// its bytes have not all arrived.
+  List<Object?>? next() {
+    final bytes = _pending.toBytes();
+    var at = 0;
+    int? number(int kind) {
+      if (at >= bytes.length) return null;
+      if (bytes[at] != kind) throw StateError('not a RESP2 command');
+      final end = bytes.indexOf(0x0d, at);
+      if (end < 0 || end + 1 >= bytes.length) return null;
+      final value = int.parse(ascii.decode(bytes.sublist(at + 1, end)));
+      at = end + 2;
+      return value;
+    }
+
+    final count = number(0x2a);
+    if (count == null) return null;
+    final arguments = <Object?>[];
+    for (var index = 0; index < count; index++) {
+      final length = number(0x24);
+      if (length == null || at + length + 2 > bytes.length) return null;
+      arguments.add(utf8.decode(bytes.sublist(at, at + length)));
+      at += length + 2;
+    }
+    _pending
+      ..clear()
+      ..add(Uint8List.sublistView(bytes, at));
+    return arguments;
+  }
 }

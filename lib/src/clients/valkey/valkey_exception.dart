@@ -27,35 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// A failure talking to Valkey.
+/// The failures of Valkey: `ValkeyException`, sealed, and its two cases,
+/// `ValkeyUnavailable` and `ValkeyCommandFailure`.
 ///
-/// Neither case quotes the command that failed: its arguments may be keys
-/// and values that belong to users.
-sealed class ValkeyException implements Exception {
-  /// A failure said by [message]; [ValkeyUnavailable] and
-  /// [ValkeyCommandFailure] are the two.
-  const ValkeyException(this.message);
+/// They are those of the client in Rust that `package:engine` reaches, so
+/// a failure reads the same in a Dart server and a TypeScript one; scribe
+/// takes them as they are, and none quotes the command that failed.
+library;
 
-  /// What went wrong.
-  final String message;
-
-  @override
-  String toString() => 'ValkeyException: $message';
-}
-
-/// Valkey could not be reached, or stopped answering.
-final class ValkeyUnavailable extends ValkeyException {
-  /// A failure to reach Valkey, said by [message].
-  const ValkeyUnavailable(super.message);
-}
-
-/// Valkey answered a command with an error, such as a wrong type.
-///
-/// The cluster client also throws one, before sending anything, for a
-/// command Valkey would refuse there: keys in several slots, with the
-/// `CROSSSLOT` code Valkey itself answers, or a command that acts on one
-/// node. A caller handles both the same way.
-final class ValkeyCommandFailure extends ValkeyException {
-  /// The error Valkey answered, [message].
-  const ValkeyCommandFailure(super.message);
-}
+export 'package:engine/services.dart'
+    show ValkeyCommandFailure, ValkeyException, ValkeyUnavailable;

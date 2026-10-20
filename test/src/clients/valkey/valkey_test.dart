@@ -31,7 +31,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/src/clients/valkey/connection/valkey_connection.dart';
 import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
 import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
 import 'package:test/test.dart';
@@ -121,18 +120,22 @@ void main() {
     });
 
     test(
-      'fails only the command sent before it reads that Valkey closed',
+      'fails, and never sends again, a command whose connection Valkey '
+      'closes before answering',
       () async {
+        var received = 0;
         final server = await _fakeValkey((client) {
           var answered = false;
           client
             ..done.ignore()
             ..listen((_) {
-              if (answered) return;
+              received++;
+              if (answered) {
+                client.destroy();
+                return;
+              }
               answered = true;
-              client
-                ..add(utf8.encode('+PONG\r\n'))
-                ..close();
+              client.add(utf8.encode('+PONG\r\n'));
             });
         });
         final client = ValkeyClient(
@@ -140,27 +143,27 @@ void main() {
         );
         addTearDown(client.close);
 
-        late Future<Object?> second;
-        await client.command(['PING']).then((_) {
-          second = client.command(['PING']);
-        });
-
-        await expectLater(second, throwsA(isA<ValkeyUnavailable>()));
         expect(await client.command(['PING']), 'PONG');
+        await expectLater(
+          client.command(['INCR', 'counter']),
+          throwsA(isA<ValkeyUnavailable>()),
+        );
+        expect(await client.command(['PING']), 'PONG');
+        expect(received, 3, reason: 'the INCR was sent again');
       },
     );
   });
 
-  group('ValkeyConnection', () {
+  group('ValkeyClient on one connection', () {
     test(
       'answers each of many commands sent in one turn with its reply',
       () async {
-        final connection = await ValkeyConnection.open(_onePool());
-        addTearDown(connection.close);
+        final client = ValkeyClient(_onePool());
+        addTearDown(client.close);
 
         final replies = await Future.wait([
           for (var index = 0; index < 2000; index++)
-            connection.send(['ECHO', 'reply-$index']),
+            client.command(['ECHO', 'reply-$index']),
         ]);
 
         expect(replies, [
@@ -170,47 +173,61 @@ void main() {
     );
   });
 
-  group('ValkeyConnection facing a hostile server', () {
+  group('ValkeyClient facing a hostile server', () {
     test(
-      'fails the command, not the process, on a length that overflows',
+      'fails the command, not the process, on a length that overflows, and '
+      'drops the connection',
       () async {
+        var accepted = 0;
         final server = await _fakeValkey((client) {
-          client.listen(
-            (_) => client.add(utf8.encode('\$9223372036854775807\r\nab\r\n')),
-          );
+          accepted++;
+          client
+            ..done.ignore()
+            ..listen(
+              (_) => client.add(utf8.encode('\$9223372036854775807\r\nab\r\n')),
+            );
         });
-        final connection = await ValkeyConnection.open(
-          ValkeyUrl.parse('valkey://127.0.0.1:${server.port}'),
+        final client = ValkeyClient(
+          ValkeyUrl.parse('valkey://127.0.0.1:${server.port}?pool=1'),
         );
-        addTearDown(connection.close);
+        addTearDown(client.close);
 
         await expectLater(
-          connection.send(['GET', 'key']),
+          client.command(['GET', 'key']),
           throwsA(isA<ValkeyUnavailable>()),
         );
-        expect(connection.isOpen, isFalse);
+        await expectLater(
+          client.command(['GET', 'key']),
+          throwsA(isA<ValkeyUnavailable>()),
+        );
+        expect(accepted, 2, reason: 'the first connection was kept');
       },
     );
 
     test(
-      'closes a connection Valkey writes to while no command waits',
+      'drops a connection Valkey writes to while no command waits',
       () async {
+        var accepted = 0;
         final server = await _fakeValkey((client) {
+          accepted++;
           client
             ..done.ignore()
-            ..add(utf8.encode(':1\r\n' * 1000));
+            ..add(utf8.encode(':1\r\n' * 1000))
+            ..listen((_) {});
         });
-        final connection = await ValkeyConnection.open(
-          ValkeyUrl.parse('valkey://127.0.0.1:${server.port}'),
+        final client = ValkeyClient(
+          ValkeyUrl.parse('valkey://127.0.0.1:${server.port}?pool=1'),
         );
-        addTearDown(connection.close);
+        addTearDown(client.close);
 
-        await connection.done.timeout(const Duration(seconds: 2));
+        await client.command(['PING']).then<void>((_) {}, onError: (_) {});
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await client.command(['PING']).then<void>((_) {}, onError: (_) {});
 
-        expect(connection.isOpen, isFalse);
-        await expectLater(
-          connection.send(['PING']),
-          throwsA(isA<ValkeyUnavailable>()),
+        expect(
+          accepted,
+          greaterThanOrEqualTo(2),
+          reason: 'the connection that got unasked bytes was kept',
         );
       },
     );
