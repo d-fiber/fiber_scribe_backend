@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/services.dart' show ValkeyQueueKeys;
+
 /// The names of the keys the queues keep in Valkey, each starting with the
 /// prefix of `QUEUE_URL`.
 ///
@@ -63,21 +65,25 @@ final class QueueKeys {
   final String prefix;
 
   /// The sorted set every parked job lives in, scored by its due time.
-  String get delayed => '${prefix}q:delayed';
+  String get delayed => _names.delayed;
 
   /// The hash from the identifier of a parked job to its member in
   /// [delayed], in the slot of [delayed].
-  String get delayedIds => '{$delayed}:ids';
+  String get delayedIds => _names.delayedIds;
 
   /// The pointer to the job parked under [key] by the debounce of [queue],
   /// in the slot of [delayed].
-  String debounce(String queue, String key) =>
-      '{$delayed}:debounce:$queue:$key';
+  String debounce(String queue, String key) => _names.debounce(queue, key);
 
   /// The key a unique job of [queue] holds for [key] while its gate is
   /// shut.
-  String unique(String queue, String key) => '${prefix}q:unique:$queue:$key';
+  String unique(String queue, String key) => _names.unique(queue, key);
 
   /// The stream of [queue] on the Valkey broker.
-  String stream(String queue) => '${prefix}q:$queue';
+  String stream(String queue) => _names.stream(queue);
+
+  /// The names as the services of `scribe/core` write them, the same for
+  /// every language, so that a TypeScript instance reaches the keys this
+  /// one writes.
+  ValkeyQueueKeys get _names => ValkeyQueueKeys(prefix);
 }

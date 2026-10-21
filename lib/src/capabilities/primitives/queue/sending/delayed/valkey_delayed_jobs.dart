@@ -29,12 +29,12 @@
 
 import 'dart:convert';
 
+import 'package:engine/services.dart' show ValkeyDelayedSet, ValkeyQueueKeys;
 import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
 import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
 import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
 import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_scripts.dart';
 import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 
@@ -76,16 +76,19 @@ const Logger _log = Logger('queue');
 /// await delayed.cancel(jobId);
 /// ```
 final class ValkeyDelayedJobs implements DelayedJobs {
-  /// Parked jobs in [_valkey] under [keys], published to [_broker].
-  ValkeyDelayedJobs(this._valkey, this._broker, this.keys);
+  /// Parked jobs in [valkey] under [keys], published to [_broker].
+  ValkeyDelayedJobs(ValkeyClient valkey, this._broker, this.keys)
+    : _set = ValkeyDelayedSet(valkey, ValkeyQueueKeys(keys.prefix));
 
   /// The names of the sorted set, its index and the debounce pointers,
   /// all in the slot of `keys.delayed` so that the scripts that touch them
   /// together also run on a Valkey cluster.
   final QueueKeys keys;
 
-  /// The Valkey the sorted set and its index live in.
-  final ValkeyClient _valkey;
+  /// The delayed set in the Valkey this was made with, whose scripts, keys
+  /// and members the services of `scribe/core` write the same for every
+  /// language, one call per step.
+  final ValkeyDelayedSet _set;
 
   /// The broker a due job is published to.
   final Broker _broker;
@@ -101,19 +104,8 @@ final class ValkeyDelayedJobs implements DelayedJobs {
   );
 
   @override
-  Future<void> park(String queue, String body, Duration delay) async {
-    final member = jsonEncode({'queue': queue, 'body': body});
-    await _valkey.command([
-      'EVAL',
-      parkScript,
-      2,
-      keys.delayed,
-      keys.delayedIds,
-      delay.inMilliseconds,
-      member,
-      Envelope.decode(body).id,
-    ]);
-  }
+  Future<void> park(String queue, String body, Duration delay) =>
+      _set.park(queue, body, id: Envelope.decode(body).id, delay: delay);
 
   /// Parks [body] for [queue] for [quiet], removing the member the pointer
   /// `{<prefix>q:delayed}:debounce:<queue>:<debounceKey>` names, and points
@@ -127,33 +119,17 @@ final class ValkeyDelayedJobs implements DelayedJobs {
     String debounceKey,
     String body,
     Duration quiet,
-  ) async {
-    final member = jsonEncode({'queue': queue, 'body': body});
-    await _valkey.command([
-      'EVAL',
-      debounceScript,
-      3,
-      keys.delayed,
-      keys.debounce(queue, debounceKey),
-      keys.delayedIds,
-      quiet.inMilliseconds,
-      member,
-      DelayedJobs.lease.inMilliseconds,
-      Envelope.decode(body).id,
-    ]);
-  }
+  ) => _set.debounce(
+    queue,
+    debounceKey,
+    body,
+    id: Envelope.decode(body).id,
+    quiet: quiet,
+    lease: DelayedJobs.lease,
+  );
 
   @override
-  Future<bool> cancel(String id) async =>
-      await _valkey.command([
-        'EVAL',
-        cancelScript,
-        2,
-        keys.delayed,
-        keys.delayedIds,
-        id,
-      ]) ==
-      1;
+  Future<bool> cancel(String id) => _set.cancel(id);
 
   /// Publishes the due jobs, and answers how many were published.
   ///
@@ -164,20 +140,13 @@ final class ValkeyDelayedJobs implements DelayedJobs {
   /// the end of its lease.
   @override
   Future<int> promote() async {
-    final due =
-        await _valkey.command([
-              'EVAL',
-              claimScript,
-              1,
-              keys.delayed,
-              DelayedJobs.turnSize,
-              DelayedJobs.lease.inMilliseconds,
-            ])
-            as List<Object?>? ??
-        const [];
+    final due = await _set.claim(
+      turn: DelayedJobs.turnSize,
+      lease: DelayedJobs.lease,
+    );
     final done = <(String, String)>[];
     final ready = <_DueJob>[];
-    for (final member in due.cast<String>()) {
+    for (final member in due) {
       if (_DueJob.read(member) case final job?) {
         ready.add(job);
       } else {
@@ -206,17 +175,7 @@ final class ValkeyDelayedJobs implements DelayedJobs {
   /// Removes each member of [done] from the set, with the entry of its
   /// identifier in the index while it still names that member rather than
   /// a retry parked since, in one call; does nothing when [done] is empty.
-  Future<void> _remove(List<(String, String)> done) async {
-    if (done.isEmpty) return;
-    await _valkey.command([
-      'EVAL',
-      doneScript,
-      2,
-      keys.delayed,
-      keys.delayedIds,
-      for (final (member, id) in done) ...[member, id],
-    ]);
-  }
+  Future<void> _remove(List<(String, String)> done) => _set.remove(done);
 
   /// The identifier of the job in [member] as far as it can be read, or an
   /// empty string, which names no entry of the index.
