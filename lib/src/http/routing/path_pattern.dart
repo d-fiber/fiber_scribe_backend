@@ -36,7 +36,8 @@ part of '../runtime.dart';
 /// in Rust, and to [RouteTable] until scribe serves through it; both must
 /// accept the same patterns and give the same values, or a route would
 /// answer on one server and not the other. The rules are those of the
-/// engine (`scribe/core/engine/src/routing/pattern.rs`): `<name>` takes one
+/// engine, which reads a pattern in `scribe/core/engine/src/routing/syntax.rs`
+/// and matches a path with it in `pattern.rs`: `<name>` takes one
 /// segment, not empty and without `/`; `<name|expression>` takes what the
 /// expression takes, `<rest|.*>` the rest of the path, empty included; a
 /// name is a letter or `_` followed by letters, digits and `_`, and appears
