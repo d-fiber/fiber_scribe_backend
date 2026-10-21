@@ -30,17 +30,16 @@
 /// What a change did to a row, as Postgres names it in `TG_OP`.
 enum RowOperation {
   /// A row was inserted.
-  insert('INSERT', 4),
+  insert('INSERT'),
 
   /// A row was updated, and a column took another value.
-  update('UPDATE', 16),
+  update('UPDATE'),
 
   /// A row was deleted.
-  delete('DELETE', 8);
+  delete('DELETE');
 
-  /// The operation Postgres names [sql], whose trigger fires on the bit
-  /// [triggerBit].
-  const RowOperation(this.sql, this.triggerBit);
+  /// The operation Postgres names [sql].
+  const RowOperation(this.sql);
 
   /// The operation read from `TG_OP`.
   ///
@@ -53,13 +52,6 @@ enum RowOperation {
 
   /// The name Postgres gives this operation in `TG_OP`.
   final String sql;
-
-  /// The bit of this operation in `pg_trigger.tgtype`, set on a trigger
-  /// that fires after it.
-  ///
-  /// The installation compares the type of the installed trigger with the
-  /// one the reactions need, and this is how Postgres stores it.
-  final int triggerBit;
 }
 
 /// The key of the reactions to one operation on one table, `table:OPERATION`,
