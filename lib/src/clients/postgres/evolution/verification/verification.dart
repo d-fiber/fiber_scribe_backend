@@ -27,21 +27,20 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// What `Postgres.verify` compares between the models and the database,
-/// one check per subject.
+/// What `Postgres.verify` compares between the models and the database.
 ///
 /// A model that the database does not hold fails at its first query, in
 /// production, far from its cause. Comparing at start-up stops the server
 /// before it serves anything, naming each difference with the SQL that
 /// closes it.
 ///
-/// A [ServerCheck] compares what the whole server relies on, its role and
-/// its keys, and a [TableCheck] what one table relies on, one subject each.
-/// A check reads the catalog and changes nothing. Each difference is a
+/// The checks themselves, the queries of the catalog, the temporary copies
+/// of each table and what their answers mean, are written by the kit of
+/// `scribe/core` (`SchemaVerification`), the same for a project in every
+/// language; this library only runs the statements the kit asks for and
+/// writes its warnings to the log. Each difference is a
 /// [SchemaDifference], what differs and the SQL that closes it when there
 /// is one.
-///
-/// [differencesOf] runs them all:
 ///
 /// ```dart
 /// final found = await differencesOf(pool, Migrations.tables);
@@ -49,134 +48,107 @@
 library;
 
 import 'package:engine/kit.dart'
-    show ColumnSchema, EnumSchema, IndexSchema, SoftCascade, TableSchema;
+    show
+        SchemaVerification,
+        TableSchema,
+        VerificationAnswer,
+        VerificationDone,
+        VerificationGroup,
+        VerificationRun,
+        VerificationStatement;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/evolution/schema_difference.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/search_key.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 
-part 'server/key_check.dart';
-part 'server/role_check.dart';
-part 'table/audit_check.dart';
-part 'table/catalog_rules_check.dart';
-part 'table/columns_check.dart';
-part 'table/enum_check.dart';
-part 'table/existence_check.dart';
-part 'table/leading_index_check.dart';
-part 'table/primary_key_check.dart';
-part 'table/reference_check.dart';
-part 'table/soft_cascade_check.dart';
-part 'table/view_check.dart';
-
-/// The log of the checks, whose lines carry the scope `database:verify`:
-/// what a check accepts but a project should still change.
+/// The logger of the verification, whose lines carry the scope
+/// `database:verify`.
 const Logger _log = Logger('database:verify');
 
-/// Every difference between [schemas] and the database [pool] reaches:
-/// those of the server first, then those of each table in turn; empty when
-/// they match.
+/// Each difference between [schemas] and the database [pool] reaches, the
+/// role and the keys of the server first, then each table in turn; empty
+/// when they match.
+///
+/// It reads and changes nothing: the copies of a table it writes to
+/// compare its rules are temporary, dropped with their transaction. A
+/// database that serves the models through a slower path, such as policies
+/// that compare the owner as text, is written to the log as a warning
+/// rather than named. A failure of a statement outside the transaction of
+/// a copy fails the verification.
 Future<List<SchemaDifference>> differencesOf(
   pg.Pool<void> pool,
   List<TableSchema> schemas,
-) async => [
-  for (final check in ServerCheck.all)
-    ...await check.differences(pool, schemas),
-  for (final schema in schemas) ...await TableCheck.run(pool, schema),
-];
-
-/// A comparison of what the whole server relies on, over every table.
-///
-/// Some faults belong to no table but break them all, such as a role that
-/// bypasses row-level security or a key that is not set. Checked once over
-/// every table, each is named once instead of once per table.
-///
-/// The family is sealed: [RoleCheck] and [KeyCheck], listed in [all]. Each
-/// reads the catalog or the configuration and changes nothing.
-///
-/// [differencesOf] runs them before the checks of each table, and they can
-/// also be run one by one:
-///
-/// ```dart
-/// for (final check in ServerCheck.all) {
-///   print(await check.differences(pool, Migrations.tables));
-/// }
-/// ```
-sealed class ServerCheck {
-  /// A check of the server.
-  const ServerCheck();
-
-  /// The checks of the server, in the order their differences are named.
-  static const List<ServerCheck> all = [RoleCheck(), KeyCheck()];
-
-  /// The differences this check finds for [schemas] on [pool].
-  Future<List<SchemaDifference>> differences(
-    pg.Pool<void> pool,
-    List<TableSchema> schemas,
+) async {
+  final verification = SchemaVerification(
+    schemas,
+    columnKeys: ColumnKeys.configured,
+    searchKey: SearchKey.configured,
   );
+  var step = verification.next(const []);
+  while (step is VerificationRun) {
+    final groups = step.groups;
+    step = verification.next([
+      for (final group in groups) await _answer(pool, group),
+    ]);
+  }
+  final done = step as VerificationDone;
+  for (final warning in done.warnings) {
+    _log.warning(warning.message, fields: warning.fields);
+  }
+  return [
+    for (final difference in done.differences)
+      switch (difference.sql) {
+        final sql? => SchemaDifference(difference.what, sql),
+        null => SchemaDifference.note(difference.what),
+      },
+  ];
 }
 
-/// A comparison of one subject of one table with the database.
-///
-/// A table differs from its model in many ways, a column, a key, an index, a
-/// policy, and each way has its own catalog query and its own SQL to close
-/// it. One class per subject keeps each query short and lets a new subject be
-/// added without touching the others.
-///
-/// The family is sealed, and [run] runs it in the order of [of]: a view has
-/// only [ViewCheck], a table every other check, [ExistenceCheck] first. Each
-/// check reads the catalog and changes nothing.
-///
-/// [run] answers the differences of one table, each with the SQL that closes
-/// it:
-///
-/// ```dart
-/// final found = await TableCheck.run(pool, orderTable.schema);
-/// // [SchemaDifference('orders.note does not exist', 'ALTER TABLE "orders" ADD COLUMN "note" text;')]
-/// ```
-sealed class TableCheck {
-  /// A check of a table.
-  const TableCheck();
-
-  /// The checks of [schema], in the order their differences are named: a
-  /// view has its own, a table the others, its existence first.
-  static List<TableCheck> of(TableSchema schema) => schema.view != null
-      ? const [ViewCheck()]
-      : const [
-          ExistenceCheck(),
-          ColumnsCheck(),
-          LeadingIndexCheck(),
-          SoftCascadeCheck(),
-          AuditCheck(),
-          PrimaryKeyCheck(),
-          ReferenceCheck(),
-          CatalogRulesCheck(),
-          EnumCheck(),
-        ];
-
-  /// The differences of [schema] on [pool], every check run in turn; a
-  /// table that does not exist stops at that one difference.
-  static Future<List<SchemaDifference>> run(
-    pg.Pool<void> pool,
-    TableSchema schema,
-  ) async {
-    final differences = <SchemaDifference>[];
-    for (final check in of(schema)) {
-      final found = await check.differences(pool, schema);
-      differences.addAll(found);
-      if (check.endsWhenFound && found.isNotEmpty) break;
-    }
-    return differences;
+/// The rows of each statement of [group], run on [pool], in a transaction
+/// of their own when the group asks for one; null when the server refuses
+/// a statement of that transaction.
+Future<VerificationAnswer> _answer(
+  pg.Pool<void> pool,
+  VerificationGroup group,
+) async {
+  if (!group.transaction) return _rows(pool, group.statements);
+  try {
+    return await pool.runTx((session) => _rows(session, group.statements));
+  } on pg.ServerException {
+    return null;
   }
+}
 
-  /// Whether a difference found by this check makes every later check of
-  /// the table pointless, as a missing table does.
-  bool get endsWhenFound => false;
+/// The rows of each of [statements], run one after the other on
+/// [session], every cell the text the statement selects.
+Future<List<List<List<String?>>>> _rows(
+  pg.Session session,
+  List<VerificationStatement> statements,
+) async => [
+  for (final statement in statements) await _run(session, statement),
+];
 
-  /// The differences this check finds for [schema] on [pool].
-  Future<List<SchemaDifference>> differences(
-    pg.Pool<void> pool,
-    TableSchema schema,
-  );
+/// The rows [statement] reads on [session]; none for statements sent by
+/// the simple protocol.
+Future<List<List<String?>>> _run(
+  pg.Session session,
+  VerificationStatement statement,
+) async {
+  if (statement.simple) {
+    await session.execute(statement.sql, queryMode: pg.QueryMode.simple);
+    return const [];
+  }
+  final result = statement.parameters.isEmpty
+      ? await session.execute(statement.sql)
+      : await session.execute(
+          pg.Sql(
+            statement.sql,
+            types: [for (final _ in statement.parameters) pg.Type.text],
+          ),
+          parameters: statement.parameters,
+        );
+  return [
+    for (final row in result) [for (final cell in row) cell as String?],
+  ];
 }
