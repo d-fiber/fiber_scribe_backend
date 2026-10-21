@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/services.dart' show ValkeyRateLimits, ValkeyRateVerdict;
 import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
 import 'package:scribe/src/clients/valkey/valkey_exception.dart';
 import 'package:scribe/src/http/rate_limit/drivers/block_cache.dart';
-import 'package:scribe/src/http/rate_limit/drivers/gcra_script.dart';
 import 'package:scribe/src/http/rate_limit/drivers/local_rate_limiter.dart';
 import 'package:scribe/src/http/rate_limit/drivers/rate_limit_driver.dart';
 import 'package:scribe/src/http/rate_limit/rate_decision.dart';
@@ -56,7 +56,10 @@ const Logger _log = Logger('rate_limit');
 /// gives, an account, an address, a digest of an email, so the decision of
 /// what is counted stays with the code that knows. The script is sent by
 /// its SHA-1 (`EVALSHA`), and sent whole only the first time Valkey does not
-/// know it, so a call costs a few dozen bytes on the wire.
+/// know it, so a call costs a few dozen bytes on the wire. The scripts, the
+/// key and the reading of their reply are written once in Rust by the
+/// services of `scribe/core` (`ValkeyRateLimits`), shared with a TypeScript
+/// server, and each count is one call of the services.
 ///
 /// A bucket Valkey has blocked is refused by this instance until the block
 /// ends, without asking Valkey again. When Valkey fails, it is left alone for
@@ -81,7 +84,9 @@ const Logger _log = Logger('rate_limit');
 final class ValkeyRateLimiter implements RateLimitDriver {
   /// A limiter that counts on the given Valkey client, under the `prefix`
   /// of its address.
-  ValkeyRateLimiter(this._client) : _prefix = _client.url.prefix;
+  ValkeyRateLimiter(ValkeyClient client)
+    : _prefix = client.url.prefix,
+      _scripts = ValkeyRateLimits(client);
 
   /// The longest bucket accepted, so that a caller cannot grow keys at will.
   static const int maxBucketLength = 200;
@@ -90,8 +95,9 @@ final class ValkeyRateLimiter implements RateLimitDriver {
   /// again.
   static const Duration outagePause = Duration(seconds: 1);
 
-  /// The client the scripts run on.
-  final ValkeyClient _client;
+  /// The scripts of the limits, run by the services on the client this
+  /// limiter was made with.
+  final ValkeyRateLimits _scripts;
 
   /// What every key of this limiter starts with, the `prefix` of
   /// `VALKEY_URL`, so that two projects or two environments that share a
@@ -126,13 +132,18 @@ final class ValkeyRateLimiter implements RateLimitDriver {
   Future<RateDecision> hit(RateLimit limit, String bucket) async {
     final key = _key(limit, bucket);
     if (_blocks.remaining(key) case final left?) return Limited(left);
-    final reply = await _ask(gcraScript, gcraScriptSha, key, [
-      limit.limit,
-      limit.window.inMilliseconds,
-      limit.penalty.inMilliseconds,
-      limit.maxPenalty.inMilliseconds,
-      limit.strikeMemory.inMilliseconds,
-    ]);
+    final reply = await _ask(
+      () => _scripts.hit(
+        prefix: _prefix,
+        limitKey: limit.key,
+        bucket: bucket,
+        limit: limit.limit,
+        window: limit.window,
+        penalty: limit.penalty,
+        maxPenalty: limit.maxPenalty,
+        strikeMemory: limit.strikeMemory,
+      ),
+    );
     if (reply == null) {
       return limit.failOpen
           ? _local.hit(limit, bucket)
@@ -155,10 +166,15 @@ final class ValkeyRateLimiter implements RateLimitDriver {
   Future<RateDecision> peek(RateLimit limit, String bucket) async {
     final key = _key(limit, bucket);
     if (_blocks.remaining(key) case final left?) return Limited(left);
-    final reply = await _ask(peekScript, peekScriptSha, key, [
-      limit.limit,
-      limit.window.inMilliseconds,
-    ]);
+    final reply = await _ask(
+      () => _scripts.peek(
+        prefix: _prefix,
+        limitKey: limit.key,
+        bucket: bucket,
+        limit: limit.limit,
+        window: limit.window,
+      ),
+    );
     if (reply == null) {
       return limit.failOpen
           ? _local.peek(limit, bucket)
@@ -177,16 +193,22 @@ final class ValkeyRateLimiter implements RateLimitDriver {
   Future<void> refund(RateLimit limit, String bucket) async {
     final key = _key(limit, bucket);
     if (_blocks.remaining(key) != null) return;
-    final reply = await _ask(refundScript, refundScriptSha, key, [
-      limit.limit,
-      limit.window.inMilliseconds,
-    ]);
+    final reply = await _ask(
+      () => _scripts.refund(
+        prefix: _prefix,
+        limitKey: limit.key,
+        bucket: bucket,
+        limit: limit.limit,
+        window: limit.window,
+      ),
+    );
     if (reply == null && limit.failOpen) _local.refund(limit, bucket);
   }
 
   /// The key of [bucket] under [limit], `<prefix>rl:<key>:<bucket>`, the
-  /// one hash the scripts read, once both are checked, the limit by
-  /// [RateLimit.check].
+  /// one hash the scripts read and the key of its block on this instance,
+  /// once both are checked, the limit by [RateLimit.check]; the services
+  /// write the same key from the same parts.
   String _key(RateLimit limit, String bucket) {
     if (bucket.length > maxBucketLength) {
       throw ArgumentError.value(bucket.length, 'bucket', 'is too long');
@@ -195,24 +217,21 @@ final class ValkeyRateLimiter implements RateLimitDriver {
     return '${_prefix}rl:${limit.key}:$bucket';
   }
 
-  /// The reply of [script] on [key], or `null` when Valkey is paused after
-  /// an outage or fails now.
+  /// The verdict [ask] gets from Valkey, or `null` when Valkey is paused
+  /// after an outage or fails now.
   ///
   /// Any failure counts as an outage, a [ValkeyException] as much as a reply
-  /// of a shape this limiter cannot read, so that a call is always answered
-  /// and the probe after an outage always ends: a probe left open would keep
-  /// every later call from asking Valkey again.
-  Future<_Reply?> _ask(
-    String script,
-    String sha,
-    String key,
-    List<Object> arguments,
+  /// the services cannot read, so that a call is always answered and the
+  /// probe after an outage always ends: a probe left open would keep every
+  /// later call from asking Valkey again.
+  Future<ValkeyRateVerdict?> _ask(
+    Future<ValkeyRateVerdict> Function() ask,
   ) async {
     if (!_mayAsk()) return null;
     try {
-      final reply = _decode(await _evaluate(script, sha, key, arguments));
+      final verdict = await ask();
       _recovered();
-      return reply;
+      return verdict;
     } on Object catch (error) {
       _failed(error);
       return null;
@@ -250,40 +269,4 @@ final class ValkeyRateLimiter implements RateLimitDriver {
     _local.clear();
     _log.info('rate limits reach Valkey again');
   }
-
-  /// What the scripts answer, read from [reply]: allowed (1 or 0), calls
-  /// left, milliseconds to wait.
-  ///
-  /// Throws a [FormatException], which says nothing of the reply itself,
-  /// when [reply] is anything other than three integers.
-  static _Reply _decode(Object? reply) => switch (reply) {
-    [final int allowed, final int remaining, final int wait] => (
-      allowed: allowed == 1,
-      remaining: remaining,
-      wait: Duration(milliseconds: wait),
-    ),
-    _ => throw const FormatException('Valkey answered an unreadable reply'),
-  };
-
-  /// The raw reply of [script] run on [key] with [arguments], sent by its
-  /// [sha] and sent whole only when Valkey answers that it does not know it.
-  ///
-  /// Throws a [ValkeyException] when Valkey fails.
-  Future<Object?> _evaluate(
-    String script,
-    String sha,
-    String key,
-    List<Object> arguments,
-  ) async {
-    try {
-      return await _client.command(['EVALSHA', sha, 1, key, ...arguments]);
-    } on ValkeyCommandFailure catch (failure) {
-      if (!failure.message.startsWith('NOSCRIPT')) rethrow;
-      return _client.command(['EVAL', script, 1, key, ...arguments]);
-    }
-  }
 }
-
-/// A decision of either script: whether the call passes, how many calls are
-/// left when it does, and how long to wait when it does not.
-typedef _Reply = ({bool allowed, int remaining, Duration wait});
