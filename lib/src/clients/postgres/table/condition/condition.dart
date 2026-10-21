@@ -27,9 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show MembershipSchema, PolicySchema;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/schema/membership_schema.dart';
-import 'package:scribe/src/clients/postgres/schema/policy_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
 import 'package:scribe/src/clients/postgres/table/table.dart';
 

@@ -47,6 +47,24 @@ library;
 
 export 'package:decimal/decimal.dart' show Decimal;
 
+export 'package:engine/kit.dart'
+    show
+        ColumnSchema,
+        CompositeForeignKey,
+        CompositeSchema,
+        EnumSchema,
+        ForeignKey,
+        Generated,
+        Identity,
+        IndexSchema,
+        MembershipSchema,
+        OnChange,
+        PolicyGrantee,
+        PolicySchema,
+        PolicyTest,
+        SoftCascade,
+        TableSchema,
+        ViewSchema;
 export 'package:scribe/src/capabilities/storage/database/database_capability.dart'
     show DatabaseCapability;
 export 'package:scribe/src/capabilities/storage/database/realtime/table_realtime.dart'
@@ -130,29 +148,6 @@ export 'package:scribe/src/clients/postgres/reaction/change_backlog.dart'
     show ChangeBacklog;
 export 'package:scribe/src/clients/postgres/reaction/row_change.dart'
     show CreatedRow, DeletedRow, RowChange, UpdatedRow;
-export 'package:scribe/src/clients/postgres/schema/column_schema.dart'
-    show ColumnSchema;
-export 'package:scribe/src/clients/postgres/schema/foreign_key.dart'
-    show CompositeForeignKey, ForeignKey;
-export 'package:scribe/src/clients/postgres/schema/generated.dart'
-    show Generated;
-export 'package:scribe/src/clients/postgres/schema/identity.dart' show Identity;
-export 'package:scribe/src/clients/postgres/schema/index_schema.dart'
-    show IndexSchema;
-export 'package:scribe/src/clients/postgres/schema/membership_schema.dart'
-    show MembershipSchema;
-export 'package:scribe/src/clients/postgres/schema/on_change.dart'
-    show OnChange;
-export 'package:scribe/src/clients/postgres/schema/policy_schema.dart'
-    show PolicyGrantee, PolicySchema, PolicyTest;
-export 'package:scribe/src/clients/postgres/schema/soft_cascade.dart'
-    show SoftCascade;
-export 'package:scribe/src/clients/postgres/schema/table_schema.dart'
-    show TableSchema;
-export 'package:scribe/src/clients/postgres/schema/type_schema.dart'
-    show CompositeSchema, EnumSchema;
-export 'package:scribe/src/clients/postgres/schema/view_schema.dart'
-    show ViewSchema;
 export 'package:scribe/src/clients/postgres/sql/raw/column.dart' show Column;
 export 'package:scribe/src/clients/postgres/sql/raw/row.dart' show Row;
 export 'package:scribe/src/clients/postgres/sql/sql_identifier.dart'

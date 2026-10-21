@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show TableSchema;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/row_json.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 

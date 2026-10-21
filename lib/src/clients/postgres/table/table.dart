@@ -29,11 +29,11 @@
 
 import 'dart:async';
 
+import 'package:engine/kit.dart' show TableSchema;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
 import 'package:scribe/src/clients/postgres/reaction/row_change.dart';
 import 'package:scribe/src/clients/postgres/reaction/table_reactions.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
 import 'package:scribe/src/clients/postgres/table/field/field.dart';

@@ -29,10 +29,10 @@
 
 import 'dart:io';
 
+import 'package:engine/kit.dart' show TableSchema;
 import 'package:path/path.dart' as p;
 import 'package:scribe/src/clients/postgres/errors/migration_error.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
 
 /// The migrations every package and the project declare, by owner.
 ///

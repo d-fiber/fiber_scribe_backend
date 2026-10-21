@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show MembershipSchema;
 import 'package:scribe/src/clients/postgres/errors/unscoped_access_error.dart';
-import 'package:scribe/src/clients/postgres/schema/membership_schema.dart';
 import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
 import 'package:scribe/src/types/scope/caller.dart';
 import 'package:scribe/src/types/scope/request_scope.dart';

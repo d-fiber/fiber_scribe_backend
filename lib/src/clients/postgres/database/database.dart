@@ -30,6 +30,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:engine/kit.dart' show TableSchema;
 import 'package:meta/meta.dart';
 import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/connection/database_pools.dart';
@@ -51,7 +52,6 @@ import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
 import 'package:scribe/src/clients/postgres/reaction/reaction_migrations.dart';
 import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
 import 'package:scribe/src/clients/postgres/retention/expiry_purge.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/process/logging/logger.dart';

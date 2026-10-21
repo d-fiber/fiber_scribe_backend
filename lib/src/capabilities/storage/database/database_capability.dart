@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show TableSchema;
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/protection/audit/audit_entry.dart';
 import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
 import 'package:scribe/src/types/scope/system.dart';
 

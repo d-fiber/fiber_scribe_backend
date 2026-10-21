@@ -29,6 +29,7 @@
 
 import 'dart:convert';
 
+import 'package:engine/kit.dart' show ColumnSchema, PolicySchema;
 import 'package:meta/meta.dart';
 import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/codec/column_limits.dart';
@@ -38,8 +39,6 @@ import 'package:scribe/src/clients/postgres/errors/write_failure.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/owner_scope.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
 import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
-import 'package:scribe/src/clients/postgres/schema/column_schema.dart';
-import 'package:scribe/src/clients/postgres/schema/policy_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/row_json.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';

@@ -29,6 +29,7 @@
 
 import 'dart:async';
 
+import 'package:engine/kit.dart' show OnChange, TableSchema;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/postgres/connection/transaction.dart';
 import 'package:scribe/src/clients/postgres/database/database.dart';
@@ -38,8 +39,6 @@ import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
 import 'package:scribe/src/clients/postgres/reaction/row_operation.dart';
 import 'package:scribe/src/clients/postgres/reaction/table_reactions.dart';
 import 'package:scribe/src/clients/postgres/reaction/trigger_outbox.dart';
-import 'package:scribe/src/clients/postgres/schema/on_change.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
 import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';

@@ -48,15 +48,12 @@
 /// ```
 library;
 
+import 'package:engine/kit.dart'
+    show ColumnSchema, EnumSchema, IndexSchema, SoftCascade, TableSchema;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/evolution/schema_difference.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/search_key.dart';
-import 'package:scribe/src/clients/postgres/schema/column_schema.dart';
-import 'package:scribe/src/clients/postgres/schema/index_schema.dart';
-import 'package:scribe/src/clients/postgres/schema/soft_cascade.dart';
-import 'package:scribe/src/clients/postgres/schema/table_schema.dart';
-import 'package:scribe/src/clients/postgres/schema/type_schema.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 

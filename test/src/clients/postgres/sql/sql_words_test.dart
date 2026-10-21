@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/schema/on_change.dart';
-import 'package:scribe/src/clients/postgres/schema/policy_schema.dart';
+import 'package:engine/kit.dart' show OnChange, PolicyTest;
 import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
 import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
 import 'package:test/test.dart';

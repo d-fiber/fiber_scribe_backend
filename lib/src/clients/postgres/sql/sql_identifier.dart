@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show boundedName;
+
 /// One part of a name: a lowercase letter or an underscore, then up to 62
 /// lowercase letters, digits or underscores, the 63 bytes Postgres keeps.
 final RegExp _part = RegExp(r'^[a-z_][a-z0-9_]{0,62}$');
@@ -91,13 +93,7 @@ abstract final class SqlIdentifier {
   /// Postgres would cut a longer name on its own, to its first 63 bytes,
   /// and two triggers or indexes whose names differ only past that point
   /// would collide. A cut name is its first 54 characters, an underscore and
-  /// 8 hexadecimal digits of the hash, the same on every run.
-  static String bounded(String full) {
-    if (full.length <= 63) return full;
-    var hash = 0;
-    for (final unit in full.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
-    }
-    return '${full.substring(0, 54)}_${hash.toRadixString(16).padLeft(8, '0')}';
-  }
+  /// 8 hexadecimal digits of the hash, the same on every run and in every
+  /// language, since the kit of `scribe/core` computes it.
+  static String bounded(String full) => boundedName(full);
 }
