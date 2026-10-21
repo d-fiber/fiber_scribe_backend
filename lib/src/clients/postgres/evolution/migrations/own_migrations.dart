@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show ownMigrationsOf;
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
 
 /// The migrations this package needs for itself, applied before any other.
@@ -52,69 +53,25 @@ import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart'
 /// Like any migration, a step is added at the end and never edited, so a
 /// database migrated before a step was added gets it at its next start.
 ///
+/// Their SQL is written by the kit of `scribe/core` (`ownMigrationsOf`), the
+/// same to the byte for a project in every language, since each applied
+/// migration is recorded with the checksum of its SQL.
+///
 /// ```sql
 /// CREATE TABLE notes (id uuid PRIMARY KEY DEFAULT scribe_uuidv7(), body text);
 /// ```
-const List<Migration> ownMigrations = [
-  Migration('create_audit', r'''
-CREATE TABLE __audit__ (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  table_name text NOT NULL,
-  row_key text NOT NULL,
-  operation text NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE')),
-  actor text,
-  by_system boolean NOT NULL,
-  before jsonb,
-  after jsonb,
-  at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX __audit_row__ ON __audit__ (table_name, row_key, id);
-CREATE INDEX __audit_at__ ON __audit__ (at);
-CREATE FUNCTION __audit_row__() RETURNS trigger LANGUAGE plpgsql
-SET search_path FROM CURRENT AS $$
-DECLARE
-  hidden text[] := CASE WHEN TG_NARGS > 1 THEN TG_ARGV[1:TG_NARGS - 1] ELSE '{}' END;
-  old_row jsonb;
-  new_row jsonb;
-BEGIN
-  IF TG_OP <> 'INSERT' THEN old_row := to_jsonb(OLD) - hidden; END IF;
-  IF TG_OP <> 'DELETE' THEN new_row := to_jsonb(NEW) - hidden; END IF;
-  IF TG_OP = 'UPDATE' AND old_row = new_row THEN RETURN NULL; END IF;
-  INSERT INTO __audit__ (table_name, row_key, operation, actor, by_system, before, after)
-  VALUES (
-    TG_TABLE_NAME,
-    coalesce(new_row, old_row) ->> TG_ARGV[0],
-    TG_OP,
-    nullif(current_setting('fiber.owner', true), ''),
-    coalesce(current_setting('fiber.scope', true), '') = 'system',
-    old_row,
-    new_row
-  );
-  RETURN NULL;
-END
-$$;
-'''),
-  Migration('create_uuidv7', r'''
-CREATE OR REPLACE FUNCTION scribe_uuidv7() RETURNS uuid
-LANGUAGE sql VOLATILE PARALLEL SAFE
-SET search_path = pg_catalog, pg_temp AS $$
-SELECT encode(
-  set_bit(
-    set_bit(
-      overlay(
-        uuid_send(gen_random_uuid())
-        PLACING substring(
-          int8send(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint)
-          FROM 3
-        )
-        FROM 1 FOR 6
-      ),
-      52, 1
-    ),
-    53, 1
-  ),
-  'hex'
-)::uuid
-$$;
-'''),
+final List<Migration> ownMigrations = kitMigrations('database');
+
+/// The migrations of scribe that [owner] runs, `database`, `trigger`,
+/// `mail`, `auth`, `storage`, `queue` or `cron`, as the kit writes them.
+///
+/// Throws an [ArgumentError] for any other owner.
+///
+/// ```dart
+/// final cron = kitMigrations('cron');
+/// cron.single.name; // create_cron_state
+/// ```
+List<Migration> kitMigrations(String owner) => [
+  for (final migration in ownMigrationsOf(owner))
+    Migration(migration.name, migration.sql),
 ];

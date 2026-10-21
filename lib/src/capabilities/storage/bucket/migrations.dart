@@ -28,22 +28,15 @@
 // in legal action.
 
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
+import 'package:scribe/src/clients/postgres/evolution/migrations/own_migrations.dart';
 
 /// The migration of the index `__storage_objects__`, which `BucketCapability.open`
 /// registers and the server applies at start-up.
 ///
 /// The key is compared byte by byte (`COLLATE "C"`), so that its primary
 /// index also serves the prefix searches that list a folder.
-const List<Migration> bucketMigrations = [
-  Migration('create_storage_objects', '''
-CREATE TABLE __storage_objects__ (
-  key text COLLATE "C" PRIMARY KEY,
-  visibility text NOT NULL CHECK (visibility IN ('public', 'private')),
-  content_type text NOT NULL,
-  byte_size bigint NOT NULL CHECK (byte_size >= 0),
-  checksum text NOT NULL,
-  blur_hash text,
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-'''),
-];
+///
+/// Their SQL is written by the kit of `scribe/core` (`ownMigrationsOf`), the
+/// same to the byte for a project in every language, since each applied
+/// migration is recorded with the checksum of its SQL.
+final List<Migration> bucketMigrations = kitMigrations('storage');

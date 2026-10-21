@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
+import 'package:scribe/src/clients/postgres/evolution/migrations/own_migrations.dart';
 
 /// The migrations of the queue, which `QueueCapability.open` registers under
 /// `queue`.
@@ -46,39 +47,8 @@ import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart'
 /// for any other job; `due_at`, on the clock of Postgres, is indexed for the
 /// loop that publishes the due rows; `failures` counts the publishes of the
 /// job that failed, back to zero when a debounce replaces it.
-const List<Migration> queueMigrations = [
-  Migration('create_queue_outbox', '''
-CREATE TABLE __queue_outbox__ (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  queue text NOT NULL,
-  body text NOT NULL,
-  due_at timestamptz NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-'''),
-  Migration('add_gate_to_queue_outbox', '''
-ALTER TABLE __queue_outbox__ ADD COLUMN gate jsonb;
-'''),
-  Migration('create_queue_delayed', '''
-CREATE TABLE __queue_delayed__ (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  queue text NOT NULL,
-  job_id text NOT NULL,
-  body text NOT NULL,
-  debounce_key text,
-  due_at timestamptz NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX __queue_delayed_due__ ON __queue_delayed__ (due_at);
-CREATE INDEX __queue_delayed_job__ ON __queue_delayed__ (job_id);
-CREATE UNIQUE INDEX __queue_delayed_debounce__ ON __queue_delayed__ (queue, debounce_key) WHERE debounce_key IS NOT NULL;
-'''),
-  Migration('count_failures_of_queue_outbox', '''
-ALTER TABLE __queue_outbox__
-  ADD COLUMN failures integer NOT NULL DEFAULT 0,
-  ADD COLUMN retry_at timestamptz;
-'''),
-  Migration('count_failures_of_queue_delayed', '''
-ALTER TABLE __queue_delayed__ ADD COLUMN failures integer NOT NULL DEFAULT 0;
-'''),
-];
+///
+/// Their SQL is written by the kit of `scribe/core` (`ownMigrationsOf`), the
+/// same to the byte for a project in every language, since each applied
+/// migration is recorded with the checksum of its SQL.
+final List<Migration> queueMigrations = kitMigrations('queue');

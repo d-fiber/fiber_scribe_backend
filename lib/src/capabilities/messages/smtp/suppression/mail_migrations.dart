@@ -28,18 +28,15 @@
 // in legal action.
 
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
+import 'package:scribe/src/clients/postgres/evolution/migrations/own_migrations.dart';
 
 /// The migrations of the mail, which `SmtpCapability.open` registers under `mail`.
 ///
 /// `__mail_suppressions__` holds the addresses no longer sent to, by the
 /// SHA-256 of their address in lowercase, so that the list moves with a
 /// dump of the database without being a list of addresses.
-const List<Migration> mailMigrations = [
-  Migration('create_mail_suppressions', '''
-CREATE TABLE __mail_suppressions__ (
-  address_hash text PRIMARY KEY,
-  reason text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-'''),
-];
+///
+/// Their SQL is written by the kit of `scribe/core` (`ownMigrationsOf`), the
+/// same to the byte for a project in every language, since each applied
+/// migration is recorded with the checksum of its SQL.
+final List<Migration> mailMigrations = kitMigrations('mail');

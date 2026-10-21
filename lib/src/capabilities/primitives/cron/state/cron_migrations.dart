@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
+import 'package:scribe/src/clients/postgres/evolution/migrations/own_migrations.dart';
 
 /// The migrations of the crons, which `CronCapability.open` registers under
 /// `cron` when the crons open with a database.
@@ -39,14 +40,8 @@ import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart'
 /// the end of its last success; `updated_at` the last write. The rows of a
 /// cron renamed or removed stay, a few bytes each, and say nothing to the
 /// crons of the project, which are read by name.
-const List<Migration> cronMigrations = [
-  Migration('create_cron_state', '''
-CREATE TABLE __cron_state__ (
-  name text PRIMARY KEY,
-  paused boolean NOT NULL DEFAULT false,
-  last_try jsonb,
-  last_success timestamptz,
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-'''),
-];
+///
+/// Their SQL is written by the kit of `scribe/core` (`ownMigrationsOf`), the
+/// same to the byte for a project in every language, since each applied
+/// migration is recorded with the checksum of its SQL.
+final List<Migration> cronMigrations = kitMigrations('cron');
