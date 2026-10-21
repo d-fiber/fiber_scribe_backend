@@ -27,10 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:math';
-
-/// The source of the draws of [refreshesEarly], which needs no security.
-final Random _random = Random();
+import 'package:engine/kit.dart' show cacheRefreshesEarly;
 
 /// Whether a reader at [now] recomputes an entry expiring at [expiresAt],
 /// whose computation took [cost], before it expires, with the eagerness
@@ -48,7 +45,8 @@ final Random _random = Random();
 ///
 /// A [beta] of zero, or a [cost] of zero, never refreshes early. [draw], a
 /// number in (0, 1], replaces the random draw, for a test. The cache asks
-/// it on every hit.
+/// it on every hit; the kit of `scribe/core` draws and decides
+/// (`cacheRefreshesEarly`), the same rule for every language.
 ///
 /// ```dart
 /// refreshesEarly(
@@ -65,8 +63,11 @@ bool refreshesEarly({
   required double beta,
   double? draw,
 }) {
-  if (beta <= 0 || cost == Duration.zero) return false;
-  final roll = draw ?? (1 - _random.nextDouble());
-  final head = cost.inMicroseconds * beta * -log(roll);
-  return now.add(Duration(microseconds: head.round())).isAfter(expiresAt);
+  return cacheRefreshesEarly(
+    now: now,
+    expiresAt: expiresAt,
+    cost: cost,
+    beta: beta,
+    draw: draw,
+  );
 }

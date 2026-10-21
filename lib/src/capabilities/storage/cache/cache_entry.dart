@@ -29,6 +29,7 @@
 
 import 'dart:convert';
 
+import 'package:engine/kit.dart' show CacheText, cacheServedUntil;
 import 'package:meta/meta.dart';
 
 /// What the cache stores under a key: the value, when it expires, how long
@@ -40,7 +41,10 @@ import 'package:meta/meta.dart';
 /// holds: a store that lost its expirations, or a replica whose clock lags,
 /// does not get to serve a stale value. An entry of another generation is
 /// a miss too, which is how a clear of a whole namespace takes effect
-/// without touching its entries.
+/// without touching its entries. The text of an entry and when it is
+/// served are written by the kit of `scribe/core` (`CacheText`,
+/// `cacheServedUntil`), the same for a TypeScript instance reading the same
+/// store.
 @immutable
 final class CacheEntry {
   /// An entry holding [value], expiring at [expiresAt], whose computation
@@ -51,26 +55,14 @@ final class CacheEntry {
   /// written without a generation included.
   static CacheEntry? decode(String? text) {
     if (text == null) return null;
-    final Object? json;
-    try {
-      json = jsonDecode(text);
-    } on FormatException {
-      return null;
-    }
-    if (json case {
-      'v': final Object? value,
-      'e': final int expires,
-      'c': final int cost,
-      'g': final String generation,
-    }) {
-      return CacheEntry(
-        value,
-        DateTime.fromMillisecondsSinceEpoch(expires, isUtc: true),
-        Duration(microseconds: cost),
-        generation,
-      );
-    }
-    return null;
+    final entry = CacheText.decode(text);
+    if (entry == null) return null;
+    return CacheEntry(
+      jsonDecode(entry.valueJson),
+      entry.expiresAt,
+      entry.cost,
+      entry.generation,
+    );
   }
 
   /// The value, as the cache's codec encoded it.
@@ -108,17 +100,24 @@ final class CacheEntry {
     required Duration ttl,
     required String? current,
   }) {
-    if (generation != current || !expiresAt.isAfter(now)) return null;
-    return expiresAt.isAfter(now.add(ttl * 1.1))
-        ? CacheEntry(value, now.add(ttl), cost, generation)
-        : this;
+    final until = cacheServedUntil(
+      expiresAt,
+      now: now,
+      ttl: ttl,
+      generation: generation,
+      current: current,
+    );
+    if (until == null) return null;
+    return until == expiresAt
+        ? this
+        : CacheEntry(value, until, cost, generation);
   }
 
   /// This entry as stored.
-  String encode() => jsonEncode({
-    'v': value,
-    'e': expiresAt.millisecondsSinceEpoch,
-    'c': cost.inMicroseconds,
-    'g': generation,
-  });
+  String encode() => CacheText(
+    valueJson: jsonEncode(value),
+    expiresAt: expiresAt,
+    cost: cost,
+    generation: generation,
+  ).encode();
 }
