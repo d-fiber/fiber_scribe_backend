@@ -495,10 +495,10 @@ Handler engineRouteHandler(ScribeRoute route) => (context) {
   if (request._source case _EngineSource(:final exchange)) {
     final params = exchange.head.params;
     return route._answer(context, [
-      for (final name in route._pattern.names) params[name] ?? '',
+      for (final name in route._names) params[name] ?? '',
     ], request._routingPath);
   }
-  return RouteTable([route]).call(context);
+  return route._alone.call(context);
 };
 
 /// The handlers of a server of [routes] on the engine and the routes of

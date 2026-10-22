@@ -37,12 +37,12 @@ part of '../runtime.dart';
 /// generated `routes.dart`): one route per file, two for the `index.dart`
 /// of a folder, which answers its path with and without the slash at its
 /// end. The list has the shape the engine routes by, a pattern per route
-/// and nothing nested, so the same list can be handed to it; until scribe
-/// serves through the engine, [RouteTable] matches it in Dart, by the same
-/// rules.
+/// and nothing nested, and the engine routes every request it serves; a
+/// request that does not come through it, such as one of a test, is
+/// matched by [RouteTable] with the engine's own compiled patterns.
 ///
 /// [pattern] is the whole path, its parameters written `<name>` as the
-/// engine reads them ([_PathPattern]). [folder] is the part of it the
+/// engine reads them ([routePatternNames]). [folder] is the part of it the
 /// folder of the file answers, `/` for `routes/` itself: a route reads
 /// [Request.url] after it and the parameters of the folder in
 /// [RequestContext.mountedParams], its own in [Request.params], as it did
@@ -74,8 +74,8 @@ final class ScribeRoute {
     this.endpoints, {
     this.folder = '/',
     this.middleware = const [],
-  }) : _pattern = _PathPattern(pattern),
-       _folderNames = _PathPattern(folder).names.toSet(),
+  }) : _names = routePatternNames(pattern),
+       _folderNames = routePatternNames(folder).toSet(),
        _folderSegments = folder == '/' ? 0 : '/'.allMatches(folder).length {
     if (folder != '/' &&
         !(pattern == folder || pattern.startsWith('$folder/'))) {
@@ -101,8 +101,8 @@ final class ScribeRoute {
   /// The classes of the route file, one per method.
   final Endpoints endpoints;
 
-  /// [pattern], compiled.
-  final _PathPattern _pattern;
+  /// The names of the parameters of [pattern], in the order of its path.
+  final List<String> _names;
 
   /// The number of segments of [folder], zero for `/`.
   final int _folderSegments;
@@ -117,6 +117,10 @@ final class ScribeRoute {
     (inner, wrap) => wrap(inner),
   );
 
+  /// The table of this route alone, which matches a request the engine did
+  /// not route to it.
+  late final RouteTable _alone = RouteTable([this]);
+
   /// The response of this route to [context], whose path [routingPath]
   /// gave the parameters [values], in the order of the pattern's names:
   /// [RouteTable] matches them in Dart, the engine hands them over.
@@ -130,7 +134,7 @@ final class ScribeRoute {
     List<String> values,
     String routingPath,
   ) async {
-    final names = _pattern.names;
+    final names = _names;
     final own = <String, String>{};
     final mounted = <String, String>{};
     for (var index = 0; index < names.length; index++) {
@@ -175,46 +179,26 @@ final class RouteTable {
   ///
   /// Throws an [ArgumentError] when two routes have the same pattern, which
   /// the engine refuses too: the second could never answer.
-  RouteTable(Iterable<ScribeRoute> routes) {
-    for (final route in routes) {
-      if (!_patterns.add(route.pattern)) {
-        throw ArgumentError.value(
-          route.pattern,
-          'routes',
-          'two routes have this pattern',
-        );
-      }
-      if (route._pattern.isLiteral) {
-        _literal[route.pattern] = route;
-      } else {
-        _dynamic.add(route);
-      }
-    }
-  }
+  RouteTable(Iterable<ScribeRoute> routes)
+    : _routes = List.unmodifiable(routes),
+      _paths = RoutePaths([for (final route in routes) route.pattern]);
 
-  /// The patterns of the routes, to refuse one given twice.
-  final _patterns = <String>{};
+  /// The routes, in the order they are tried.
+  final List<ScribeRoute> _routes;
 
-  /// The routes without parameters, by their path.
-  final _literal = <String, ScribeRoute>{};
-
-  /// The routes with parameters, in the order they are tried.
-  final _dynamic = <ScribeRoute>[];
+  /// The patterns of [_routes], compiled by the engine, which finds the
+  /// route a path matches as it routes a request.
+  final RoutePaths _paths;
 
   /// The response of the route that matches the request of [context].
   Future<Response> call(RequestContext context) async {
     final request = context.request;
     if (request._supportedMethod == null) {
-      return _patterns.isEmpty ? Router.routeNotFound : Router.methodNotAllowed;
+      return _routes.isEmpty ? Router.routeNotFound : Router.methodNotAllowed;
     }
     final path = request._routingPath;
-    if (_literal[path] case final route?) {
-      return route._answer(context, const [], path);
-    }
-    for (final route in _dynamic) {
-      if (route._pattern.match(path) case final values?) {
-        return route._answer(context, values, path);
-      }
+    if (_paths.find(path) case (:final rank, :final values)) {
+      return _routes[rank]._answer(context, values, path);
     }
     return Router.routeNotFound;
   }

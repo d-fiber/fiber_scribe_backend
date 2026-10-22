@@ -48,6 +48,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:engine/engine.dart' as engine;
+import 'package:engine/engine.dart' show RoutePaths, routePatternNames;
 import 'package:engine/kit.dart'
     show
         errorFrame,
@@ -122,7 +123,6 @@ part 'messages/response.dart';
 part 'messages/result.dart';
 part 'middleware/access_log.dart';
 part 'routing/cascade.dart';
-part 'routing/path_pattern.dart';
 part 'routing/route.dart';
 part 'routing/route_pattern.dart';
 part 'routing/route_table.dart';
