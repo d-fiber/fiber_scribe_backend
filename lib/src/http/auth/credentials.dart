@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/kit.dart'
+    show readBasicCredentials, readBearerToken, readCookies;
 import 'package:scribe/src/http/runtime.dart';
 
 /// What a request sends to say who it comes from.
@@ -36,7 +36,7 @@ import 'package:scribe/src/http/runtime.dart';
 /// Each kind reads itself from the headers of a request and gives back
 /// null when the request does not carry it, or carries it in a form that
 /// cannot be read: a request that cannot prove who it is gets a 401, never
-/// a 500. The authentication middlewares read the kind they expect and
+/// a 500. `engine-kit` reads these headers, the same for every language. The authentication middlewares read the kind they expect and
 /// hand it to the project, which knows the users.
 ///
 /// ```dart
@@ -56,28 +56,18 @@ final class BasicCredentials extends Credentials {
   /// The Basic credentials of [request], or null when it sends none or
   /// they do not decode.
   ///
-  /// The value is decoded as UTF-8, as RFC 7617 recommends, and only the
-  /// first colon separates the username, so a password may hold colons.
+  /// The value is standard base64 with its padding, decoded as UTF-8 as RFC
+  /// 7617 recommends, and only the first colon separates the username, so
+  /// a password may hold colons.
   ///
   /// ```dart
   /// // Authorization: Basic YWRhOnA6dw==  (ada:p:w)
   /// BasicCredentials.of(request)?.password; // p:w
   /// ```
   static BasicCredentials? of(Request request) {
-    final encoded = _authorization(request, 'Basic');
-    if (encoded == null) return null;
-    final String decoded;
-    try {
-      decoded = utf8.decode(base64Decode(encoded));
-    } on FormatException {
-      return null;
-    }
-    final colon = decoded.indexOf(':');
-    if (colon < 0) return null;
-    return BasicCredentials(
-      decoded.substring(0, colon),
-      decoded.substring(colon + 1),
-    );
+    final read = readBasicCredentials(request.headers['Authorization']);
+    if (read == null) return null;
+    return BasicCredentials(read.username, read.password);
   }
 
   /// The username, everything before the first colon.
@@ -117,23 +107,13 @@ final class BearerToken extends Credentials {
   /// BearerToken.of(request)?.token; // abc
   /// ```
   static BearerToken? of(Request request) {
-    final token = _authorization(request, 'Bearer') ?? _protocolToken(request);
-    return token == null || token.isEmpty ? null : BearerToken(token);
-  }
-
-  /// The token a WebSocket upgrade [request] carries as a subprotocol, or
-  /// null.
-  static String? _protocolToken(Request request) {
-    if (request.headers['upgrade']?.toLowerCase() != 'websocket') return null;
-    final offered = request.headers['sec-websocket-protocol'];
-    if (offered == null) return null;
-    for (final protocol in offered.split(',')) {
-      final trimmed = protocol.trim();
-      if (trimmed.startsWith(protocolPrefix)) {
-        return trimmed.substring(protocolPrefix.length);
-      }
-    }
-    return null;
+    final headers = request.headers;
+    final token = readBearerToken(
+      authorization: headers['Authorization'],
+      upgrade: headers['upgrade'],
+      protocols: headers['sec-websocket-protocol'],
+    );
+    return token == null ? null : BearerToken(token);
   }
 
   /// The token, as sent.
@@ -171,39 +151,10 @@ final class RequestCookies extends Credentials {
   static RequestCookies? of(Request request) {
     final header = request.headers['Cookie'];
     if (header == null) return null;
-    final cookies = <String, String>{};
-    for (final piece in header.split(';')) {
-      final equals = piece.indexOf('=');
-      if (equals < 0) continue;
-      final name = piece.substring(0, equals).trim();
-      final value = _unquoted(piece.substring(equals + 1).trim());
-      if (!_token.hasMatch(name) || _control.hasMatch(value)) continue;
-      cookies.putIfAbsent(name, () => value);
-    }
+    final cookies = readCookies(header);
     return cookies.isEmpty ? null : RequestCookies(cookies);
-  }
-
-  /// The characters of a cookie name, the token of RFC 9110.
-  static final _token = RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
-
-  /// A control character, which no cookie value holds.
-  static final _control = RegExp(r'[\x00-\x1f\x7f]');
-
-  /// [value] without the double quotes around it, if it has a pair.
-  static String _unquoted(String value) {
-    return value.length >= 2 && value.startsWith('"') && value.endsWith('"')
-        ? value.substring(1, value.length - 1)
-        : value;
   }
 
   /// The cookies, by name.
   final Map<String, String> cookies;
-}
-
-/// The credentials of the `Authorization` header of [request] when it uses
-/// [scheme], such as `abc` for `Bearer abc`, or null.
-String? _authorization(Request request, String scheme) {
-  final parts = request.headers['Authorization']?.split(' ');
-  if (parts == null || parts.length != 2 || parts.first != scheme) return null;
-  return parts.last;
 }
