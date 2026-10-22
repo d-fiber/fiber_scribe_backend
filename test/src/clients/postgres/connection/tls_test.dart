@@ -32,9 +32,9 @@ library;
 
 import 'dart:io';
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/connection/database_url.dart';
-import 'package:scribe/src/clients/postgres/connection/failover_pool.dart';
 import 'package:test/test.dart';
 
 import '../support/postgres_relay.dart';
@@ -129,16 +129,12 @@ void main() {
       '?sslmode=$sslmode&connect_timeout_ms=3000',
       certificateAuthority: authority,
     );
-    final pool = FailoverPool(
-      address.endpoints,
-      address.target,
-      address.settings,
-    );
+    final pool = DatabasePool(address.openPool());
     try {
       final rows = await pool.execute('SELECT current_database()');
       return rows.single[0]! as String;
     } finally {
-      await pool.close(force: true);
+      pool.close();
     }
   }
 
@@ -175,7 +171,13 @@ void main() {
   test('refuses a certificate whose name is not the host', () async {
     await expectLater(
       databaseThrough('127.0.0.1', authority: pem('authority')),
-      throwsA(isA<pg.BadCertificateException>()),
+      throwsA(
+        isA<PostgresUnavailable>().having(
+          (failure) => failure.message,
+          'message',
+          contains('certificate'),
+        ),
+      ),
     );
     expect(relay.secured, 0);
   });
@@ -183,11 +185,23 @@ void main() {
   test('refuses a certificate the authority given did not sign', () async {
     await expectLater(
       databaseThrough('localhost', authority: pem('stranger')),
-      throwsA(isA<pg.BadCertificateException>()),
+      throwsA(
+        isA<PostgresUnavailable>().having(
+          (failure) => failure.message,
+          'message',
+          contains('certificate'),
+        ),
+      ),
     );
     await expectLater(
       databaseThrough('localhost'),
-      throwsA(isA<pg.BadCertificateException>()),
+      throwsA(
+        isA<PostgresUnavailable>().having(
+          (failure) => failure.message,
+          'message',
+          contains('certificate'),
+        ),
+      ),
       reason: 'the authorities of the system did not sign it either',
     );
     expect(relay.secured, 0);

@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/testing.dart';
@@ -69,7 +69,7 @@ void main() {
   }
 
   test(
-    'a write, a raw read and an engine write in one transaction take nine '
+    'a write, a raw read and an engine write in one transaction take six '
     'round trips',
     () async {
       final exchanges = await exchangesOf(
@@ -90,24 +90,23 @@ void main() {
       );
       expect(
         exchanges,
-        9,
+        6,
         reason:
             'BEGIN with the scope of alice and the savepoint of the write, '
-            'the insert and its portal, the release with the scope of the '
-            'system, the read and its portal, the engine write and its '
-            'portal, then COMMIT',
+            'the insert, the release with the scope of the system, the '
+            'read, the engine write, then COMMIT',
       );
     },
   );
 
-  test('a read of a guarded table outside a transaction takes four', () async {
+  test('a read of a guarded table outside a transaction takes three', () async {
     final exchanges = await exchangesOf(
       () => asCaller(account(alice), () => orderTable.all.get()),
     );
     expect(
       exchanges,
-      4,
-      reason: 'BEGIN with the scope, the read and its portal, COMMIT',
+      3,
+      reason: 'BEGIN with the scope, the read, COMMIT',
     );
   });
 
@@ -132,7 +131,7 @@ void main() {
           [alice],
         ),
       ),
-      throwsA(isA<pg.ServerException>()),
+      throwsA(isA<PostgresServerError>()),
     );
     await Postgres.internalSql('SELECT 1');
     expect(relay.accepted, opened, reason: 'no connection was opened again');

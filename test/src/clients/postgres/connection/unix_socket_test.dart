@@ -29,8 +29,8 @@
 
 import 'dart:io';
 
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/connection/database_url.dart';
-import 'package:scribe/src/clients/postgres/connection/failover_pool.dart';
 import 'package:test/test.dart';
 
 import '../support/postgres_relay.dart';
@@ -62,16 +62,12 @@ void main() {
       '${url.scheme}://${url.userInfo}@${url.path}'
       '?host=${Uri.encodeQueryComponent(directory.path)}',
     );
-    final pool = FailoverPool(
-      address.endpoints,
-      address.target,
-      address.settings,
-    );
+    final pool = DatabasePool(address.openPool());
     try {
       final rows = await pool.execute('SELECT current_database()');
       expect(rows.single[0], url.pathSegments.first);
     } finally {
-      await pool.close(force: true);
+      pool.close();
     }
     expect(relay.accepted, 1, reason: 'the connection went through the socket');
   });

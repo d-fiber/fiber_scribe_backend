@@ -30,8 +30,8 @@
 import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
+import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/codec/column_limits.dart';
 import 'package:scribe/src/clients/postgres/connection/transaction.dart';
 import 'package:scribe/src/clients/postgres/database/database.dart';
@@ -334,7 +334,7 @@ sealed class QueryBase<
   ///
   /// Throws an [UnsafeQueryError] when more match without a limit, rather
   /// than answer part of the list.
-  Future<List<pg.ResultRow>> _rows() async {
+  Future<List<PostgresRow>> _rows() async {
     final bounded = _state.limit == null;
     final statement = _select(
       limit: _state.limit ?? maxRows + 1,
@@ -488,7 +488,7 @@ sealed class QueryBase<
           ? null
           : _withCondition(Keyset(columns, _decodeCursor(after, columns))),
     );
-    final pg.Result rows;
+    final PostgresAnswer rows;
     try {
       rows = await _readRows(_next(state)._select(limit: request.size + 1));
     } on Refusal catch (refusal) {
@@ -496,8 +496,8 @@ sealed class QueryBase<
         rethrow;
       }
       throw _forgedCursor;
-    } on pg.ServerException catch (error) {
-      if (after == null || !(SqlState.of(error)?.isDataException ?? false)) {
+    } on PostgresServerError catch (error) {
+      if (after == null || !SqlState.of(error).isDataException) {
         rethrow;
       }
       throw _forgedCursor;
@@ -524,8 +524,8 @@ sealed class QueryBase<
   /// and not from the replica; runs it as it is otherwise.
   ///
   /// Each statement on such a table opens a transaction of its own, with
-  /// its `BEGIN`, its settings and its `COMMIT`; sharing one saves three
-  /// round trips on each statement after the first. On a table without
+  /// its `BEGIN`, its settings and its `COMMIT`; sharing one saves the
+  /// `BEGIN` and the `COMMIT` of each statement after the first. On a table without
   /// row-level security a statement is a single round trip, which a
   /// transaction would make three.
   Future<R> _together<R>(Future<R> Function() reads) {
@@ -540,7 +540,7 @@ sealed class QueryBase<
 
   /// The rows [statement] reads, from the replica when this query says
   /// so.
-  Future<pg.Result> _readRows(SqlStatement statement) =>
+  Future<PostgresAnswer> _readRows(SqlStatement statement) =>
       _session.execute(statement, fromReplica: _state.fromReplica);
 
   /// The condition of this query with every condition [filter] writes.

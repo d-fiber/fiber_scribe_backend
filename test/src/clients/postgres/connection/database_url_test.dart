@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/connection/target_session.dart';
 import 'package:test/test.dart';
@@ -62,14 +62,20 @@ void main() {
       final url = DatabaseUrl.parse(
         'postgres://app:s3cret@db.example.com/main',
       );
-      expect(url.endpoint.host, 'db.example.com');
-      expect(url.endpoint.port, 5432);
-      expect(url.endpoint.database, 'main');
-      expect(url.endpoint.username, 'app');
-      expect(url.endpoint.password, 's3cret');
-      expect(url.settings.sslMode, pg.SslMode.verifyFull);
-      expect(url.settings.maxConnectionCount, 10);
-      expect(url.settings.queryTimeout, const Duration(seconds: 30));
+      expect(url.endpoints.single.host, 'db.example.com');
+      expect(url.endpoints.single.port, 5432);
+      expect(url.database, 'main');
+      expect(url.user, 'app');
+      expect(url.password, 's3cret');
+      expect(url.encryption, PostgresEncryption.verifyFull);
+      expect(url.maxConnections, 10);
+      expect(url.queryTimeout, const Duration(seconds: 30));
+      expect(
+        url.onOpen,
+        'SET statement_timeout = 30000; SET lock_timeout = 10000; '
+        'SET idle_in_transaction_session_timeout = 60000; '
+        "SET TIME ZONE 'UTC'",
+      );
       expect(url.schema, isNull);
     });
 
@@ -78,11 +84,12 @@ void main() {
         'postgresql://app:p%40ss%3Aword@127.0.0.1:55432/main'
         '?sslmode=disable&pool=4&query_timeout_ms=500&schema=tenant_a',
       );
-      expect(url.endpoint.password, 'p@ss:word');
-      expect(url.endpoint.port, 55432);
-      expect(url.settings.sslMode, pg.SslMode.disable);
-      expect(url.settings.maxConnectionCount, 4);
-      expect(url.settings.queryTimeout, const Duration(milliseconds: 500));
+      expect(url.password, 'p@ss:word');
+      expect(url.endpoints.single.port, 55432);
+      expect(url.encryption, PostgresEncryption.disable);
+      expect(url.maxConnections, 4);
+      expect(url.queryTimeout, const Duration(milliseconds: 500));
+      expect(url.onOpen, endsWith('; SET search_path TO "tenant_a"'));
       expect(url.schema, 'tenant_a');
     });
 
@@ -91,7 +98,7 @@ void main() {
       int? poolOf(String pool, int sharedBy) => DatabaseUrl.parse(
         'postgres://app:pw@db/main?pool=$pool',
         sharedBy: sharedBy,
-      ).settings.maxConnectionCount;
+      ).maxConnections;
 
       expect(poolOf('10', 1), 10);
       expect(poolOf('20', 4), 5);
@@ -132,10 +139,7 @@ void main() {
         [for (final e in url.endpoints) (e.host, e.port)],
         [('db1', 5433), ('10.0.0.2', 5432), ('2001:db8::1', 6432)],
       );
-      expect(
-        url.endpoints.map((e) => (e.database, e.username, e.password)).toSet(),
-        {('main', 'app', 'p@ss')},
-      );
+      expect((url.database, url.user, url.password), ('main', 'app', 'p@ss'));
       expect(url.hosts, 'db1:5433, 10.0.0.2:5432, 2001:db8::1:6432');
       expect(url.target, TargetSession.readWrite);
     });
@@ -214,16 +218,19 @@ void main() {
       final url = DatabaseUrl.parse(
         'postgres://app:pw@/main?host=/cloudsql/project:region:db',
       );
-      expect(url.endpoint.isUnixSocket, isTrue);
-      expect(url.endpoint.host, '/cloudsql/project:region:db/.s.PGSQL.5432');
-      expect(url.endpoint.database, 'main');
-      expect(url.settings.sslMode, pg.SslMode.disable);
+      expect(url.endpoints.single.socket, isTrue);
+      expect(
+        url.endpoints.single.host,
+        '/cloudsql/project:region:db/.s.PGSQL.5432',
+      );
+      expect(url.database, 'main');
+      expect(url.encryption, PostgresEncryption.disable);
       expect(url.hosts, '/cloudsql/project:region:db/.s.PGSQL.5432');
       expect(
         DatabaseUrl.parse(
           'postgres://app:pw@%2Fvar%2Frun%2Fpostgresql%2F/main'
           '?port=6432&sslmode=disable',
-        ).endpoint.host,
+        ).endpoints.single.host,
         '/var/run/postgresql/.s.PGSQL.6432',
       );
       expect(
@@ -231,7 +238,7 @@ void main() {
           for (final e in DatabaseUrl.parse(
             'postgres://app:pw@/main?host=db1,db2:6000&port=5433',
           ).endpoints)
-            (e.host, e.port, e.isUnixSocket),
+            (e.host, e.port, e.socket),
         ],
         [('db1', 5433, false), ('db2', 6000, false)],
       );
@@ -304,11 +311,11 @@ void main() {
         'postgres://u:p@db.example.com/app',
         certificateAuthority: _testAuthority,
       );
-      expect(url.settings.securityContext, isNotNull);
+      expect(url.certificateAuthority, _testAuthority);
       expect(
         DatabaseUrl.parse(
           'postgres://u:p@db.example.com/app',
-        ).settings.securityContext,
+        ).certificateAuthority,
         isNull,
       );
     });

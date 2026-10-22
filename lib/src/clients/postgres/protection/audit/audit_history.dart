@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/protection/audit/audit_entry.dart';
 
@@ -50,16 +50,18 @@ Future<List<AuditEntry>> readHistory(
   Object key,
   int limit,
 ) async {
-  final rows = await Postgres.plain(
-    pg.Sql(
-      'SELECT operation, actor, by_system, before, after, at FROM __audit__ '
-      r'WHERE table_name = $1 AND row_key = $2 ORDER BY id DESC LIMIT $3',
-      types: [pg.Type.text, pg.Type.text, pg.Type.integer],
-    ),
+  final answer = await Postgres.plain(
+    'SELECT operation, actor, by_system, before, after, at FROM __audit__ '
+    r'WHERE table_name = $1 AND row_key = $2 ORDER BY id DESC LIMIT $3',
     [table, '$key', limit],
+    types: const [
+      PostgresTypes.text,
+      PostgresTypes.text,
+      PostgresTypes.integer,
+    ],
   );
   return [
-    for (final row in rows)
+    for (final row in answer)
       AuditEntry(
         operation: AuditOperation.fromSql(row[0]! as String),
         actor: row[1] as String?,

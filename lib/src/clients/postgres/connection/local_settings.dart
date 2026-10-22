@@ -27,7 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 
 /// Sets each of [settings] for the transaction of [session] only, in one
 /// statement.
@@ -43,7 +44,7 @@ import 'package:postgres/postgres.dart' as pg;
 /// await setLocal(session, [('fiber.owner', accountId), ('lock_timeout', '10000')]);
 /// ```
 Future<void> setLocal(
-  pg.Session session,
+  DatabaseSession session,
   List<(String, String)> settings,
 ) async {
   if (settings.isEmpty) return;
@@ -52,10 +53,8 @@ Future<void> setLocal(
       'set_config(\$${2 * i + 1}, \$${2 * i + 2}, true)',
   ];
   await session.execute(
-    pg.Sql(
-      'SELECT ${calls.join(', ')}',
-      types: List.filled(2 * settings.length, pg.Type.text),
-    ),
+    'SELECT ${calls.join(', ')}',
+    types: List.filled(2 * settings.length, PostgresTypes.text),
     parameters: [
       for (final (name, value) in settings) ...[name, value],
     ],
@@ -66,10 +65,10 @@ Future<void> setLocal(
 /// the names and values written in its text, or null when one of them holds
 /// a character outside [_literal].
 ///
-/// Inside a transaction, a statement with parameters costs the driver two
-/// round trips, its own and the close of its portal, where a statement
-/// without parameters goes in one exchange of the simple protocol, which
-/// can also carry `BEGIN` or a savepoint before it. A value enters the text
+/// Inside a transaction, a statement with parameters is an exchange of its
+/// own, where a statement without parameters goes in one exchange of the
+/// simple protocol, which also carries the `BEGIN` or the savepoint before
+/// it. A value enters the text
 /// only when it holds nothing but letters, digits and `_.:@/+=,"-`, none of
 /// which a quote, a backslash or a dollar could follow to end the literal,
 /// whatever `standard_conforming_strings` says: an account identifier, a

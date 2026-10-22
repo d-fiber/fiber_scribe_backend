@@ -168,7 +168,7 @@ final class GroupedQuery<
 
   /// The values of the keys in [row], by label, read from its first
   /// columns in the order of the keys.
-  Map<String, Object?> _keysOf(pg.ResultRow row) => {
+  Map<String, Object?> _keysOf(PostgresRow row) => {
     for (final (index, key) in _keys.indexed) key.label: row[index],
   };
 

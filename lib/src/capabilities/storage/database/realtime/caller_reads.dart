@@ -45,7 +45,7 @@ import 'package:scribe/src/types/scope/request_scope.dart';
 /// so an event never shows a row its follower may not read. A change
 /// followed by a hundred callers costs a hundred reads; run one by one,
 /// each would open its own transaction to set the scope of its caller,
-/// four round trips. Gathered in the turn of the event loop that asked for
+/// three round trips. Gathered in the turn of the event loop that asked for
 /// them, they share one `BEGIN` and one `COMMIT`, each statement sending
 /// the settings of its own caller first.
 ///

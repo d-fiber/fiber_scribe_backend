@@ -179,8 +179,8 @@ void main() {
         'postgres://app:p%3Ass@db/main?query_timeout_ms=2000',
       );
 
-      expect(url.endpoint.username, 'app');
-      expect(url.endpoint.password, 'p:ss');
+      expect(url.user, 'app');
+      expect(url.password, 'p:ss');
       expect(
         () => DatabaseUrl.parse('postgres://db/main?lock_timeout_ms=1'),
         _invalidVariable('DATABASE_URL'),

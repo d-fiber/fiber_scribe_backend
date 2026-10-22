@@ -162,7 +162,7 @@ abstract base class _TableAccess<
   /// await orderTable.find(const OrderId('not-a-uuid')); // throws invalid
   /// ```
   @internal
-  Future<pg.Result> execute(
+  Future<PostgresAnswer> execute(
     SqlStatement statement, {
     bool fromReplica = false,
   }) async {
@@ -175,10 +175,10 @@ abstract base class _TableAccess<
       );
       if (!_reads(statement)) Reactions.written(table.name);
       return result;
-    } on pg.ServerException catch (error) {
+    } on PostgresServerError catch (error) {
       if (!_reads(statement) ||
           table.schema.view != null ||
-          !(SqlState.of(error)?.isDataException ?? false)) {
+          !SqlState.of(error).isDataException) {
         rethrow;
       }
       _log.warning(
@@ -205,13 +205,16 @@ abstract base class _TableAccess<
   /// of `fiber.owner` and whether `fiber.scope` is `system` as the actor of
   /// the change; plain, it would name nobody, or whoever the transaction
   /// last ran a statement for.
-  Future<pg.Result> _run(SqlStatement statement, {required bool fromReplica}) {
+  Future<PostgresAnswer> _run(
+    SqlStatement statement, {
+    required bool fromReplica,
+  }) {
     if (!table.schema.guarded &&
         table.schema.view == null &&
         !statement.scoped &&
         !(table.schema.audited && !_reads(statement))) {
       return Postgres.plain(
-        statement.toSql(),
+        statement.text,
         statement.parameters,
         fromReplica: fromReplica,
       );
@@ -221,7 +224,7 @@ abstract base class _TableAccess<
       Postgres.recordBypass(past, table.name, statement.text);
     }
     return Postgres.execute(
-      statement.toSql(),
+      statement.text,
       statement.parameters,
       fromReplica: fromReplica,
       scope: past != null
@@ -265,9 +268,10 @@ abstract base class _TableAccess<
     return 'CASE WHEN ${table.schema.readableSql(column)} THEN $value END';
   }
 
-  /// The model of a driver row whose `row` column holds [rowExpression].
+  /// The model of a row, by the name of its columns, whose `row` column
+  /// holds [rowExpression].
   @internal
-  T read(pg.ResultRow row) =>
+  T read(PostgresRow row) =>
       table.read(row.toColumnMap()['row']! as Map<String, Object?>);
 
   /// Writes ` (c1, c2) = (SELECT c1, c2 FROM jsonb_populate_record(...))`,

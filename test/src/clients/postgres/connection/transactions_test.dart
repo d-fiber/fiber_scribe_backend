@@ -29,7 +29,6 @@
 
 import 'dart:async';
 
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/connection/transaction.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
@@ -361,7 +360,7 @@ void main() {
   group('scope of each statement in a transaction', () {
     Future<String?> ownerSeenBy(RowScope scope) async {
       final result = await Postgres.execute(
-        pg.Sql("SELECT current_setting('fiber.owner', true)"),
+        "SELECT current_setting('fiber.owner', true)",
         const [],
         scope: scope,
       );

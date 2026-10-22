@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 
 /// A SQLSTATE, the five-character code Postgres gives each error, with
 /// the codes scribe reads named.
@@ -43,6 +43,9 @@ import 'package:postgres/postgres.dart' as pg;
 /// state?.isIntegrityViolation; // true for any 23 code
 /// ```
 extension type const SqlState(String code) {
+  /// The code of [error].
+  SqlState.of(PostgresServerError error) : code = error.code;
+
   /// A row with the same unique values exists.
   static const SqlState uniqueViolation = SqlState('23505');
 
@@ -67,10 +70,6 @@ extension type const SqlState(String code) {
 
   /// Two transactions waited on each other, and Postgres stopped one.
   static const SqlState deadlockDetected = SqlState('40P01');
-
-  /// The code of [error], or null when the server gave none.
-  static SqlState? of(pg.ServerException error) =>
-      error.code == null ? null : SqlState(error.code!);
 
   /// Whether this code is of class `23`, an integrity constraint violation.
   bool get isIntegrityViolation => code.startsWith('23');

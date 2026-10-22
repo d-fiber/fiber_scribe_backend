@@ -30,8 +30,8 @@
 import 'dart:convert';
 
 import 'package:engine/kit.dart' show ColumnSchema, PolicySchema;
+import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/codec/column_limits.dart';
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/errors/sql_state.dart';

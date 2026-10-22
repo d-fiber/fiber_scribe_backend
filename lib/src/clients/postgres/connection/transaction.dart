@@ -29,8 +29,9 @@
 
 import 'dart:async';
 
+import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:postgres/postgres.dart' as pg;
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/connection/local_settings.dart';
 
 /// A transaction in progress, or a transaction opened inside one, carried by
@@ -41,8 +42,8 @@ import 'package:scribe/src/clients/postgres/connection/local_settings.dart';
 /// transaction by mistake.
 ///
 /// The transaction drives `BEGIN`, `COMMIT` and its savepoints itself on a
-/// connection of the pool, rather than through the `runTx` of the driver,
-/// so that what carries no value travels with what follows. `BEGIN` waits
+/// connection the pool lends it, so that what carries no value travels with
+/// what follows. `BEGIN` waits
 /// for the first statement and leaves with its settings and its savepoint,
 /// in one exchange of the simple protocol; the release of a savepoint waits
 /// for the next exchange, or for `COMMIT`, which releases it anyway. A
@@ -102,42 +103,40 @@ final class ZoneTransaction {
   /// what [body] answers.
   ///
   /// The transaction commits when [body] returns and rolls back when it
-  /// throws, then the error is thrown again outside the pool: a failed body
-  /// keeps the connection, which the pool of the driver would otherwise
-  /// close for any error that is not one of Postgres, and open again on the
-  /// next request. A body that returns although a statement of its
-  /// transaction failed outside a guarded write rolls back too, and throws
-  /// the error of that statement.
+  /// throws, then the connection goes back to the pool and the error is
+  /// thrown again: a failed body keeps the connection, unless a failure left
+  /// it in a state that is not known. A body that returns although a
+  /// statement of its transaction failed outside a guarded write rolls back
+  /// too, and throws the error of that statement.
   static Future<T> open<T>(
-    pg.Pool<void> pool,
+    DatabasePool pool,
     Future<T> Function() body, {
     List<(String, String)> settings = const [],
     bool serializable = false,
   }) async {
     late T value;
     var committed = const <void Function()>{};
-    final failure = await pool.withConnection((connection) async {
-      final line = _Line(connection, settings, serializable: serializable);
-      final transaction = ZoneTransaction._(line, 0);
-      line.top = transaction;
-      (Object, StackTrace)? failure;
-      try {
-        value = await runZoned(
-          body,
-          zoneValues: {_key: transaction, _guardKey: null},
-        );
-      } on Object catch (error, stackTrace) {
-        failure = (error, stackTrace);
-      }
-      transaction._open = false;
-      try {
-        await line.end(commit: failure == null);
-      } on Object catch (error, stackTrace) {
-        failure ??= (error, stackTrace);
-      }
-      if (failure == null) committed = line.committed;
-      return failure;
-    });
+    final lease = await pool.lease();
+    final line = _Line(lease, settings, serializable: serializable);
+    final transaction = ZoneTransaction._(line, 0);
+    line.top = transaction;
+    (Object, StackTrace)? failure;
+    try {
+      value = await runZoned(
+        body,
+        zoneValues: {_key: transaction, _guardKey: null},
+      );
+    } on Object catch (error, stackTrace) {
+      failure = (error, stackTrace);
+    }
+    transaction._open = false;
+    try {
+      await line.end(commit: failure == null);
+    } on Object catch (error, stackTrace) {
+      failure ??= (error, stackTrace);
+    }
+    if (failure == null) committed = line.committed;
+    await lease.release(discard: line.discarded);
     if (failure case (final error, final stackTrace)) {
       Error.throwWithStackTrace(error, stackTrace);
     }
@@ -184,7 +183,7 @@ final class ZoneTransaction {
   /// succeeds costs no round trip more.
   static Future<R> guarded<R>(
     Future<R> Function() write, {
-    required bool Function(pg.ServerException error) refuses,
+    required bool Function(PostgresServerError error) refuses,
   }) => runZoned(write, zoneValues: {_guardKey: refuses});
 
   /// Runs [run] on the connection once [settings] are in force, after the
@@ -211,11 +210,11 @@ final class ZoneTransaction {
   /// transaction would be rolled back with its savepoint.
   Future<R> statement<R>(
     List<(String, String)>? settings,
-    Future<R> Function(pg.Session session) run, {
+    Future<R> Function(DatabaseSession session) run, {
     bool trusted = true,
   }) {
     final refuses =
-        Zone.current[_guardKey] as bool Function(pg.ServerException)?;
+        Zone.current[_guardKey] as bool Function(PostgresServerError)?;
     return _line.turn(() {
       _checkTurn();
       return _line.statement(settings, run, refuses: refuses, trusted: trusted);
@@ -266,11 +265,11 @@ final class ZoneTransaction {
     return value;
   }
 
-  /// A driver session whose statements run in this transaction through
+  /// A session whose statements run in this transaction through
   /// [statement], without settings and untrusted.
   ///
   /// Throws a [StateError] from a statement once the transaction has ended.
-  pg.Session get session => _FrameSession(this);
+  DatabaseSession get session => _FrameSession(this);
 
   /// Throws a [StateError] when this transaction has ended, or when a
   /// transaction nested in it runs.
@@ -296,8 +295,8 @@ final class ZoneTransaction {
 /// the order of their statements, the text not sent yet, the settings in
 /// force and the error that aborted the transaction.
 final class _Line {
-  /// The line of a transaction on [connection], with [settings] set at its
-  /// start, `SERIALIZABLE` when [serializable].
+  /// The line of a transaction on [connection], the connection a pool lent,
+  /// with [settings] set at its start, `SERIALIZABLE` when [serializable].
   _Line(
     this.connection,
     List<(String, String)> settings, {
@@ -319,7 +318,7 @@ final class _Line {
   static const String _write = 'scribe_write';
 
   /// The connection the transaction holds until it ends.
-  final pg.Connection connection;
+  final PostgresLease connection;
 
   /// Whether the transaction runs `SERIALIZABLE`.
   final bool serializable;
@@ -359,6 +358,11 @@ final class _Line {
   /// a lost socket or a timeout, so that it is closed rather than pooled.
   bool _broken = false;
 
+  /// Whether the connection is closed rather than given back to the pool
+  /// once the transaction ends: its state is not known, or its `ROLLBACK`
+  /// failed.
+  bool discarded = false;
+
   /// Runs [step] once the step before ends, and answers what it answers.
   Future<R> turn<R>(FutureOr<R> Function() step) {
     final previous = _last;
@@ -380,14 +384,14 @@ final class _Line {
   /// statement.
   Future<R> statement<R>(
     List<(String, String)>? settings,
-    Future<R> Function(pg.Session session) run, {
-    required bool Function(pg.ServerException error)? refuses,
+    Future<R> Function(DatabaseSession session) run, {
+    required bool Function(PostgresServerError error)? refuses,
     required bool trusted,
   }) async {
     if (_startSettings case final start?) {
       _startSettings = null;
       await _flush();
-      await _marked(() => setLocal(connection, start));
+      await _marked(() => setLocal(_LeaseSession(connection), start));
     }
     List<(String, String)>? applied;
     if (settings != null && settings.isNotEmpty && !_holds(settings)) {
@@ -395,7 +399,7 @@ final class _Line {
       final literal = setLocalSql(settings);
       if (literal == null) {
         await _flush();
-        await _marked(() => setLocal(connection, settings));
+        await _marked(() => setLocal(_LeaseSession(connection), settings));
         _settings = settings;
       } else {
         _pending.add(_Step(literal));
@@ -406,12 +410,12 @@ final class _Line {
     await _flush();
     if (applied != null) _settings = applied;
     try {
-      final result = await run(connection);
+      final result = await run(_LeaseSession(connection));
       if (refuses != null) {
         _pending.add(_Step('RELEASE SAVEPOINT $_write'));
       }
       return result;
-    } on pg.ServerException catch (error) {
+    } on PostgresServerError catch (error) {
       if (refuses != null && refuses(error)) {
         await _quietly(
           'ROLLBACK TO SAVEPOINT $_write; RELEASE SAVEPOINT $_write',
@@ -476,26 +480,26 @@ final class _Line {
   Future<void> end({required bool commit}) => turn(() async {
     if (!_begun) return;
     if (_broken) {
-      await connection.close(force: true);
+      discarded = true;
       if (commit) Error.throwWithStackTrace(aborted!, StackTrace.current);
       return;
     }
     final error = aborted;
     if (commit && error == null) {
       try {
-        await connection.execute('COMMIT', queryMode: pg.QueryMode.simple);
-      } on pg.ServerException {
+        await connection.execute('COMMIT', simple: true);
+      } on PostgresServerError {
         rethrow;
       } on Object {
-        await connection.close(force: true);
+        discarded = true;
         rethrow;
       }
       return;
     }
     try {
-      await connection.execute('ROLLBACK', queryMode: pg.QueryMode.simple);
+      await connection.execute('ROLLBACK', simple: true);
     } on Object {
-      await connection.close(force: true);
+      discarded = true;
       rethrow;
     }
     if (commit) Error.throwWithStackTrace(error!, StackTrace.current);
@@ -517,7 +521,7 @@ final class _Line {
   /// Sends [sql], statements without values, in one exchange of the
   /// simple protocol.
   Future<void> _send(String sql) => _marked(
-    () => connection.execute(sql, queryMode: pg.QueryMode.simple),
+    () => connection.execute(sql, simple: true),
   );
 
   /// Sends [sql] as [_send] does, and answers whether Postgres ran it,
@@ -538,7 +542,7 @@ final class _Line {
   Future<R> _marked<R>(Future<R> Function() action) async {
     try {
       return await action();
-    } on pg.ServerException catch (error) {
+    } on PostgresServerError catch (error) {
       aborted ??= error;
       rethrow;
     } on Object catch (error) {
@@ -572,9 +576,9 @@ final class _Step {
   bool sent = false;
 }
 
-/// The driver session [ZoneTransaction.session] answers, whose statements
-/// run through [ZoneTransaction.statement].
-final class _FrameSession implements pg.Session {
+/// The session [ZoneTransaction.session] answers, whose statements run
+/// through [ZoneTransaction.statement].
+final class _FrameSession implements DatabaseSession {
   /// The session of [_transaction].
   _FrameSession(this._transaction);
 
@@ -582,34 +586,45 @@ final class _FrameSession implements pg.Session {
   final ZoneTransaction _transaction;
 
   @override
-  bool get isOpen => _transaction._line.connection.isOpen;
-
-  @override
-  Future<void> get closed => _transaction._line.connection.closed;
-
-  /// Throws an [UnsupportedError]: a prepared statement would outlive the
-  /// order of the statements of the transaction.
-  @override
-  Future<pg.Statement> prepare(Object query) => throw UnsupportedError(
-    'A statement is not prepared inside Postgres.transaction.',
-  );
-
-  @override
-  Future<pg.Result> execute(
-    Object query, {
-    Object? parameters,
-    bool ignoreRows = false,
-    pg.QueryMode? queryMode,
+  Future<PostgresAnswer> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+    List<int> types = const [],
+    bool simple = false,
     Duration? timeout,
   }) => _transaction.statement(
     null,
     (session) => session.execute(
-      query,
+      sql,
       parameters: parameters,
-      ignoreRows: ignoreRows,
-      queryMode: queryMode,
+      types: types,
+      simple: simple,
       timeout: timeout,
     ),
     trusted: false,
+  );
+}
+
+/// The connection a transaction holds, seen as a session.
+final class _LeaseSession implements DatabaseSession {
+  /// The session of [_lease].
+  _LeaseSession(this._lease);
+
+  /// The connection lent to the transaction.
+  final PostgresLease _lease;
+
+  @override
+  Future<PostgresAnswer> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+    List<int> types = const [],
+    bool simple = false,
+    Duration? timeout,
+  }) => _lease.execute(
+    sql,
+    parameters: parameters,
+    types: types,
+    simple: simple,
+    timeout: timeout,
   );
 }

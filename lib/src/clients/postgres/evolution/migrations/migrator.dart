@@ -27,7 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/errors/migration_error.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
 import 'package:scribe/src/process/logging/logger.dart';
@@ -84,7 +85,7 @@ final class Migrator {
 
   /// The pool the lock is held on and the migrations run on, one connection
   /// for the whole run, closed after it when a migration ran.
-  final pg.Pool<void> _pool;
+  final DatabasePool _pool;
 
   /// How long a statement of a migration may run: past any query, since a
   /// change of a large table takes its time, and stopping it halfway only
@@ -101,37 +102,39 @@ final class Migrator {
   /// [MigrationError] when a migration already applied has another checksum,
   /// or when the list of an owner is shorter than what was applied; the
   /// migrations applied before the error stay applied.
-  Future<void> run(Map<String, List<Migration>> byOwner) =>
-      _pool.withConnection((connection) async {
-        await _acquire(connection);
-        var ran = false;
-        try {
-          await connection.execute(_createTable);
-          final applied = await _applied(connection);
-          for (final MapEntry(key: owner, value: migrations)
-              in byOwner.entries) {
-            _checkNoneMissing(applied, owner, migrations.length);
-            for (final (index, migration) in migrations.indexed) {
-              final version = index + 1;
-              final recorded = applied['$owner/$version'];
-              if (recorded == null) {
-                ran = true;
-                await _apply(connection, owner, version, migration);
-              } else if (recorded.checksum != migration.checksum) {
-                throw MigrationError.changed(
-                  owner,
-                  version,
-                  recorded.name,
-                  migration.name,
-                );
-              }
+  Future<void> run(Map<String, List<Migration>> byOwner) async {
+    final connection = await _pool.lease();
+    var ran = false;
+    try {
+      await _acquire(connection);
+      try {
+        await connection.execute(_createTable);
+        final applied = await _applied(connection);
+        for (final MapEntry(key: owner, value: migrations) in byOwner.entries) {
+          _checkNoneMissing(applied, owner, migrations.length);
+          for (final (index, migration) in migrations.indexed) {
+            final version = index + 1;
+            final recorded = applied['$owner/$version'];
+            if (recorded == null) {
+              ran = true;
+              await _apply(connection, owner, version, migration);
+            } else if (recorded.checksum != migration.checksum) {
+              throw MigrationError.changed(
+                owner,
+                version,
+                recorded.name,
+                migration.name,
+              );
             }
           }
-        } finally {
-          await connection.execute('SELECT pg_advisory_unlock($_lock)');
-          if (ran) await connection.close(force: true);
         }
-      });
+      } finally {
+        await connection.execute('SELECT pg_advisory_unlock($_lock)');
+      }
+    } finally {
+      await connection.release(discard: ran);
+    }
+  }
 
   /// The SQL that creates `__migrations__` when the database has none, one
   /// row per applied migration.
@@ -147,13 +150,13 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
 
   /// The migrations already applied, by `owner/version`.
   static Future<Map<String, ({String name, String checksum})>> _applied(
-    pg.Connection connection,
+    PostgresLease connection,
   ) async {
-    final rows = await connection.execute(
+    final answer = await connection.execute(
       'SELECT owner, version, name, checksum FROM __migrations__',
     );
     return {
-      for (final row in rows)
+      for (final row in answer)
         '${row[0]}/${row[1]}': (
           name: row[2]! as String,
           checksum: row[3]! as String,
@@ -181,12 +184,12 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
   /// `statement_timeout` is lifted for the session, which the run closes
   /// once its migrations are applied.
   static Future<void> _applyOutside(
-    pg.Connection connection,
+    PostgresLease connection,
     String owner,
     int version,
     Migration migration,
   ) async {
-    final path = await _liftTimeout(connection, local: false);
+    final path = await _liftTimeout(connection.execute, local: false);
     final invalid = await connection.execute(
       "SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) "
       'FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid '
@@ -203,47 +206,38 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
         timeout: _unbounded,
       );
     }
-    await connection.execute(
-      migration.sql,
-      queryMode: pg.QueryMode.simple,
-      timeout: _unbounded,
-    );
-    await _restorePath(connection, path);
-    await _record(connection, owner, version, migration);
+    await connection.execute(migration.sql, simple: true, timeout: _unbounded);
+    await _restorePath(connection.execute, path);
+    await _record(connection.execute, owner, version, migration);
   }
 
-  /// Lifts `statement_timeout` on [session], for its transaction when
+  /// Lifts `statement_timeout` through [execute], for its transaction when
   /// [local] and for its session otherwise, and answers the `search_path`
   /// it had, which [_restorePath] sets back; one statement for both.
   static Future<String> _liftTimeout(
-    pg.Session session, {
+    _Execute execute, {
     required bool local,
   }) async {
-    final rows = await session.execute(
-      pg.Sql(
-        r"SELECT set_config('statement_timeout', '0', $1), "
-        "current_setting('search_path')",
-        types: [pg.Type.boolean],
-      ),
+    final answer = await execute(
+      r"SELECT set_config('statement_timeout', '0', $1), "
+      "current_setting('search_path')",
       parameters: [local],
+      types: const [PostgresTypes.boolean],
     );
-    return rows.single[1]! as String;
+    return answer.single[1]! as String;
   }
 
-  /// Sets `search_path` back to [path] for the session of [session],
+  /// Sets `search_path` back to [path] for the session [execute] runs on,
   /// whatever the migration that just ran set it to.
   ///
   /// It is set for the session even inside the transaction of a migration:
   /// a `SET` there outlives the commit, and a value set for the transaction
   /// only would leave it to the next migration.
-  static Future<void> _restorePath(pg.Session session, String path) =>
-      session.execute(
-        pg.Sql(
-          r"SELECT set_config('search_path', $1, false)",
-          types: [pg.Type.text],
-        ),
-        parameters: [path],
-      );
+  static Future<void> _restorePath(_Execute execute, String path) => execute(
+    r"SELECT set_config('search_path', $1, false)",
+    parameters: [path],
+    types: const [PostgresTypes.text],
+  );
 
   /// Takes the lock of the migrations, asking again every quarter of a
   /// second rather than waiting inside one statement.
@@ -254,7 +248,7 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
   /// would deadlock with it. Between two tries, this one holds nothing.
   ///
   /// Throws a [StateError] after [lockWait] without the lock.
-  static Future<void> _acquire(pg.Connection connection) async {
+  static Future<void> _acquire(PostgresLease connection) async {
     final watch = Stopwatch()..start();
     while (true) {
       final taken = await connection.execute(
@@ -275,18 +269,15 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
   static const Duration lockWait = Duration(minutes: 30);
 
   /// Records in `__migrations__` that [migration], version [version] of
-  /// [owner], is applied, on [session].
+  /// [owner], is applied, through [execute].
   static Future<void> _record(
-    pg.Session session,
+    _Execute execute,
     String owner,
     int version,
     Migration migration,
-  ) => session.execute(
-    pg.Sql(
-      'INSERT INTO __migrations__ (owner, version, name, checksum) '
-      r'VALUES ($1, $2, $3, $4)',
-      types: List.filled(4, pg.Type.unspecified),
-    ),
+  ) => execute(
+    'INSERT INTO __migrations__ (owner, version, name, checksum) '
+    r'VALUES ($1, $2, $3, $4)',
     parameters: [owner, version, migration.name, migration.checksum],
   );
 
@@ -296,7 +287,7 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
   /// `statement_timeout` lifted for it and `search_path` set back before
   /// the record; another goes through [_applyOutside].
   static Future<void> _apply(
-    pg.Connection connection,
+    PostgresLease connection,
     String owner,
     int version,
     Migration migration,
@@ -313,15 +304,31 @@ CREATE TABLE IF NOT EXISTS __migrations__ (
       await _applyOutside(connection, owner, version, migration);
       return;
     }
-    await connection.runTx((tx) async {
-      final path = await _liftTimeout(tx, local: true);
-      await tx.execute(
+    await connection.execute('BEGIN', simple: true);
+    try {
+      final path = await _liftTimeout(connection.execute, local: true);
+      await connection.execute(
         migration.sql,
-        queryMode: pg.QueryMode.simple,
+        simple: true,
         timeout: _unbounded,
       );
-      await _restorePath(tx, path);
-      await _record(tx, owner, version, migration);
-    });
+      await _restorePath(connection.execute, path);
+      await _record(connection.execute, owner, version, migration);
+      await connection.execute('COMMIT', simple: true);
+    } on Object {
+      await connection.execute('ROLLBACK', simple: true);
+      rethrow;
+    }
   }
 }
+
+/// A statement sent on the connection of the run, as
+/// [PostgresLease.execute] sends it.
+typedef _Execute =
+    Future<PostgresAnswer> Function(
+      String sql, {
+      List<Object?> parameters,
+      List<int> types,
+      bool simple,
+      Duration? timeout,
+    });

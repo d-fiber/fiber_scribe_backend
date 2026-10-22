@@ -28,9 +28,8 @@
 // in legal action.
 
 import 'dart:async';
-import 'dart:io';
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 import 'package:scribe/src/clients/postgres/connection/transaction.dart';
 import 'package:scribe/src/clients/postgres/errors/sql_state.dart';
 import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
@@ -98,9 +97,9 @@ abstract final class WriteFailure {
   ) async {
     try {
       return Written(await ZoneTransaction.guarded(write, refuses: _refuses));
-    } on pg.ServerException catch (error) {
+    } on PostgresServerError catch (error) {
       final state = SqlState.of(error);
-      if (state != null && state.isIntegrityViolation) {
+      if (state.isIntegrityViolation) {
         _log.warning(
           'write refused by a constraint',
           fields: {
@@ -116,7 +115,7 @@ abstract final class WriteFailure {
           Refusal.invalid('a value falls outside the range of its column'),
         );
       }
-      if (state != null && state.isDataException) {
+      if (state.isDataException) {
         _log.warning(
           'write refused for a value its column cannot read',
           fields: {'table': table, 'code': error.code},
@@ -137,11 +136,9 @@ abstract final class WriteFailure {
       rethrow;
     } on Refusal catch (refusal) {
       return Rejected(refusal);
-    } on SocketException catch (error) {
+    } on PostgresUnavailable catch (error) {
       return _unavailable(table, error);
     } on TimeoutException catch (error) {
-      return _unavailable(table, error);
-    } on pg.PgException catch (error) {
       return _unavailable(table, error);
     }
   }
@@ -149,12 +146,11 @@ abstract final class WriteFailure {
   /// Whether [capture] answers [error] as a refusal, rather than throwing
   /// it on: a constraint, a value its column cannot read, or row-level
   /// security.
-  static bool _refuses(pg.ServerException error) {
+  static bool _refuses(PostgresServerError error) {
     final state = SqlState.of(error);
-    return state != null &&
-        (state.isIntegrityViolation ||
-            state.isDataException ||
-            state == SqlState.insufficientPrivilege);
+    return state.isIntegrityViolation ||
+        state.isDataException ||
+        state == SqlState.insufficientPrivilege;
   }
 
   /// The message of the conflict for [state], a sentence the client may

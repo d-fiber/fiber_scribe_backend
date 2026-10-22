@@ -27,9 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/connection/database_url.dart';
-import 'package:scribe/src/clients/postgres/connection/failover_pool.dart';
 
 /// The settings a transaction sets with `SET LOCAL`, as pairs of name and
 /// value.
@@ -57,7 +56,7 @@ final class DatabasePools {
     required this.main,
     required this.slowQuery,
     required LocalSettings mainSettings,
-    pg.Pool<void>? replica,
+    DatabasePool? replica,
     LocalSettings replicaSettings = const [],
     this.direct,
   }) : _mainSettings = mainSettings,
@@ -74,14 +73,14 @@ final class DatabasePools {
     DatabaseUrl? direct,
     DatabaseUrl? replica,
   }) async {
-    final opened = <pg.Pool<void>>[];
+    final opened = <DatabasePool>[];
     try {
       for (final each in [address, ?direct, ?replica]) {
         opened.add(await _answering(each));
       }
     } on Object {
       for (final pool in opened) {
-        await pool.close(force: true);
+        pool.close();
       }
       rethrow;
     }
@@ -96,18 +95,18 @@ final class DatabasePools {
   }
 
   /// The pool every query runs on.
-  final pg.Pool<void> main;
+  final DatabasePool main;
 
   /// The pool on `DATABASE_DIRECT_URL`, null when [main] reaches Postgres
   /// itself.
-  final pg.Pool<void>? direct;
+  final DatabasePool? direct;
 
   /// The time from which a statement writes a `slow query` warning, the
   /// `slow_query_ms` of `DATABASE_URL`.
   final Duration slowQuery;
 
   /// The pool on the read replica, null when there is none.
-  final pg.Pool<void>? _replica;
+  final DatabasePool? _replica;
 
   /// The settings of `DATABASE_URL` each transaction sets; empty when
   /// [main] keeps them on its connections.
@@ -118,7 +117,7 @@ final class DatabasePools {
 
   /// The pool whose connections keep their session: [direct] behind a
   /// pooler in transaction mode, [main] otherwise.
-  pg.Pool<void> get sessionPool => direct ?? main;
+  DatabasePool get sessionPool => direct ?? main;
 
   /// The settings each transaction on [main] sets.
   LocalSettings get mainSettings => _mainSettings;
@@ -126,7 +125,7 @@ final class DatabasePools {
   /// The pool a read outside any transaction runs on, with the settings it
   /// sets: the replica when [fromReplica] and there is one, [main]
   /// otherwise.
-  ({pg.Pool<void> pool, LocalSettings settings}) forRead({
+  ({DatabasePool pool, LocalSettings settings}) forRead({
     required bool fromReplica,
   }) => switch (_replica) {
     final replica? when fromReplica => (
@@ -138,22 +137,18 @@ final class DatabasePools {
 
   /// Closes every pool, letting the queries in flight finish.
   Future<void> close() async {
-    await main.close();
-    await _replica?.close();
-    await direct?.close();
+    main.close();
+    _replica?.close();
+    direct?.close();
   }
 
   /// A pool on [address] that answered `SELECT 1`.
-  static Future<pg.Pool<void>> _answering(DatabaseUrl address) async {
-    final pool = FailoverPool(
-      address.endpoints,
-      address.target,
-      address.settings,
-    );
+  static Future<DatabasePool> _answering(DatabaseUrl address) async {
+    final pool = DatabasePool(address.openPool());
     try {
       await pool.execute('SELECT 1');
     } on Object catch (error) {
-      await pool.close(force: true);
+      pool.close();
       throw StateError(
         'The database at ${address.hosts} did not answer: $error',
       );

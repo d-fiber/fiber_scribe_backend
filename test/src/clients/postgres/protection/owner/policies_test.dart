@@ -29,7 +29,6 @@
 
 import 'dart:async';
 
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
 import 'package:scribe/testing.dart';
@@ -274,7 +273,7 @@ void main() {
         await write();
         Future<int> countAs(RowScope scope) async {
           final rows = await Postgres.execute(
-            pg.Sql('SELECT count(*)::int FROM articles'),
+            'SELECT count(*)::int FROM articles',
             const [],
             scope: scope,
           );
@@ -293,12 +292,12 @@ void main() {
       () async {
         final plan = await Postgres.transaction(() async {
           await Postgres.execute(
-            pg.Sql('SET LOCAL enable_seqscan = off'),
+            'SET LOCAL enable_seqscan = off',
             const [],
             scope: RowScope.owner(alice),
           );
           final rows = await Postgres.execute(
-            pg.Sql('EXPLAIN SELECT * FROM documents'),
+            'EXPLAIN SELECT * FROM documents',
             const [],
             scope: RowScope.owner(alice),
           );

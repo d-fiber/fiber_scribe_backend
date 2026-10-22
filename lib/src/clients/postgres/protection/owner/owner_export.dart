@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'package:engine/kit.dart' show TableSchema;
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
@@ -74,17 +73,15 @@ Stream<(String, Map<String, Object?>)> exportOwnerRows(String ownerId) async* {
     });
     List<Object?>? after;
     while (true) {
-      final rows = await Postgres.execute(
-        pg.Sql(
-          'SELECT $row AS row, $keyList FROM $table AS t '
-          'WHERE t.${SqlIdentifier.quote(owner)} = \$1'
-          '${after == null ? '' : ' AND $pastKey'} '
-          'ORDER BY $keyList LIMIT $_pageSize',
-          types: List.filled(1 + (after?.length ?? 0), pg.Type.unspecified),
-        ),
+      final answer = await Postgres.execute(
+        'SELECT $row AS row, $keyList FROM $table AS t '
+        'WHERE t.${SqlIdentifier.quote(owner)} = \$1'
+        '${after == null ? '' : ' AND $pastKey'} '
+        'ORDER BY $keyList LIMIT $_pageSize',
         [ownerId, ...?after],
         scope: const RowScope.system(),
       );
+      final rows = answer;
       for (final found in rows) {
         yield (
           schema.name,

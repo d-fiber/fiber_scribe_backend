@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
@@ -87,7 +86,7 @@ Future<int> _removeInBatches(
   var total = 0;
   while (true) {
     final result = await Postgres.execute(
-      pg.Sql(sql),
+      sql,
       parameters,
       scope: const RowScope.system(),
     );

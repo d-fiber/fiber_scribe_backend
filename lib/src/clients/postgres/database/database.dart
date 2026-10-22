@@ -31,9 +31,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:engine/kit.dart' show TableSchema;
+import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/connection/database_pools.dart';
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/connection/database_url.dart';
 import 'package:scribe/src/clients/postgres/connection/transaction.dart';
 import 'package:scribe/src/clients/postgres/errors/schema_mismatch_error.dart';
@@ -101,13 +102,13 @@ abstract final class Postgres {
   /// database is open to say otherwise.
   static const Duration _defaultSlowQuery = Duration(milliseconds: 500);
 
-  /// The driver session queries run on: the transaction of the current
-  /// zone, whose statements run in its order and without settings, or the
-  /// pool outside any.
+  /// The session queries run on: the transaction of the current zone,
+  /// whose statements run in its order and without settings, or the pool
+  /// outside any.
   ///
   /// Throws a [BindingError] before [open].
   @internal
-  static pg.Session get session =>
+  static DatabaseSession get session =>
       ZoneTransaction.current?.session ?? _requirePools().main;
 
   /// Runs [statement], the SQL [sql] on [table] or raw when null, and
@@ -189,15 +190,13 @@ abstract final class Postgres {
   /// filter, proved by [system]; -1 before the table was ever analyzed.
   static Future<int> estimatedRows(System system, TableSchema schema) async {
     recordBypass(system, schema.name, 'SELECT reltuples');
-    final rows = await plain(
-      pg.Sql(
-        'SELECT reltuples::bigint FROM pg_class '
-        r'WHERE oid = $1::regclass',
-        types: [pg.Type.text],
-      ),
+    final answer = await plain(
+      'SELECT reltuples::bigint FROM pg_class '
+      r'WHERE oid = $1::regclass',
       [SqlIdentifier.quote(schema.name)],
+      types: const [PostgresTypes.text],
     );
-    return rows.single[0]! as int;
+    return answer.single[0]! as int;
   }
 
   /// Computes the materialized view [view] again from its query, and
@@ -218,7 +217,7 @@ abstract final class Postgres {
         'REFRESH MATERIALIZED VIEW ${concurrently ? 'CONCURRENTLY ' : ''}'
         '${SqlIdentifier.quote(view.name)}';
     recordBypass(system, view.name, sql);
-    await execute(pg.Sql(sql), const [], scope: const RowScope.system());
+    await execute(sql, const [], scope: const RowScope.system());
   }
 
   /// The last [limit] changes of the row of [table] whose key is [key],
@@ -263,20 +262,22 @@ abstract final class Postgres {
   /// that it never outlives the statement on a connection the pool hands to
   /// the next request. Outside a transaction one is opened for the two, from
   /// the replica when [fromReplica] and one is open: its `BEGIN` leaves with
-  /// the scope, so the statement costs four round trips, `BEGIN` and the
-  /// scope, the statement and the close of its portal, then `COMMIT`.
+  /// the scope, so the statement costs three round trips, `BEGIN` and the
+  /// scope, the statement, then `COMMIT`.
   /// Inside the transaction of the current zone, [sql] runs right after its
   /// scope is set, never after the scope of a statement started at the same
   /// time, and the scope is sent only when the statement before ran under
   /// another one ([ZoneTransaction.statement]).
   ///
   /// [trusted] is false for raw SQL, which may change the settings itself,
-  /// so that the next statement sets its scope again.
+  /// so that the next statement sets its scope again. [types] gives the
+  /// type of a parameter by its number, the type Postgres infers past it.
   @internal
-  static Future<pg.Result> execute(
-    pg.Sql sql,
+  static Future<PostgresAnswer> execute(
+    String sql,
     List<Object?> parameters, {
     required RowScope scope,
+    List<int> types = const [],
     bool fromReplica = false,
     bool trusted = true,
   }) {
@@ -284,14 +285,20 @@ abstract final class Postgres {
     if (transaction != null) {
       return transaction.statement(
         scope.settings,
-        (session) => session.execute(sql, parameters: parameters),
+        (session) => session.execute(sql, parameters: parameters, types: types),
         trusted: trusted,
       );
     }
     final read = _requirePools().forRead(fromReplica: fromReplica);
     return ZoneTransaction.open(
       read.pool,
-      () => execute(sql, parameters, scope: scope, trusted: trusted),
+      () => execute(
+        sql,
+        parameters,
+        scope: scope,
+        types: types,
+        trusted: trusted,
+      ),
       settings: read.settings,
     );
   }
@@ -303,27 +310,29 @@ abstract final class Postgres {
   /// transaction mode, it runs in a transaction of its own that sets the
   /// settings of the connection first. Inside the transaction of the
   /// current zone it runs in the order of its statements, under the
-  /// settings already in force, which it does not read.
+  /// settings already in force, which it does not read. [types] gives the
+  /// type of a parameter by its number, as [execute] says.
   @internal
-  static Future<pg.Result> plain(
-    pg.Sql sql,
+  static Future<PostgresAnswer> plain(
+    String sql,
     List<Object?> parameters, {
+    List<int> types = const [],
     bool fromReplica = false,
   }) {
     final transaction = ZoneTransaction.current;
     if (transaction != null) {
       return transaction.statement(
         null,
-        (session) => session.execute(sql, parameters: parameters),
+        (session) => session.execute(sql, parameters: parameters, types: types),
       );
     }
     final read = _requirePools().forRead(fromReplica: fromReplica);
     if (read.settings.isEmpty) {
-      return read.pool.execute(sql, parameters: parameters);
+      return read.pool.execute(sql, parameters: parameters, types: types);
     }
     return ZoneTransaction.open(
       read.pool,
-      () => plain(sql, parameters),
+      () => plain(sql, parameters, types: types),
       settings: read.settings,
     );
   }
@@ -426,16 +435,16 @@ abstract final class Postgres {
       'opened',
       fields: {
         'host': address.hosts,
-        'database': address.endpoint.database,
-        'pool': address.settings.maxConnectionCount,
+        'database': address.database,
+        'pool': address.maxConnections,
       },
     );
   }
 
-  /// The driver session a read runs on: the replica when [fromReplica] is
-  /// true, one is open and no transaction runs, [session] otherwise.
+  /// The session a read runs on: the replica when [fromReplica] is true,
+  /// one is open and no transaction runs, [session] otherwise.
   @internal
-  static pg.Session readSession({required bool fromReplica}) =>
+  static DatabaseSession readSession({required bool fromReplica}) =>
       fromReplica && ZoneTransaction.current == null
       ? _requirePools().forRead(fromReplica: true).pool
       : session;
@@ -593,7 +602,7 @@ abstract final class Postgres {
           settings: _requirePools().mainSettings,
           serializable: true,
         );
-      } on pg.ServerException catch (error) {
+      } on PostgresServerError catch (error) {
         if (!_retried.contains(SqlState.of(error)) ||
             attempt >= serializableAttempts) {
           rethrow;
@@ -668,7 +677,7 @@ abstract final class Postgres {
       null,
       sql,
       () => execute(
-        _typed(sql, parameters),
+        sql,
         parameters,
         scope: const RowScope.system(),
         trusted: false,
@@ -707,19 +716,14 @@ abstract final class Postgres {
     final result = await measured(
       null,
       sql,
-      () => plain(_typed(sql, parameters), parameters),
+      () => plain(sql, parameters),
     );
     return _rows(result);
   }
 
-  /// The statement of [sql], whose [parameters] Postgres types from their
-  /// place in it.
-  static pg.Sql _typed(String sql, List<Object?> parameters) =>
-      pg.Sql(sql, types: List.filled(parameters.length, pg.Type.unspecified));
-
-  /// The rows of [result], keyed by column name.
-  static List<Row> _rows(pg.Result result) => [
-    for (final row in result) Row(Map<String, Object?>.of(row.toColumnMap())),
+  /// The rows of [answer], keyed by column name.
+  static List<Row> _rows(PostgresAnswer answer) => [
+    for (final row in answer) Row(row.toColumnMap()),
   ];
 
   /// Closes the pool, the replica and the direct pool, letting queries in

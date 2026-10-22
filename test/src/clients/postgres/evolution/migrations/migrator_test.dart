@@ -29,7 +29,6 @@
 
 import 'dart:io';
 
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/scribe.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
@@ -105,13 +104,11 @@ void main() {
     final sessions = await Future.wait([
       for (var i = 0; i < 2; i++)
         Postgres.plain(
-          pg.Sql(
-            "SELECT current_setting('search_path'), "
-            "coalesce(current_setting('fiber.scope', true), '') "
-            "|| coalesce(current_setting('fiber.role', true), ''), "
-            "to_regclass('created_after')::text, "
-            'pg_sleep(0.2)',
-          ),
+          "SELECT current_setting('search_path'), "
+          "coalesce(current_setting('fiber.scope', true), '') "
+          "|| coalesce(current_setting('fiber.role', true), ''), "
+          "to_regclass('created_after')::text, "
+          'pg_sleep(0.2)',
           const [],
         ),
     ]);
@@ -146,9 +143,7 @@ void main() {
     final sessions = await Future.wait([
       for (var i = 0; i < 2; i++)
         Postgres.plain(
-          pg.Sql(
-            "SELECT current_setting('statement_timeout'), pg_sleep(0.1)",
-          ),
+          "SELECT current_setting('statement_timeout'), pg_sleep(0.1)",
           const [],
         ),
     ]);

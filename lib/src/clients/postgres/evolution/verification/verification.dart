@@ -56,7 +56,8 @@ import 'package:engine/kit.dart'
         VerificationGroup,
         VerificationRun,
         VerificationStatement;
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/evolution/schema_difference.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
 import 'package:scribe/src/clients/postgres/protection/encryption/search_key.dart';
@@ -77,7 +78,7 @@ const Logger _log = Logger('database:verify');
 /// rather than named. A failure of a statement outside the transaction of
 /// a copy fails the verification.
 Future<List<SchemaDifference>> differencesOf(
-  pg.Pool<void> pool,
+  DatabasePool pool,
   List<TableSchema> schemas,
 ) async {
   final verification = SchemaVerification(
@@ -109,21 +110,58 @@ Future<List<SchemaDifference>> differencesOf(
 /// of their own when the group asks for one; null when the server refuses
 /// a statement of that transaction.
 Future<VerificationAnswer> _answer(
-  pg.Pool<void> pool,
+  DatabasePool pool,
   VerificationGroup group,
 ) async {
   if (!group.transaction) return _rows(pool, group.statements);
+  final lease = await pool.lease();
+  final session = _Lent(lease);
+  var discard = false;
   try {
-    return await pool.runTx((session) => _rows(session, group.statements));
-  } on pg.ServerException {
-    return null;
+    await lease.execute('BEGIN', simple: true);
+    try {
+      return await _rows(session, group.statements);
+    } on PostgresServerError {
+      return null;
+    } finally {
+      await lease.execute('ROLLBACK', simple: true);
+    }
+  } on Object {
+    discard = true;
+    rethrow;
+  } finally {
+    await lease.release(discard: discard);
   }
+}
+
+/// The connection of a group, seen as a session.
+final class _Lent implements DatabaseSession {
+  /// The session of [_lease].
+  _Lent(this._lease);
+
+  /// The connection lent to the group.
+  final PostgresLease _lease;
+
+  @override
+  Future<PostgresAnswer> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+    List<int> types = const [],
+    bool simple = false,
+    Duration? timeout,
+  }) => _lease.execute(
+    sql,
+    parameters: parameters,
+    types: types,
+    simple: simple,
+    timeout: timeout,
+  );
 }
 
 /// The rows of each of [statements], run one after the other on
 /// [session], every cell the text the statement selects.
 Future<List<List<List<String?>>>> _rows(
-  pg.Session session,
+  DatabaseSession session,
   List<VerificationStatement> statements,
 ) async => [
   for (final statement in statements) await _run(session, statement),
@@ -132,23 +170,19 @@ Future<List<List<List<String?>>>> _rows(
 /// The rows [statement] reads on [session]; none for statements sent by
 /// the simple protocol.
 Future<List<List<String?>>> _run(
-  pg.Session session,
+  DatabaseSession session,
   VerificationStatement statement,
 ) async {
   if (statement.simple) {
-    await session.execute(statement.sql, queryMode: pg.QueryMode.simple);
+    await session.execute(statement.sql, simple: true);
     return const [];
   }
-  final result = statement.parameters.isEmpty
-      ? await session.execute(statement.sql)
-      : await session.execute(
-          pg.Sql(
-            statement.sql,
-            types: [for (final _ in statement.parameters) pg.Type.text],
-          ),
-          parameters: statement.parameters,
-        );
+  final answer = await session.execute(
+    statement.sql,
+    parameters: statement.parameters,
+    types: [for (final _ in statement.parameters) PostgresTypes.text],
+  );
   return [
-    for (final row in result) [for (final cell in row) cell as String?],
+    for (final row in answer) [for (final cell in row) cell as String?],
   ];
 }

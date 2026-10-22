@@ -30,7 +30,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
 import 'package:scribe/testing.dart';
@@ -339,7 +339,7 @@ void main() {
         ok(await write(alice, ours, 'plan again'));
         expect(await titles(bob), ['plan again', 'secret']);
         final count = await Postgres.execute(
-          pg.Sql('SELECT count(*) FROM documents WHERE deleted_at IS NULL'),
+          'SELECT count(*) FROM documents WHERE deleted_at IS NULL',
           const [],
           scope: RowScope.owner(alice),
         );
@@ -734,15 +734,13 @@ void main() {
     test('finds the expired rows through the index of their column', () async {
       final plan = await Postgres.transaction(() async {
         await Postgres.execute(
-          pg.Sql('SET LOCAL enable_seqscan = off'),
+          'SET LOCAL enable_seqscan = off',
           const [],
           scope: const RowScope.system(),
         );
         final rows = await Postgres.execute(
-          pg.Sql(
-            'EXPLAIN SELECT ctid FROM teams '
-            "WHERE deleted_at < now() - interval '30 days' LIMIT 1000",
-          ),
+          'EXPLAIN SELECT ctid FROM teams '
+          "WHERE deleted_at < now() - interval '30 days' LIMIT 1000",
           const [],
           scope: const RowScope.system(),
         );
@@ -826,7 +824,7 @@ void main() {
           reason: 'the filter of the code keeps a viewer from writing alone',
         );
         final rows = await Postgres.execute(
-          pg.Sql('UPDATE documents SET title = title'),
+          'UPDATE documents SET title = title',
           const [],
           scope: RowScope.owner(bob),
         );
@@ -882,7 +880,7 @@ void main() {
         await asCaller(account(bob), () => orderTable.insert(orderDraft()));
         Future<int> countAs(RowScope scope) async =>
             (await Postgres.execute(
-                  pg.Sql('SELECT count(*) FROM orders'),
+                  'SELECT count(*) FROM orders',
                   const [],
                   scope: scope,
                 )).single[0]!
@@ -892,15 +890,13 @@ void main() {
         expect(await countAs(const RowScope.system()), 2);
         await expectLater(
           Postgres.execute(
-            pg.Sql(
-              'INSERT INTO orders (id, owner_id, status, total) '
-              r"VALUES (gen_random_uuid(), $1, 'stolen', 0)",
-              types: [pg.Type.text],
-            ),
+            'INSERT INTO orders (id, owner_id, status, total) '
+            r"VALUES (gen_random_uuid(), $1, 'stolen', 0)",
             [bob],
+            types: const [PostgresTypes.text],
             scope: RowScope.owner(alice),
           ),
-          throwsA(isA<pg.ServerException>()),
+          throwsA(isA<PostgresServerError>()),
           reason: 'a row written for someone else breaks the policy',
         );
       },

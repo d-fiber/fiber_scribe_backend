@@ -29,9 +29,9 @@
 
 import 'dart:io';
 
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
+import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/connection/database_url.dart';
-import 'package:scribe/src/clients/postgres/connection/failover_pool.dart';
 import 'package:test/test.dart';
 
 import '../support/postgres_relay.dart';
@@ -49,23 +49,23 @@ String _server() {
   return '${url.host}:${url.port}';
 }
 
-FailoverPool _pool(List<String> hosts, {String target = 'any'}) {
+DatabasePool _pool(List<String> hosts, {String target = 'any'}) {
   final url = _testUrl();
   final address = DatabaseUrl.parse(
     '${url.scheme}://${url.userInfo}@${hosts.join(',')}${url.path}'
     '?${url.query}&target_session_attrs=$target&connect_timeout_ms=2000',
   );
-  return FailoverPool(address.endpoints, address.target, address.settings);
+  return DatabasePool(address.openPool());
 }
 
-Future<String> _readOnlySetting(FailoverPool pool) async =>
+Future<String> _readOnlySetting(DatabasePool pool) async =>
     (await pool.execute('SHOW transaction_read_only')).single[0]! as String;
 
 void main() {
   late PostgresRelay standby;
-  final pools = <FailoverPool>[];
+  final pools = <DatabasePool>[];
 
-  FailoverPool open(List<String> hosts, {String target = 'any'}) {
+  DatabasePool open(List<String> hosts, {String target = 'any'}) {
     final pool = _pool(hosts, target: target);
     pools.add(pool);
     return pool;
@@ -78,7 +78,7 @@ void main() {
 
   tearDown(() async {
     for (final pool in pools) {
-      await pool.close(force: true);
+      pool.close();
     }
     pools.clear();
     await standby.close();
@@ -120,7 +120,7 @@ void main() {
     await expectLater(
       pool.execute('SELECT 1'),
       throwsA(
-        isA<pg.PgException>().having(
+        isA<PostgresUnavailable>().having(
           (error) => error.message,
           'message',
           contains('standby'),
@@ -134,24 +134,28 @@ void main() {
     expect(await _readOnlySetting(pool), 'off');
   });
 
-  test('runs a failed piece of work on no other host', () async {
+  test('runs a failed statement on no other connection', () async {
     final pool = open([_server(), _server()]);
-    var runs = 0;
+    final lease = await pool.lease();
+    addTearDown(lease.release);
+    await lease.execute('CREATE TEMPORARY SEQUENCE failover_runs');
     await expectLater(
-      pool.withConnection<void>((_) async {
-        runs++;
-        throw StateError('the work failed');
-      }),
-      throwsStateError,
+      lease.execute("SELECT nextval('failover_runs') / 0"),
+      throwsA(isA<PostgresServerError>()),
     );
-    expect(runs, 1, reason: 'work that started is never tried again');
+    final runs = await lease.execute("SELECT currval('failover_runs')");
+    expect(
+      runs.single[0],
+      1,
+      reason: 'a statement that ran is never sent again',
+    );
   });
 
   test('throws the error of the last host when none answers', () async {
     final pool = open([_refusingHost, '127.0.0.1:2']);
     await expectLater(
       pool.execute('SELECT 1'),
-      throwsA(isA<SocketException>()),
+      throwsA(isA<PostgresUnavailable>()),
     );
   });
 }

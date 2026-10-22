@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:postgres/postgres.dart' as pg;
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/types/scope/system.dart';
 
@@ -42,7 +41,7 @@ import 'package:scribe/src/types/scope/system.dart';
 /// text through this type leaves no method that puts a value in it.
 ///
 /// It is a mutable buffer, used once per statement by the queries of a
-/// table, and [toSql] gives what `Postgres.execute` sends, with
+/// table, and its [text] is what `Postgres.execute` sends, with
 /// [parameters].
 ///
 /// A statement is built in a cascade, values going in as placeholders:
@@ -127,11 +126,4 @@ final class SqlStatement {
       map.keys.any(_holdsNul) || map.values.any(_holdsNul),
     _ => false,
   };
-
-  /// This statement as the postgres driver takes it.
-  ///
-  /// The text is sent as written, with no placeholder scanning, and the
-  /// server infers each parameter's type from where it is used.
-  pg.Sql toSql() =>
-      pg.Sql(text, types: List.filled(_parameters.length, pg.Type.unspecified));
 }

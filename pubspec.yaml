@@ -19,7 +19,6 @@ dependencies:
   mime: ^2.0.0
   mocktail: ^1.0.5
   path: ^1.9.1
-  postgres: ^3.5.20
   test: ^1.32.0
   vm_service: ^15.0.0
   watcher: ^1.2.1

@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:postgres/postgres.dart' as pg;
+import 'package:engine/services.dart';
 import 'package:scribe/src/clients/postgres/connection/target_session.dart';
 import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/process/config/kit_address.dart';
@@ -79,7 +79,8 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// as libpq reads it: a primary and its standby, or the replicas behind a
 /// read address. They share the user, the password, the database and every
 /// parameter, and are tried in their order, each new connection on the
-/// host the last one opened on, as `FailoverPool` says; with
+/// host the last one opened on, as the pool of `scribe/core/services` says
+/// (`.claude/scribe/core/services.md`, « Postgres »); with
 /// `target_session_attrs=read-write`, a host that refuses writes is passed
 /// like a host that is down.
 ///
@@ -100,17 +101,26 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// final address = DatabaseUrl.parse(
 ///   'postgres://app:secret@db:5432/backend?sslmode=disable&pool=20',
 /// );
-/// address.settings.maxConnectionCount; // 20
+/// address.maxConnections; // 20
 /// address.transactionPooler; // false
 /// ```
 final class DatabaseUrl {
   /// An address made of its parsed parts, built only by [DatabaseUrl.parse].
-  DatabaseUrl._(
-    this.endpoints,
-    this.target,
-    this.settings,
-    this.schema,
-    this.slowQuery, {
+  DatabaseUrl._({
+    required this.endpoints,
+    required this.database,
+    required this.user,
+    required this.password,
+    required this.target,
+    required this.encryption,
+    required this.certificateAuthority,
+    required this.maxConnections,
+    required this.connectTimeout,
+    required this.queryTimeout,
+    required this.application,
+    required this.onOpen,
+    required this.schema,
+    required this.slowQuery,
     required this.transactionPooler,
     required this.localSettings,
   });
@@ -134,7 +144,7 @@ final class DatabaseUrl {
   /// DatabaseUrl.parse(
   ///   'postgres://app:secret@db:5432/backend?sslmode=disable&pool=20',
   ///   sharedBy: 8,
-  /// ).settings.maxConnectionCount; // 3
+  /// ).maxConnections; // 3
   /// ```
   ///
   /// Throws a [ConfigurationError] naming [variable] when it is not a
@@ -166,78 +176,112 @@ final class DatabaseUrl {
       ('statement_timeout', '$queryTimeout'),
       ('lock_timeout', '$lockTimeout'),
       ('idle_in_transaction_session_timeout', '$idleTimeout'),
+      ('TimeZone', 'UTC'),
       if (schema != null) ('search_path', SqlIdentifier.quote(schema)),
     ];
+    if (certificateAuthority != null) {
+      trustingPem(certificateAuthority, variable: 'DATABASE_CA_CERT');
+    }
     return DatabaseUrl._(
-      List.unmodifiable([
+      endpoints: List.unmodifiable([
         for (final host in address.hosts)
-          pg.Endpoint(
-            host: host.name,
-            port: host.port,
-            isUnixSocket: host.socket,
-            database: address.database,
-            username: address.user,
-            password: address.password,
-          ),
+          (host: host.name, port: host.port, socket: host.socket),
       ]),
-      TargetSession.parse(address.targetSession, variable: variable),
-      pg.PoolSettings(
-        sslMode: switch (address.sslMode) {
-          'disable' => pg.SslMode.disable,
-          'require' => pg.SslMode.require,
-          _ => pg.SslMode.verifyFull,
-        },
-        securityContext: certificateAuthority == null
-            ? null
-            : trustingPem(certificateAuthority, variable: 'DATABASE_CA_CERT'),
-        maxConnectionCount: address.pool,
-        queryTimeout: address.queryTimeout,
-        connectTimeout: address.connectTimeout,
-        applicationName: application,
-        timeZone: 'UTC',
-        onOpen: (connection) async {
-          if (transactionPooler) return;
-          await connection.execute(
-            'SET statement_timeout = $queryTimeout; '
-            'SET lock_timeout = $lockTimeout; '
-            'SET idle_in_transaction_session_timeout = $idleTimeout',
-            queryMode: pg.QueryMode.simple,
-          );
-          if (schema != null) {
-            await connection.execute(
-              'SET search_path TO ${SqlIdentifier.quote(schema)}',
-            );
-          }
-        },
-      ),
-      schema,
-      address.slowQuery,
+      database: address.database,
+      user: address.user ?? '',
+      password: address.password,
+      target: TargetSession.parse(address.targetSession, variable: variable),
+      encryption: switch (address.sslMode) {
+        'disable' => PostgresEncryption.disable,
+        'require' => PostgresEncryption.require,
+        _ => PostgresEncryption.verifyFull,
+      },
+      certificateAuthority: certificateAuthority,
+      maxConnections: address.pool,
+      connectTimeout: address.connectTimeout,
+      queryTimeout: address.queryTimeout,
+      application: application,
+      onOpen: transactionPooler
+          ? null
+          : [
+              'SET statement_timeout = $queryTimeout',
+              'SET lock_timeout = $lockTimeout',
+              'SET idle_in_transaction_session_timeout = $idleTimeout',
+              "SET TIME ZONE 'UTC'",
+              if (schema != null)
+                'SET search_path TO ${SqlIdentifier.quote(schema)}',
+            ].join('; '),
+      schema: schema,
+      slowQuery: address.slowQuery,
       transactionPooler: transactionPooler,
       localSettings: transactionPooler ? localSettings : const [],
     );
   }
 
-  /// The hosts of the database in the order connections try them, each
-  /// with the database and the user that connects.
-  final List<pg.Endpoint> endpoints;
+  /// A pool on this address, none of whose connections is opened yet.
+  PostgresPoolHandle openPool() => PostgresPoolHandle(
+    endpoints: endpoints,
+    database: database,
+    user: user,
+    password: password,
+    encryption: encryption,
+    certificateAuthority: certificateAuthority,
+    maxConnections: maxConnections,
+    connectTimeout: connectTimeout,
+    queryTimeout: queryTimeout,
+    application: application,
+    target: PostgresTarget.values[target.index],
+    onOpen: onOpen,
+  );
+
+  /// The hosts of the database in the order connections try them; the
+  /// host of a Unix socket is the path of its file.
+  final List<PostgresEndpoint> endpoints;
+
+  /// The database every host serves.
+  final String database;
+
+  /// The user that connects, empty when the address names none, which
+  /// Postgres then refuses.
+  final String user;
+
+  /// The password of [user], or null.
+  final String? password;
 
   /// The kind of session a connection needs, `target_session_attrs`.
   final TargetSession target;
 
-  /// The first host of [endpoints], the one a new pool tries first.
-  pg.Endpoint get endpoint => endpoints.first;
+  /// How each connection is protected, from `sslmode`.
+  final PostgresEncryption encryption;
+
+  /// The PEM certificate trusted alone, `DATABASE_CA_CERT`, or null for
+  /// the authorities of the system.
+  final String? certificateAuthority;
+
+  /// The most connections this pool holds, `pool` divided among the
+  /// isolates of the process.
+  final int maxConnections;
+
+  /// The longest a connection may take to open.
+  final Duration connectTimeout;
+
+  /// The longest a query may run, in Dart and in Postgres.
+  final Duration queryTimeout;
+
+  /// The `application_name` Postgres shows in `pg_stat_activity`.
+  final String application;
+
+  /// The statements each new connection runs once open: the three limits,
+  /// the time zone of UTC and the schema; null behind a pooler in
+  /// transaction mode, where [localSettings] carry them.
+  final String? onOpen;
 
   /// The hosts of [endpoints] as an error or a log line names them, each
   /// with its port, `db1:5432, db2:5432`; no password is in it.
   String get hosts => [
     for (final endpoint in endpoints)
-      endpoint.isUnixSocket
-          ? endpoint.host
-          : '${endpoint.host}:${endpoint.port}',
+      endpoint.socket ? endpoint.host : '${endpoint.host}:${endpoint.port}',
   ].join(', ');
-
-  /// How connections are opened and pooled.
-  final pg.PoolSettings settings;
 
   /// The schema every connection works in, or `null` for the default.
   final String? schema;
