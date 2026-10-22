@@ -173,8 +173,40 @@ BucketClientBuilder _videos() => BucketClientBuilder('videos')
   ..private('videos/{id}')
   ..accept(const [FileType.mp4], maxSize: const Size.megabytes(20));
 
-Uint8List _mp4(int length) =>
-    patterned(length)..setAll(4, ascii.encode('ftypisom'));
+Uint8List _mp4(int length) {
+  final ftyp = _box(ascii.encode('ftyp'), [
+    ...ascii.encode('isom'),
+    0,
+    0,
+    2,
+    0,
+  ]);
+  final mdat = _box(ascii.encode('mdat'), patterned(length - ftyp.length - 8));
+  return Uint8List.fromList([...ftyp, ...mdat]);
+}
+
+Uint8List _box(List<int> type, List<int> body) {
+  final size = 8 + body.length;
+  return Uint8List.fromList([
+    size >> 24 & 0xFF,
+    size >> 16 & 0xFF,
+    size >> 8 & 0xFF,
+    size & 0xFF,
+    ...type,
+    ...body,
+  ]);
+}
+
+bool _contains(List<int> haystack, List<int> needle) {
+  for (var at = 0; at + needle.length <= haystack.length; at++) {
+    var found = true;
+    for (var index = 0; index < needle.length && found; index++) {
+      found = haystack[at + index] == needle[index];
+    }
+    if (found) return true;
+  }
+  return false;
+}
 
 Stream<List<int>> _chunked(Uint8List bytes) async* {
   const chunk = 64 * 1024;
@@ -576,6 +608,68 @@ void main() {
       expect(checked.aborted, 1);
       expect(await _videos().find(['v8']), isNull);
     });
+
+    test('removes the place of a video as it streams, its samples '
+        'untouched', () async {
+      final place = ascii.encode('+48.8566+002.3522/');
+      final location = _box(
+        [0xA9, ...ascii.encode('xyz')],
+        [0, 18, 0, 0, ...place],
+      );
+      final moov = _box(
+        ascii.encode('moov'),
+        _box(ascii.encode('udta'), location),
+      );
+      final head = _mp4(2 * uploadPartBytes + 100);
+      final video = Uint8List.fromList([...head, ...moov]);
+
+      final result = await _videos().uploadStream(
+        _chunked(video),
+        ['v10'],
+        filename: 'holiday.mp4',
+        length: video.length,
+      );
+
+      final object = (result as Stored).object;
+      final stored = (await checked.memory.get(
+        'videos/v10',
+        Visibility.private,
+      ))!;
+      expect(stored.length, video.length, reason: 'cleaned in place');
+      expect(_contains(stored, place), isFalse, reason: 'the place is gone');
+      expect(stored.sublist(0, head.length), head, reason: 'samples untouched');
+      expect(object.checksum, crypto.sha256.convert(stored).toString());
+      expect(object.byteSize, stored.length);
+      expect(checked.parts.length, 3);
+    });
+
+    test(
+      'keeps the place of a video whose declaration keeps metadata',
+      () async {
+        final place = ascii.encode('+48.8566+002.3522/');
+        final moov = _box(
+          ascii.encode('moov'),
+          _box(ascii.encode('udta'), place),
+        );
+        final video = Uint8List.fromList([..._mp4(1000), ...moov]);
+        final originals = BucketClientBuilder('originals')
+          ..private('originals/{id}')
+          ..accept(const [FileType.mp4], maxSize: const Size.megabytes(1))
+          ..keepMetadata();
+
+        final result = await originals.uploadStream(
+          _chunked(video),
+          ['o1'],
+          filename: 'raw.mp4',
+        );
+
+        expect(result, isA<Stored>());
+        expect(
+          await checked.memory.get('originals/o1', Visibility.private),
+          video,
+        );
+      },
+    );
 
     test('reads an image whole and keeps it without its metadata', () async {
       final photo = Uint8List.fromList([

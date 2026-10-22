@@ -31,7 +31,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/storage/bucket/content/image_metadata.dart';
+import 'package:scribe/src/capabilities/storage/bucket/content/file_metadata.dart';
 import 'package:test/test.dart';
 
 import '../support/images.dart';
@@ -483,8 +483,47 @@ void main() {
     },
   );
 
-  test('a type that carries no metadata comes back as it came', () async {
+  test('a structure the kit does not read comes back as it came', () async {
     final pdf = Uint8List.fromList(ascii.encode('%PDF-1.7 GPS'));
     expect(identical(await withoutMetadata(FileType.pdf, pdf), pdf), isTrue);
+    final text = Uint8List.fromList(ascii.encode('ID3 is not a tag here'));
+    expect(identical(await withoutMetadata(FileType.text, text), text), isTrue);
+  });
+
+  test('a phone video loses its place in place', () async {
+    List<int> box(List<int> type, List<int> body) {
+      final size = 8 + body.length;
+      return [0, 0, size >> 8 & 0xFF, size & 0xFF, ...type, ...body];
+    }
+
+    final place = ascii.encode('+48.8566+002.3522/');
+    final video = Uint8List.fromList([
+      ...box(ascii.encode('ftyp'), ascii.encode('isom\x00\x00\x02\x00')),
+      ...box(ascii.encode('mdat'), List.filled(64, 7)),
+      ...box(
+        ascii.encode('moov'),
+        box(ascii.encode('udta'), box([0xA9, ...ascii.encode('xyz')], place)),
+      ),
+    ]);
+
+    final cleaned = (await withoutMetadata(FileType.mp4, video))!;
+
+    expect(cleaned.length, video.length);
+    expect(
+      String.fromCharCodes(cleaned).contains('+48.8566'),
+      isFalse,
+      reason: 'the place of the video is gone',
+    );
+    expect(
+      cleaned.sublist(0, 8 + 8 + 8 + 64),
+      video.sublist(0, 8 + 8 + 8 + 64),
+    );
+  });
+
+  test('a photo uploaded as binary is cleaned like a photo', () async {
+    expect(
+      await withoutMetadata(FileType.binary, _cameraJpeg()),
+      stripMetadata(FileType.jpeg, _cameraJpeg()),
+    );
   });
 }

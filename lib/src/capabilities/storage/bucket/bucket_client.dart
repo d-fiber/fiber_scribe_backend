@@ -32,11 +32,12 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
 import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
 import 'package:scribe/src/capabilities/storage/bucket/content/blur_hash.dart';
+import 'package:scribe/src/capabilities/storage/bucket/content/file_metadata.dart';
 import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
-import 'package:scribe/src/capabilities/storage/bucket/content/image_metadata.dart';
 import 'package:scribe/src/capabilities/storage/bucket/declaration/key_template.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/object_index.dart';
@@ -212,12 +213,18 @@ final class BucketClient {
   /// before a byte is read, and a body that ends shorter or longer than it
   /// is refused. The SHA-256 of the index is computed as the bytes arrive.
   ///
-  /// A file no larger than one part is written in one call. A type checked
-  /// on its whole content is read whole, within [maxSize], then written as
-  /// [upload] writes it: an image whose metadata this declaration strips,
-  /// since metadata may sit anywhere in the file, and text, whose every
-  /// byte must be UTF-8. A store that cannot write in parts, such as one a
-  /// project wrote, reads every file whole the same way.
+  /// A file no larger than one part is written in one call. The metadata of
+  /// the file are removed as it streams, unless this declaration keeps them
+  /// (`keepMetadata`): the kit holds only the blocks that hold metadata,
+  /// such as the `moov` box of a video, until they are whole and clean, and
+  /// passes the samples as they come, so a video of a gigabyte holds some
+  /// hundred kilobytes; a structure that only cleans whole, a TIFF, an HEIC
+  /// or a WebP, is held whole within [maxSize]. The checksum and the size of
+  /// the index are those of the cleaned file, and [maxSize] and [length]
+  /// count the bytes that arrived. Text, whose every byte must be UTF-8, is
+  /// read whole, then written as [upload] writes it; a store that cannot
+  /// write in parts, such as one a project wrote, reads every file whole the
+  /// same way.
   ///
   /// A refusal, or a failure of the stream or of the bucket, abandons the
   /// parts already sent, which the provider would otherwise keep, so that
@@ -246,10 +253,7 @@ final class BucketClient {
     if (type == null) return _notAccepted;
     if (_refusalOf(type, blurHash) case final refusal?) return refusal;
     final store = BucketCapability.store;
-    final readsWhole =
-        (!_keepsMetadata && carriesMetadata(type)) ||
-        type == FileType.text ||
-        type == FileType.csv;
+    final readsWhole = type == FileType.text || type == FileType.csv;
     if (store is! CheckedObjectStore || readsWhole) {
       final bytes = await _readWhole(body);
       return switch (bytes) {
@@ -258,7 +262,17 @@ final class BucketClient {
         _ => upload(bytes, arguments, filename: filename, blurHash: blurHash),
       };
     }
-    return _StreamedUpload(this, store, path, type, length).run(body, blurHash);
+    final cleaner = _keepsMetadata || !carriesMetadata(type)
+        ? null
+        : kit.MetadataStream(limit: maxSize.bytes);
+    return _StreamedUpload(
+      this,
+      store,
+      path,
+      type,
+      length,
+      cleaner,
+    ).run(body, blurHash);
   }
 
   /// The object at the key [arguments] give, as the index knows it, or
@@ -611,13 +625,14 @@ final class BucketClientBuilder extends BucketClient {
 final class _StreamedUpload {
   /// A run that writes at [_path] of [_client], through [_store], a file of
   /// [_type] announced as [_length] bytes, or of a size not announced when
-  /// it is null.
+  /// it is null, its metadata removed by [_cleaner] unless it is null.
   _StreamedUpload(
     this._client,
     this._store,
     this._path,
     this._type,
     this._length,
+    this._cleaner,
   );
 
   /// The declaration the file is uploaded through.
@@ -635,6 +650,10 @@ final class _StreamedUpload {
   /// The size the sender announced, or null.
   final int? _length;
 
+  /// The removal of the metadata of the file as it streams, or null when
+  /// the declaration keeps them or the type holds none.
+  final kit.MetadataStream? _cleaner;
+
   /// The bytes of the part being filled.
   final BytesBuilder _pending = BytesBuilder();
 
@@ -647,6 +666,10 @@ final class _StreamedUpload {
 
   /// How many bytes arrived so far.
   int _received = 0;
+
+  /// How many bytes of the cleaned file were written so far, its size once
+  /// the stream ends.
+  int _stored = 0;
 
   /// Reads [body] to its end, writes it with [blurHash] as its preview,
   /// and answers what the upload ended as.
@@ -667,11 +690,21 @@ final class _StreamedUpload {
         if (_length case final length? when _received > length) {
           return BucketClient._notAsAnnounced;
         }
-        whole.add(chunk);
-        if (!await _take(chunk)) return BucketClient._notOfType(_type);
+        final part = _cleaner?.feed(chunk);
+        if (_refusalOf(part) case final refusal?) return refusal;
+        if (!await _keep(_bytesOf(part, chunk), whole)) {
+          return BucketClient._notOfType(_type);
+        }
       }
       if (_length case final length? when _received != length) {
         return BucketClient._notAsAnnounced;
+      }
+      if (_cleaner case final cleaner?) {
+        final part = cleaner.finish();
+        if (_refusalOf(part) case final refusal?) return refusal;
+        if (!await _keep(_bytesOf(part, const []), whole)) {
+          return BucketClient._notOfType(_type);
+        }
       }
       whole.close();
       final checksum = digests.single.toString();
@@ -696,13 +729,41 @@ final class _StreamedUpload {
         _path,
         previous,
         _type,
-        _received,
+        _stored,
         checksum,
         blurHash,
       );
     } finally {
+      _cleaner?.close();
       if (!written) await _abandon();
     }
+  }
+
+  /// The refusal of the upload when the cleaner refused the file with
+  /// [part]: [TooLarge] for a block larger than [BucketClient.maxSize], and
+  /// the refusal of a file not of its type for a structure that cannot be
+  /// read; null otherwise.
+  UploadResult? _refusalOf(kit.MetadataPart? part) => switch (part) {
+    kit.RefusedPart(refusal: kit.MetadataRefusal.tooLarge) => TooLarge(
+      _client.maxSize,
+    ),
+    kit.RefusedPart() => BucketClient._notOfType(_type),
+    _ => null,
+  };
+
+  /// The bytes of the cleaned file [part] gave, or [chunk] itself when the
+  /// file is not cleaned.
+  List<int> _bytesOf(kit.MetadataPart? part, List<int> chunk) => switch (part) {
+    kit.CleanedPart(:final bytes) => bytes,
+    _ => chunk,
+  };
+
+  /// Adds [bytes], the next bytes of the cleaned file, to the hash [whole]
+  /// and to the parts; false when the first part is not of the type.
+  Future<bool> _keep(List<int> bytes, Sink<List<int>> whole) {
+    _stored += bytes.length;
+    whole.add(bytes);
+    return _take(bytes);
   }
 
   /// Adds [chunk] to the parts, sending the part held back each time a
