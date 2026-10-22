@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/engine.dart' show trustedOrigin;
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
@@ -48,7 +49,9 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// exactly, never as a pattern: `*`, the origin `null` that sandboxed
 /// pages and local files send, a path, or a scheme other than `http` and
 /// `https` stop the server at start-up, since a wildcard would hand the
-/// credentials of every user to any site.
+/// credentials of every user to any site. Each entry is read by the
+/// engine's own rules ([trustedOrigin]), the ones it answers CORS with, so
+/// the pages a cookie is trusted from are the pages the engine lets read.
 ///
 /// ```dart
 /// // CORS_ORIGINS=https://app.example.com, http://localhost:3000
@@ -96,20 +99,10 @@ final class TrustedOrigins {
 /// Throws a [ConfigurationError] for `*`, `null`, an address with a path,
 /// a query, a fragment or a user, and a scheme other than `http` and
 /// `https`.
-String _originOf(String entry) {
-  final uri = Uri.tryParse(entry);
-  if (uri == null ||
-      !(uri.isScheme('http') || uri.isScheme('https')) ||
-      uri.host.isEmpty ||
-      uri.userInfo.isNotEmpty ||
-      (uri.path.isNotEmpty && uri.path != '/') ||
-      uri.hasQuery ||
-      uri.hasFragment) {
-    throw ConfigurationError.invalid(
+String _originOf(String entry) =>
+    trustedOrigin(entry) ??
+    (throw ConfigurationError.invalid(
       TrustedOrigins.variable,
       'a list of origins such as https://app.example.com, without a '
       'wildcard',
-    );
-  }
-  return uri.origin;
-}
+    ));
