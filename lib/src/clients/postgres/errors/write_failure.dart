@@ -60,7 +60,7 @@ const Logger _log = Logger('database');
 /// | `22003`, a number out of range | `invalid` |
 /// | another `22xxx`, a value its column cannot read | `invalid`, the code logged |
 /// | `42501`, refused by row-level security | `denied`, logged |
-/// | a socket error, a timeout, a driver error | `unavailable`, logged |
+/// | `57014`, a statement past its timeout, a database out of reach | `unavailable`, logged |
 ///
 /// Any other server error is thrown on. A [Refusal] that [capture]'s write
 /// throws, such as the one of a condition holding NUL, is answered as
@@ -124,6 +124,7 @@ abstract final class WriteFailure {
           Refusal.invalid('a value cannot be read in the type of its column'),
         );
       }
+      if (state == SqlState.queryCanceled) return _unavailable(table, error);
       if (state == SqlState.insufficientPrivilege) {
         _log.warning(
           'write refused by row-level security',

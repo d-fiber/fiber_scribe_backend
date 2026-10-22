@@ -143,4 +143,13 @@ void main() {
       ),
     );
   });
+
+  test('turns a statement cancelled past its timeout into unavailable', () async {
+    expect(
+      await _write(
+        r"DO $$ BEGIN RAISE EXCEPTION 'cancelled' USING ERRCODE = '57014'; END $$",
+      ),
+      _refused(RefusalKind.unavailable, 'the database did not answer'),
+    );
+  });
 }

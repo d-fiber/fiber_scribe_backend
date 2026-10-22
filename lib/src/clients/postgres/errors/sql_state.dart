@@ -71,6 +71,10 @@ extension type const SqlState(String code) {
   /// Two transactions waited on each other, and Postgres stopped one.
   static const SqlState deadlockDetected = SqlState('40P01');
 
+  /// A statement ran past the timeout of its query, and Postgres cancelled
+  /// it.
+  static const SqlState queryCanceled = SqlState('57014');
+
   /// Whether this code is of class `23`, an integrity constraint violation.
   bool get isIntegrityViolation => code.startsWith('23');
 
