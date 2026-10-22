@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/services.dart' show ValkeyRealtime;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
 import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
@@ -35,7 +36,8 @@ import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
 import 'package:scribe/src/clients/valkey/valkey_exception.dart';
 import 'package:scribe/src/types/errors/refusal.dart';
 
-/// The transport through Valkey: `PUBLISH` through the pool of a
+/// The transport through Valkey: each step one call of the services of
+/// `package:engine` ([ValkeyRealtime]) through the pool of a
 /// [ValkeyClient], and one [ValkeySubscriber] on the pattern of every
 /// realtime channel, to the same server.
 ///
@@ -52,7 +54,9 @@ import 'package:scribe/src/types/errors/refusal.dart';
 /// or the staging and the production of one, that share a server, on two
 /// databases or on one database with two prefixes as their keys do, never
 /// receive each other's events. A cluster has only database 0, so there
-/// the prefix alone keeps them apart.
+/// the prefix alone keeps them apart. The services name the channels, the
+/// streams and the hashes the same for every language, so an instance in
+/// TypeScript hears and replays what this one publishes.
 ///
 /// `RealtimeBus.over` builds one.
 ///
@@ -62,27 +66,20 @@ import 'package:scribe/src/types/errors/refusal.dart';
 /// ```
 @internal
 final class ValkeyTransport implements RealtimeTransport {
-  /// The transport through [_client] that tells [_listener], which starts
+  /// The transport through [client] that tells [_listener], which starts
   /// subscribing at once.
-  ValkeyTransport(this._client, this._listener)
-    : _prefix =
-          '${_client.url.prefix}scribe:realtime:${_client.url.database}:' {
+  ValkeyTransport(ValkeyClient client, this._listener)
+    : _realtime = ValkeyRealtime(client) {
     _subscriber = ValkeySubscriber(
-      _client.url,
-      '$_prefix*',
+      client.url,
+      _realtime.pattern,
       _received,
       onResubscribed: _listener.onGap,
     );
   }
 
-  /// The start of every channel, `<prefix>scribe:realtime:<database>:`,
-  /// which keeps scribe's events apart from what else the server carries,
-  /// and the events of one prefix or one database apart from those of
-  /// another.
-  final String _prefix;
-
-  /// The pool `PUBLISH` goes through.
-  final ValkeyClient _client;
+  /// The channels, streams and hashes of the bus in Valkey.
+  final ValkeyRealtime _realtime;
 
   /// What hears each event and each gap.
   final TransportListener _listener;
@@ -97,58 +94,24 @@ final class ValkeyTransport implements RealtimeTransport {
   /// Throws a [Refusal.unavailable] when Valkey does not take the event,
   /// which a route answers with a 503.
   @override
-  Future<void> publish(String topicId, String payload) async {
-    try {
-      await _client.command(['PUBLISH', '$_prefix$topicId', payload]);
-    } on ValkeyException catch (error) {
-      throw Refusal.unavailable('Valkey did not take the event: $error');
-    }
-  }
-
-  /// The script that keeps an event in the stream of its family and
-  /// publishes it with its place, in one step: `KEYS[1]` the stream,
-  /// `ARGV` the bound, the topic, the payload and the channel.
-  ///
-  /// Run by `EVAL`, the two cannot part: no instance receives an event a
-  /// replay would not find, nor does a replay find one nobody received.
-  static const String _publishKept = '''
-local id = redis.call('XADD', KEYS[1], 'MAXLEN', '~', ARGV[1], '*', 't', ARGV[2], 'd', ARGV[3])
-redis.call('PUBLISH', ARGV[4], id .. ' ' .. ARGV[3])
-return id''';
-
-  /// The stream where [family] keeps its events,
-  /// `<prefix>scribe:realtime:<database>:kept:<family>`.
-  String _stream(String family) => '${_prefix}kept:$family';
-
-  /// The channel of a kept event of [topicId], a `~` before the topic: no
-  /// topic starts with one, so a kept event never reads as another.
-  String _keptChannel(String topicId) => '$_prefix~$topicId';
+  Future<void> publish(String topicId, String payload) =>
+      _taking('the event', _realtime.publish(topicId, payload));
 
   /// Throws a [Refusal.unavailable] when Valkey does not take the event.
+  ///
+  /// Keeping and publishing run as one script, so no instance receives an
+  /// event a replay would not find, nor does a replay find one nobody
+  /// received.
   @override
   Future<String> publishKept(
     String topicId,
     String payload, {
     required String family,
     required int keep,
-  }) async {
-    try {
-      final id = await _client.command([
-        'EVAL',
-        _publishKept,
-        1,
-        _stream(family),
-        keep,
-        topicId,
-        payload,
-        _keptChannel(topicId),
-      ]);
-      if (id is String && RealtimeEvent.isId(id)) return id;
-      throw Refusal.unavailable('Valkey kept the event under $id.');
-    } on ValkeyException catch (error) {
-      throw Refusal.unavailable('Valkey did not take the event: $error');
-    }
-  }
+  }) => _taking(
+    'the event',
+    _realtime.publishKept(topicId, payload, family: family, keep: keep),
+  );
 
   @override
   Future<KeptEvents> keptAfter(
@@ -156,145 +119,66 @@ return id''';
     String after, {
     required int limit,
   }) async {
-    final List<Object?> replies;
-    try {
-      replies = await _client.pipeline([
-        ['XINFO', 'STREAM', _stream(family)],
-        ['XRANGE', _stream(family), '($after', '+', 'COUNT', limit + 1],
-      ]);
-    } on ValkeyCommandFailure {
-      return (events: const <RealtimeEvent>[], complete: false);
-    }
-    if (replies case [final List<Object?> info, final List<Object?> entries]) {
-      final dropped = _field(info, 'max-deleted-entry-id');
-      if (dropped is String && RealtimeEvent.compareIds(after, dropped) < 0) {
-        return (events: const <RealtimeEvent>[], complete: false);
-      }
-      final events = <RealtimeEvent>[];
-      for (final entry in entries) {
-        if (entry case [
-          final String id,
-          final List<Object?> fields,
-        ] when events.length < limit) {
-          final topicId = _field(fields, 't');
-          final data = _field(fields, 'd');
-          if (topicId is! String || data is! String) {
-            return (events: events, complete: false);
-          }
-          events.add(RealtimeEvent(topicId, data, id: id));
-        } else {
-          return (events: events, complete: false);
-        }
-      }
-      return (events: events, complete: true);
-    }
-    return (events: const <RealtimeEvent>[], complete: false);
+    final replay = await _realtime.keptAfter(family, after, limit: limit);
+    return (
+      events: [
+        for (final (:id, :topic, :data) in replay.events)
+          RealtimeEvent(topic, data, id: id),
+      ],
+      complete: replay.complete,
+    );
   }
 
+  /// Throws a [Refusal.unavailable] when Valkey does not mark the gap.
   @override
-  Future<void> markGap(String family, {required int keep}) async {
-    try {
-      await _client.command([
-        'XADD',
-        _stream(family),
-        'MAXLEN',
-        '~',
-        keep,
-        '*',
-        'g',
-        '1',
-      ]);
-    } on ValkeyException catch (error) {
-      throw Refusal.unavailable('Valkey did not mark the gap: $error');
-    }
-  }
-
-  /// The hash of the presences held on [topicId],
-  /// `<prefix>scribe:realtime:<database>:presence:<topic>`.
-  String _presenceKey(String topicId) => '${_prefix}presence:$topicId';
+  Future<void> markGap(String family, {required int keep}) =>
+      _taking('the gap', _realtime.markGap(family, keep: keep));
 
   /// Throws a [Refusal.unavailable] when Valkey does not take the change.
   @override
-  Future<void> publishPresence(String topicId, String payload) async {
-    try {
-      await _client.command(['PUBLISH', '$_prefix@$topicId', payload]);
-    } on ValkeyException catch (error) {
-      throw Refusal.unavailable('Valkey did not take the presence: $error');
-    }
-  }
+  Future<void> publishPresence(String topicId, String payload) =>
+      _taking('the presence', _realtime.publishPresence(topicId, payload));
 
   @override
-  Future<Map<String, String>> presenceOn(String topicId) async {
-    final reply = await _client.command(['HGETALL', _presenceKey(topicId)]);
-    final pairs = switch (reply) {
-      final List<Object?> list => list,
-      final Map<Object?, Object?> map => [
-        for (final MapEntry(:key, :value) in map.entries) ...[key, value],
-      ],
-      _ => const <Object?>[],
-    };
-    return {
-      for (var index = 0; index + 1 < pairs.length; index += 2)
-        if (pairs[index] case final String ref)
-          if (pairs[index + 1] case final String value) ref: value,
-    };
-  }
+  Future<Map<String, String>> presenceOn(String topicId) =>
+      _realtime.presenceOn(topicId);
 
   @override
   Future<void> holdPresence(
     String topicId,
     Map<String, String> entries, {
     required Duration keep,
-  }) async {
-    if (entries.isEmpty) return;
-    final key = _presenceKey(topicId);
-    await _client.pipeline([
-      [
-        'HSET',
-        key,
-        for (final MapEntry(key: ref, :value) in entries.entries) ...[
-          ref,
-          value,
-        ],
-      ],
-      ['PEXPIRE', key, keep.inMilliseconds],
-    ]);
-  }
+  }) => _realtime.holdPresence(topicId, entries, keep: keep);
 
   @override
-  Future<bool> dropPresence(String topicId, String ref) async =>
-      await _client.command(['HDEL', _presenceKey(topicId), ref]) == 1;
+  Future<bool> dropPresence(String topicId, String ref) =>
+      _realtime.dropPresence(topicId, ref);
 
   @override
   Future<void> close() => _subscriber.close();
 
-  /// Hands a message of [channel] to the listener, without its prefix,
-  /// with its place for a kept event; drops a kept event whose place is
-  /// not one Valkey writes, which only whoever can publish could send.
-  void _received(String channel, String payload) {
-    if (!channel.startsWith(_prefix)) return;
-    final topicId = channel.substring(_prefix.length);
-    if (topicId.startsWith('@')) {
-      _listener.onPresence(topicId.substring(1), payload);
-      return;
+  /// What [step] gives, or a [Refusal.unavailable] naming [what] when
+  /// Valkey does not take it, which a route answers with a 503.
+  static Future<T> _taking<T>(String what, Future<T> step) async {
+    try {
+      return await step;
+    } on ValkeyException catch (error) {
+      throw Refusal.unavailable('Valkey did not take $what: $error');
     }
-    if (!topicId.startsWith('~')) {
-      _listener.onMessage(topicId, payload, null);
-      return;
-    }
-    final space = payload.indexOf(' ');
-    if (space < 0) return;
-    final id = payload.substring(0, space);
-    if (!RealtimeEvent.isId(id)) return;
-    _listener.onMessage(topicId.substring(1), payload.substring(space + 1), id);
   }
 
-  /// The value of the field [name] in [pairs], a flat list of names and
-  /// values as Valkey answers a stream entry or `XINFO`, or null.
-  static Object? _field(List<Object?> pairs, String name) {
-    for (var index = 0; index + 1 < pairs.length; index += 2) {
-      if (pairs[index] == name) return pairs[index + 1];
+  /// Hands a message of [channel] to the listener, without its prefix,
+  /// with its place for a kept event; drops what the services do not read
+  /// as a message of the bus, such as a kept event whose place is not one
+  /// Valkey writes, which only whoever can publish could send.
+  void _received(String channel, String payload) {
+    switch (_realtime.read(channel, payload)) {
+      case null:
+        return;
+      case (:final topic, :final payload, presence: true, id: _):
+        _listener.onPresence(topic, payload);
+      case (:final topic, :final payload, :final id, presence: false):
+        _listener.onMessage(topic, payload, id);
     }
-    return null;
   }
 }

@@ -32,6 +32,13 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:engine/kit.dart'
+    show
+        presenceField,
+        presenceJoin,
+        presenceLeave,
+        readPresenceChange,
+        readPresenceField;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/capabilities/shared/realtime/presence.dart';
 import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
@@ -52,6 +59,11 @@ const Logger _log = Logger('realtime');
 /// sockets are on the topic looks for them each [renewal], removes them,
 /// and the one whose removal took tells their departure, so a ghost lasts
 /// a minute at most and is told once.
+///
+/// The field and the changes are written and read by `engine-kit`, the same
+/// for every language, so the instances of a fleet in Dart and in
+/// TypeScript see each other's presences; a state is handed on as the JSON
+/// it was written in.
 ///
 /// The bus owns one, which `Subscription` reaches through it:
 ///
@@ -194,9 +206,7 @@ final class PresenceBoard {
     final until = DateTime.now().add(lease).millisecondsSinceEpoch;
     return _transport.holdPresence(topicId, {
       for (final MapEntry(key: ref, value: held) in entries.entries)
-        ref:
-            '{"key":${jsonEncode(held.key)},"state":${held.state},'
-            '"until":$until}',
+        ref: presenceField(held.key, held.state, until),
     }, keep: _keep);
   }
 
@@ -208,18 +218,13 @@ final class PresenceBoard {
     for (final MapEntry(key: ref, :value) in (await _transport.presenceOn(
       topicId,
     )).entries) {
-      final decoded = _decoded(value);
-      if (decoded case {
-        'key': final String key,
-        'until': final int until,
-      } when decoded.containsKey('state')) {
-        if (until < now) {
+      switch (readPresenceField(value)) {
+        case (:final key, state: _, :final until) when until < now:
           await _drop(topicId, ref, key);
-        } else {
-          members[ref] = PresenceJoin(ref, key, jsonEncode(decoded['state']));
-        }
-      } else {
-        await _transport.dropPresence(topicId, ref);
+        case (:final key, :final state, until: _):
+          members[ref] = PresenceJoin(ref, key, state);
+        case null:
+          await _transport.dropPresence(topicId, ref);
       }
     }
     return members;
@@ -229,44 +234,27 @@ final class PresenceBoard {
   /// departure when this removal took it.
   Future<void> _drop(String topicId, String ref, String key) async {
     if (await _transport.dropPresence(topicId, ref)) {
-      await _transport.publishPresence(
-        topicId,
-        jsonEncode({
-          'leave': {'ref': ref, 'key': key},
-        }),
-      );
+      await _transport.publishPresence(topicId, presenceLeave(ref, key));
     }
   }
 
   /// The change that tells the arrival of [ref], [held].
   static String _joinOf(String ref, _Held held) =>
-      '{"join":{"ref":${jsonEncode(ref)},"key":${jsonEncode(held.key)},'
-      '"state":${held.state}}}';
+      presenceJoin(ref, held.key, held.state);
 
-  /// The change [payload] reads as, or null for another shape.
+  /// The change [payload] reads as, or null for another shape or one
+  /// past [_maxChangeBytes].
   static PresenceChange? _changeOf(String payload) {
     if (utf8.encode(payload).length > _maxChangeBytes) return null;
-    return switch (_decoded(payload)) {
-      {'join': {'ref': final String ref, 'key': final String key}} &&
-          final Map<String, Object?> change =>
-        PresenceJoin(
-          ref,
-          key,
-          jsonEncode((change['join']! as Map<String, Object?>)['state']),
-        ),
-      {'leave': {'ref': final String ref, 'key': final String key}} =>
-        PresenceLeave(ref, key),
-      _ => null,
+    return switch (readPresenceChange(payload)) {
+      (:final ref, :final key, state: final String state) => PresenceJoin(
+        ref,
+        key,
+        state,
+      ),
+      (:final ref, :final key, state: null) => PresenceLeave(ref, key),
+      null => null,
     };
-  }
-
-  /// [text] read as JSON, or null when it is not.
-  static Object? _decoded(String text) {
-    try {
-      return jsonDecode(text);
-    } on FormatException {
-      return null;
-    }
   }
 }
 
