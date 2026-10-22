@@ -204,8 +204,7 @@ void main() {
       SmtpMailer(
         MailUrl.parse(smtpTestUrl()),
         timeout: const Duration(seconds: 5),
-        onBadCertificate: (certificate) =>
-            certificate.subject.contains('Mailpit'),
+        acceptAnyCertificate: true,
       ),
       from: MailAddress('no-reply@fiber.dev'),
       seal: JobSeal.parse(_keys),

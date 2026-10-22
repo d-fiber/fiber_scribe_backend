@@ -30,7 +30,6 @@
 import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
 import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
 import 'package:scribe/src/capabilities/messages/smtp/message/mail_attachment.dart';
-import 'package:scribe/src/process/logging/redaction.dart';
 
 /// The service that delivers an email: an SMTP server, or a double in a
 /// test.
@@ -103,17 +102,3 @@ final class MailUnavailable extends MailException {
   /// A failure explained by [message].
   const MailUnavailable(super.message);
 }
-
-/// [reply], a service's answer, with every address it quotes masked.
-///
-/// Servers echo the recipient they refuse, as in `550 5.1.1
-/// <ada@example.com> unknown`, and a [MailException] message ends up in the
-/// log, where an address must never be written.
-String withoutAddresses(String reply) =>
-    reply.replaceAll(_quotedAddress, Redaction.mask);
-
-/// An address as a service quotes it in a reply: characters without spaces,
-/// brackets or quotes on each side of an `@`.
-final RegExp _quotedAddress = RegExp(
-  r'''[^\s<>()\[\],;:"']+@[^\s<>()\[\],;:"']+''',
-);

@@ -30,12 +30,27 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:engine/kit.dart' show mimeSegments;
 import 'package:scribe/capabilities.dart';
 import 'package:scribe/src/capabilities/messages/smtp/transport/mime_message.dart';
 import 'package:test/test.dart';
 
-String _message(Email email, {DateTime? at}) =>
-    '${mimeLines(email, at: at).join('\r\n')}\r\n';
+String _message(Email email, {DateTime? at}) {
+  final files = mimeFiles(email);
+  final message = StringBuffer();
+  for (final (index, segment) in mimeSegments(
+    mimeEmail(email, at: at),
+  ).indexed) {
+    message.write(segment);
+    if (index >= files.length) continue;
+    final bytes = files[index];
+    for (var start = 0; start < bytes.length; start += 57) {
+      final end = start + 57 > bytes.length ? bytes.length : start + 57;
+      message.write('${base64.encode(bytes.sublist(start, end))}\r\n');
+    }
+  }
+  return '$message';
+}
 
 void main() {
   final email = Email(
