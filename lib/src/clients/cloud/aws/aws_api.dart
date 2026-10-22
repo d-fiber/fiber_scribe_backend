@@ -28,9 +28,8 @@
 // in legal action.
 
 import 'package:engine/services.dart' show AwsSignedApi;
+import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_credentials.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_signer.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
@@ -63,12 +62,7 @@ final class AwsApi {
     required String service,
     AwsCredentialChain? credentials,
     CloudClient? client,
-  }) : this._(
-         AwsSigner(region: region, service: service),
-         credentials,
-         client,
-         s3: false,
-       );
+  }) : this._(region, service, credentials, client, s3: false);
 
   /// The API of S3 in [region], whose paths are encoded once and whose
   /// calls carry the hash of their body in a signed header.
@@ -76,44 +70,39 @@ final class AwsApi {
     required String region,
     AwsCredentialChain? credentials,
     CloudClient? client,
-  }) : this._(
-         AwsSigner(region: region, service: 's3', encodePathTwice: false),
-         credentials,
-         client,
-         s3: true,
-       );
+  }) : this._(region, 's3', credentials, client, s3: true);
 
-  /// An API signing as [_signer] describes, with [credentials] and
-  /// [client], or new ones.
+  /// The API of [service] in [region], with [credentials] and [client],
+  /// or new ones.
   AwsApi._(
-    AwsSigner signer,
+    String region,
+    String service,
     AwsCredentialChain? credentials,
     CloudClient? client, {
     required bool s3,
   }) : this._over(
-         signer,
+         region,
+         service,
          credentials ?? AwsCredentialChain(),
          client ?? CloudClient(),
          s3: s3,
        );
 
-  /// An API signing as [_signer] describes, with [_credentials], through
+  /// The API of [service] in [region], with [_credentials], through
   /// [_client].
   AwsApi._over(
-    this._signer,
+    String region,
+    String service,
     this._credentials,
     this._client, {
     required bool s3,
   }) : _api = AwsSignedApi(
          _credentials.engine,
          _client.engine,
-         region: _signer.region,
-         service: _signer.service,
+         region: region,
+         service: service,
          s3: s3,
        );
-
-  /// The Signature Version 4 signer of the service and region.
-  final AwsSigner _signer;
 
   /// Where the keys that sign each call come from.
   final AwsCredentialChain _credentials;
@@ -124,11 +113,10 @@ final class AwsApi {
   /// The API in Rust, which signs and sends each call.
   final AwsSignedApi _api;
 
-  /// The current credentials, for a driver that presigns a URL itself.
-  Future<AwsCredentials> credentials() => _credentials.current();
-
-  /// The signer, for a driver that presigns a URL itself.
-  AwsSigner get signer => _signer;
+  /// The API in Rust, which the object store of S3 sends its calls
+  /// through.
+  @internal
+  AwsSignedApi get engine => _api;
 
   /// The response to [method] on [uri] with [headers] and [body], signed
   /// now, waited for at most [timeout] or the timeout of the client, and

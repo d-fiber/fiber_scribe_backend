@@ -47,8 +47,6 @@ export 'package:scribe/src/clients/cloud/aws/aws_credentials.dart'
 export 'package:scribe/src/clients/cloud/aws/aws_signer.dart' show AwsSigner;
 export 'package:scribe/src/clients/cloud/google/google_service_account.dart'
     show GoogleServiceAccount;
-export 'package:scribe/src/clients/cloud/google/google_url_signer.dart'
-    show GoogleCanonicalRequest, GoogleUrlSigner;
 export 'package:scribe/src/clients/cloud/http/cloud_client.dart'
     show CloudClient, CloudResponse;
 export 'package:scribe/src/clients/cloud/http/cloud_exception.dart'

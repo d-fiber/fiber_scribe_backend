@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:engine/services.dart' show GoogleSignedApi;
+import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/cloud/google/google_service_account.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
 import 'package:scribe/src/types/values/clock.dart';
@@ -76,6 +77,11 @@ final class GoogleApi {
 
   /// The API in Rust, which adds the token and sends each call.
   final GoogleSignedApi _api;
+
+  /// The API in Rust, which the object store of Cloud Storage sends its
+  /// calls through.
+  @internal
+  GoogleSignedApi get engine => _api;
 
   /// The address of [path] under [root].
   Uri at(String path) => root.replace(

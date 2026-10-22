@@ -27,24 +27,25 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:engine/services.dart' show ObjectStoreHandle;
 import 'package:scribe/src/capabilities/storage/bucket/bucket_url.dart';
+import 'package:scribe/src/capabilities/storage/bucket/drivers/service_part_upload.dart';
 import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
 import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
 /// An [ObjectStore] on the S3 API: SeaweedFS on the VPS, S3 on AWS.
 ///
 /// With an endpoint the bucket goes in the path, as SeaweedFS expects;
 /// without one it goes in the host, as S3 prefers. Requests are signed with
-/// the keys of the address, or with the role of the container.
+/// the keys of the address, or with the role of the container. The S3
+/// protocol, its addresses, its listings and its uploads in parts, runs in
+/// Rust (`scribe/core/services`), the same for every language.
 ///
 /// `BucketCapability.open` builds one for an `s3://` address.
 ///
@@ -55,55 +56,48 @@ import 'package:scribe/src/types/values/clock.dart';
 /// await store.get('users/42/avatar', Visibility.public);
 /// ```
 final class S3ObjectStore implements CheckedObjectStore {
-  /// A store on the buckets [_url] names.
+  /// A store on the buckets [url] names.
   ///
   /// [credentials] default to the keys of the address, or to the chain of
   /// the container when it has none; [client] gives up after two minutes
   /// by default.
   S3ObjectStore(
-    this._url, {
+    S3BucketUrl url, {
     AwsCredentialChain? credentials,
     CloudClient? client,
-  }) : _api = AwsApi.s3(
-         region: _url.region,
-         credentials:
-             credentials ??
-             AwsCredentialChain(
-               environment: _url.accessKey == null
-                   ? null
-                   : {
-                       'AWS_ACCESS_KEY_ID': _url.accessKey!,
-                       'AWS_SECRET_ACCESS_KEY': _url.secretKey!,
-                     },
-             ),
-         client: client ?? CloudClient(timeout: const Duration(minutes: 2)),
+  }) : this._(
+         url,
+         AwsApi.s3(
+           region: url.region,
+           credentials:
+               credentials ??
+               AwsCredentialChain(
+                 environment: url.accessKey == null
+                     ? null
+                     : {
+                         'AWS_ACCESS_KEY_ID': url.accessKey!,
+                         'AWS_SECRET_ACCESS_KEY': url.secretKey!,
+                       },
+               ),
+           client: client ?? CloudClient(timeout: const Duration(minutes: 2)),
+         ),
        );
 
-  /// How many removals run at once.
-  static const int removals = 8;
+  /// The store of [url] over [_api].
+  S3ObjectStore._(S3BucketUrl url, this._api)
+    : _store = ObjectStoreHandle.s3(
+        _api.engine,
+        region: url.region,
+        endpoint: url.endpoint?.toString(),
+        public: url.publicBucket,
+        private: url.privateBucket,
+      );
 
-  /// One object of a ListObjectsV2 page.
-  static final RegExp _contents = RegExp(
-    '<Contents>(.*?)</Contents>',
-    dotAll: true,
-  );
-
-  /// The text of the element [name] in [xml].
-  ///
-  /// Throws a `CloudRefusal` when S3 left it out.
-  static String _field(String xml, String name) =>
-      RegExp('<$name>([^<]*)</$name>').firstMatch(xml)?.group(1) ??
-      (throw CloudRefusal(200, 'S3 list answered an object without $name'));
-
-  /// The identifier of a multipart upload in the answer that opens it.
-  static final RegExp _uploadId = RegExp('<UploadId>([^<]+)</UploadId>');
-
-  /// The address of the buckets.
-  final S3BucketUrl _url;
-
-  /// S3 in the region of [_url], every call signed with the keys of the
-  /// address or of the container.
+  /// The signed calls to S3, which [close] releases.
   final AwsApi _api;
+
+  /// The store in Rust.
+  final ObjectStoreHandle _store;
 
   @override
   Future<void> put(
@@ -124,72 +118,59 @@ final class S3ObjectStore implements CheckedObjectStore {
     required bool inline,
   }) => _put(key, bytes, sha256, visibility, contentType, inline);
 
-  /// The bytes at [key] in the bucket of [visibility], or null when there
-  /// is no object there.
-  ///
-  /// Throws a `CloudRefusal` when the object is larger than the limit of
-  /// the client, 16 MiB by default; [getAtMost] reads a larger one.
   @override
-  Future<Uint8List?> get(String key, Visibility visibility) =>
-      _get(key, visibility, null);
+  Future<Uint8List?> get(String key, Visibility visibility) => cloudCall(
+    () => _store.get(
+      key,
+      now: Clock.now(),
+      private: visibility == Visibility.private,
+    ),
+  );
 
   @override
   Future<Uint8List?> getAtMost(
     String key,
     Visibility visibility,
     int maxBytes,
-  ) => _get(key, visibility, maxBytes);
+  ) => cloudCall(
+    () => _store.get(
+      key,
+      now: Clock.now(),
+      private: visibility == Visibility.private,
+      maxBytes: maxBytes,
+    ),
+  );
 
+  /// Removes each of [keys], eight at a time, so that a batch removes in a
+  /// few round trips; a key already gone is no failure.
   @override
-  Future<void> remove(Iterable<String> keys, Visibility visibility) async {
-    final pending = keys.toList();
-    while (pending.isNotEmpty) {
-      final batch = pending.take(removals).toList();
-      pending.removeRange(0, batch.length);
-      await Future.wait([
-        for (final key in batch)
-          _send('DELETE', _address(_url.bucketOf(visibility), key)).then((
-            response,
-          ) {
-            if (response.status != 404) response.ensureSuccess('S3 remove');
-          }),
-      ]);
-    }
-  }
+  Future<void> remove(Iterable<String> keys, Visibility visibility) =>
+      cloudCall(
+        () => _store.remove(
+          keys.toList(),
+          now: Clock.now(),
+          private: visibility == Visibility.private,
+        ),
+      );
 
-  /// Starts a multipart upload of [key], whose parts [PartUpload.send]
-  /// writes, and whose type, disposition and cache rule are given here,
-  /// once for the whole object.
-  ///
-  /// Throws a `CloudRefusal` or a `CloudUnavailable` when S3 does not open
-  /// the upload.
   @override
   Future<PartUpload> openUpload(
     String key, {
     required Visibility visibility,
     required String contentType,
     required bool inline,
-  }) async {
-    final address = _address(_url.bucketOf(visibility), key);
-    final response = await _api.send(
-      'POST',
-      address.replace(queryParameters: {'uploads': ''}),
-      headers: {
-        'content-type': contentType,
-        'content-disposition': inline ? 'inline' : 'attachment',
-        'cache-control': visibility.cacheControl,
-      },
-    );
-    response.ensureSuccess('S3 open upload');
-    final id = _uploadId.firstMatch(utf8.decode(response.bytes))?.group(1);
-    if (id == null) {
-      throw CloudRefusal(response.status, 'S3 open upload named no upload');
-    }
-    return _S3PartUpload(_api, address, id);
-  }
+  }) async => ServicePartUpload(
+    await cloudCall(
+      () => _store.openUpload(
+        key,
+        now: Clock.now(),
+        private: visibility == Visibility.private,
+        contentType: contentType,
+        inline: inline,
+      ),
+    ),
+  );
 
-  /// Reads one page of ListObjectsV2, with the keys encoded as URLs so that
-  /// a key the XML would escape reads back as written.
   @override
   Future<ObjectListing> listAfter(
     Visibility visibility,
@@ -197,61 +178,33 @@ final class S3ObjectStore implements CheckedObjectStore {
     int limit,
   ) async {
     RangeError.checkValueInInterval(limit, 1, 1000, 'limit');
-    final response = await _api.send(
-      'GET',
-      _address(_url.bucketOf(visibility), '').replace(
-        queryParameters: {
-          'list-type': '2',
-          'max-keys': '$limit',
-          'encoding-type': 'url',
-          if (after.isNotEmpty) 'start-after': after,
-        },
+    final page = await cloudCall(
+      () => _store.listAfter(
+        after,
+        now: Clock.now(),
+        private: visibility == Visibility.private,
+        limit: limit,
       ),
     );
-    response.ensureSuccess('S3 list');
-    final page = utf8.decode(response.bytes);
     return ObjectListing([
-      for (final entry in _contents.allMatches(page))
-        ListedObject(
-          Uri.decodeQueryComponent(_field(entry[1]!, 'Key')),
-          DateTime.parse(_field(entry[1]!, 'LastModified')),
-        ),
-    ], isComplete: !page.contains('<IsTruncated>true</IsTruncated>'));
+      for (final (key, modified) in page.objects) ListedObject(key, modified),
+    ], isComplete: page.complete);
   }
 
   @override
-  Uri publicUrl(String key) => _address(_url.publicBucket, key);
+  Uri publicUrl(String key) => _store.publicUrl(key);
 
   @override
-  Future<Uri> signedUrl(String key, Duration validity) async =>
-      _api.signer.presign(
-        method: 'GET',
-        uri: _address(_url.privateBucket, key),
-        credentials: await _api.credentials(),
-        at: Clock.now(),
-        expires: validity,
-      );
+  Future<Uri> signedUrl(String key, Duration validity) => cloudCall(
+    () => _store.signedUrl(key, now: Clock.now(), validity: validity),
+  );
 
   @override
   Future<void> close() async {
     _api.close();
   }
 
-  /// The address of [key] in [bucket]: in the path below an endpoint, or
-  /// in the host for S3 itself.
-  Uri _address(String bucket, String key) {
-    final endpoint = _url.endpoint;
-    if (endpoint == null) {
-      return Uri.https('$bucket.s3.${_url.region}.amazonaws.com', '/$key');
-    }
-    final base = endpoint.path.endsWith('/')
-        ? endpoint.path
-        : '${endpoint.path}/';
-    return endpoint.replace(path: '$base$bucket/$key');
-  }
-
-  /// Writes [bytes] at [key], signed over [sha256], or over a hash computed
-  /// here when it is null.
+  /// Stores [bytes] under [key], signed over [sha256] when it is given.
   Future<void> _put(
     String key,
     Uint8List bytes,
@@ -259,116 +212,15 @@ final class S3ObjectStore implements CheckedObjectStore {
     Visibility visibility,
     String contentType,
     bool inline,
-  ) async {
-    final response = await _api.send(
-      'PUT',
-      _address(_url.bucketOf(visibility), key),
-      headers: {
-        'content-type': contentType,
-        'content-disposition': inline ? 'inline' : 'attachment',
-        'cache-control': visibility.cacheControl,
-      },
-      body: bytes,
-      payloadHash: sha256,
-    );
-    response.ensureSuccess('S3 put');
-  }
-
-  /// The bytes at [key] in the bucket of [visibility], or null, read up to
-  /// [maxBytes] or the limit of the client.
-  Future<Uint8List?> _get(
-    String key,
-    Visibility visibility,
-    int? maxBytes,
-  ) async {
-    final response = await _api.send(
-      'GET',
-      _address(_url.bucketOf(visibility), key),
-      maxBytes: maxBytes,
-    );
-    if (response.status == 404) return null;
-    response.ensureSuccess('S3 get');
-    return response.bytes;
-  }
-
-  /// The response to [method] on [uri], signed over the SHA-256 of [body].
-  Future<CloudResponse> _send(
-    String method,
-    Uri uri, [
-    Uint8List? body,
-    Map<String, String> headers = const {},
-  ]) => _api.send(method, uri, headers: headers, body: body);
-}
-
-/// A multipart upload of S3, opened by [S3ObjectStore.openUpload].
-///
-/// Each part is a `PUT` of its number and the upload, signed over its
-/// SHA-256, and S3 answers its `ETag`, which the completion lists in
-/// order. S3 may answer a completion with a 200 whose body is an error,
-/// which counts as a failure.
-final class _S3PartUpload implements PartUpload {
-  /// The upload [_id] of the object at [_address], sent through [_api].
-  _S3PartUpload(this._api, this._address, this._id);
-
-  /// The API of the store that opened this upload.
-  final AwsApi _api;
-
-  /// The address of the object.
-  final Uri _address;
-
-  /// The identifier S3 gave this upload.
-  final String _id;
-
-  /// The `ETag` of each part sent, in order.
-  final List<String> _tags = [];
-
-  @override
-  Future<void> send(Uint8List part, {required String sha256}) async {
-    final response = await _api.send(
-      'PUT',
-      _address.replace(
-        queryParameters: {'partNumber': '${_tags.length + 1}', 'uploadId': _id},
-      ),
-      body: part,
-      payloadHash: sha256,
-    );
-    response.ensureSuccess('S3 upload part');
-    final tag = response.headers['etag'];
-    if (tag == null) {
-      throw CloudRefusal(response.status, 'S3 upload part answered no ETag');
-    }
-    _tags.add(tag);
-  }
-
-  @override
-  Future<void> complete(Uint8List part, {required String sha256}) async {
-    await send(part, sha256: sha256);
-    final body = StringBuffer('<CompleteMultipartUpload>');
-    for (final (index, tag) in _tags.indexed) {
-      body.write(
-        '<Part><PartNumber>${index + 1}</PartNumber>'
-        '<ETag>${const HtmlEscape(HtmlEscapeMode.element).convert(tag)}</ETag></Part>',
-      );
-    }
-    body.write('</CompleteMultipartUpload>');
-    final response = await _api.send(
-      'POST',
-      _address.replace(queryParameters: {'uploadId': _id}),
-      headers: {'content-type': 'application/xml'},
-      body: utf8.encode(body.toString()),
-    );
-    response.ensureSuccess('S3 complete upload');
-    if (utf8.decode(response.bytes, allowMalformed: true).contains('<Error>')) {
-      throw const CloudUnavailable('S3 complete upload answered an error');
-    }
-  }
-
-  @override
-  Future<void> abort() async {
-    final response = await _api.send(
-      'DELETE',
-      _address.replace(queryParameters: {'uploadId': _id}),
-    );
-    if (response.status != 404) response.ensureSuccess('S3 abort upload');
-  }
+  ) => cloudCall(
+    () => _store.put(
+      key,
+      bytes,
+      now: Clock.now(),
+      private: visibility == Visibility.private,
+      contentType: contentType,
+      inline: inline,
+      sha256: sha256,
+    ),
+  );
 }
