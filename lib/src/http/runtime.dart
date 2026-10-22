@@ -48,6 +48,13 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:engine/engine.dart' as engine;
+import 'package:engine/services.dart'
+    show
+        IdempotencyHandling,
+        IdempotencyKeys,
+        IdempotencyOtherBody,
+        IdempotencyReplay,
+        IdempotencyTaken;
 import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 import 'package:scribe/src/capabilities/realtime/realtime_capability.dart';

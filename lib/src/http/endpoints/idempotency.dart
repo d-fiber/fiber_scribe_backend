@@ -41,10 +41,13 @@ part of '../runtime.dart';
 /// client never reads the answer of another, and under the method and the
 /// path, so a key reused on another route runs it. The Valkey key starts
 /// with the `prefix` of `VALKEY_URL`, so two deployments that share a
-/// database never replay each other's answers.
+/// database never replay each other's answers. The key, the entries and
+/// their reading are written by the services of `scribe/core`
+/// (`IdempotencyKeys`), the same for a TypeScript instance of the fleet,
+/// and taking a key reads its entry in the same call.
 ///
-/// A write is [_IdempotencyState.handling] while the route runs, for at
-/// most [handlingFor], then remembered for [rememberFor] with its answer,
+/// A write is under way while the route runs, for at most five minutes,
+/// then remembered for a day with its answer,
 /// or forgotten when the route answered 500 or more, or an answer over
 /// [maxStoredBytes], so the next send runs it. A second send while the
 /// first runs gets a 409, and so does a key reused with another body,
@@ -63,12 +66,6 @@ final class _IdempotencyLedger {
   /// route runs in [context].
   _IdempotencyLedger._(this.key, this.fingerprint, this.context);
 
-  /// How long a write stays taken while its route runs, five minutes.
-  static const handlingFor = Duration(minutes: 5);
-
-  /// How long an answer is remembered, a day.
-  static const rememberFor = Duration(days: 1);
-
   /// The largest answer remembered, 1 MiB; a larger one runs again.
   static const maxStoredBytes = 1024 * 1024;
 
@@ -84,6 +81,9 @@ final class _IdempotencyLedger {
   /// The context the route runs in: the one the ledger was made for, with
   /// the body it read whole handed on to the route.
   final RequestContext context;
+
+  /// The answers kept in Valkey, through the services.
+  static IdempotencyKeys get _keys => IdempotencyKeys(Valkey.client);
 
   /// The ledger entry of the write of [context], or null when it carries
   /// no `Idempotency-Key`, when [method] does not write, or when Valkey is
@@ -107,21 +107,22 @@ final class _IdempotencyLedger {
       );
     }
     final scope = RequestScope.current;
-    final caller = switch (scope?.caller) {
-      AuthenticatedCaller(:final id) => 'account:$id',
-      _ =>
-        'ip:${scope?.ip ?? context.request.connectionInfo.remoteAddress.address}',
+    final account = switch (scope?.caller) {
+      AuthenticatedCaller(:final id) => id,
+      _ => null,
     };
     final uri = context.request.uri;
-    final digest = sha256.convert(
-      utf8.encode('$caller\n$method\n${uri.path}?${uri.query}\n$presented'),
+    final key = _keys.keyOf(
+      prefix: Valkey.client.url.prefix,
+      account: account,
+      address:
+          scope?.ip ?? context.request.connectionInfo.remoteAddress.address,
+      method: method,
+      target: '${uri.path}?${uri.query}',
+      presented: presented,
     );
     final (fingerprint, routed) = await _fingerprintOf(context);
-    return _IdempotencyLedger._(
-      '${Valkey.client.url.prefix}scribe:idempotency:$digest',
-      fingerprint,
-      routed,
-    );
+    return _IdempotencyLedger._(key, fingerprint, routed);
   }
 
   /// The SHA-256 of the body of the request of [context], and the context
@@ -167,91 +168,60 @@ final class _IdempotencyLedger {
   /// Throws a [Refusal.conflict] while another send of the same write
   /// runs, or when the key was used with another body.
   Future<Response> answer(Future<Response> Function() run) async {
-    final taken = await Valkey.client.command([
-      'SET',
-      key,
-      jsonEncode({
-        'state': _IdempotencyState.handling.name,
-        'body': fingerprint,
-      }),
-      'NX',
-      'EX',
-      '${handlingFor.inSeconds}',
-    ]);
-    if (taken == null) return _replay();
-    final Response response;
-    try {
-      response = await run();
-    } on Object {
-      await Valkey.client.command(['DEL', key]);
-      rethrow;
-    }
-    return _settle(response);
-  }
-
-  /// The answer remembered for this write.
-  ///
-  /// Throws a [Refusal.conflict] while it runs, or when its body differs.
-  Future<Response> _replay() async {
-    final stored = await Valkey.client.command(['GET', key]);
-    final entry = stored is String ? jsonDecode(stored) : null;
-    switch (entry) {
-      case {'state': 'done', 'body': final String body}
-          when body != fingerprint:
+    switch (await _keys.take(key, fingerprint)) {
+      case IdempotencyTaken():
+        break;
+      case IdempotencyOtherBody():
         throw const Refusal.conflict(
           'This Idempotency-Key was sent with another body.',
         );
-      case {
-        'state': 'done',
-        'status': final int status,
-        'headers': final Map<String, Object?> headers,
-        'answer': final String answer,
-      }:
+      case IdempotencyReplay(:final status, :final headers, :final answer):
         return Response.bytes(
           statusCode: status,
-          body: base64Decode(answer),
+          body: answer,
           headers: {
-            for (final MapEntry(:key, :value) in headers.entries) key: '$value',
+            for (final (name, value) in headers) name: value,
             'idempotent-replayed': 'true',
           },
         );
-      default:
+      case IdempotencyHandling():
         throw const Refusal.conflict(
           'A request with this Idempotency-Key is being handled.',
         );
     }
+    final Response response;
+    try {
+      response = await run();
+    } on Object {
+      await _keys.forget(key);
+      rethrow;
+    }
+    return _settle(response);
   }
 
   /// [response], remembered when it is below 500 and at most
   /// [maxStoredBytes], forgotten otherwise.
   Future<Response> _settle(Response response) async {
     if (response.statusCode >= 500) {
-      await Valkey.client.command(['DEL', key]);
+      await _keys.forget(key);
       return response;
     }
     final builder = BytesBuilder(copy: false);
     await response.bytes().forEach(builder.add);
     final bytes = builder.takeBytes();
-    final headers = {
-      for (final MapEntry(:key, :value) in response.headers.entries)
-        if (key.toLowerCase() != 'set-cookie') key: value,
-    };
     if (bytes.length > maxStoredBytes) {
-      await Valkey.client.command(['DEL', key]);
+      await _keys.forget(key);
     } else {
-      await Valkey.client.command([
-        'SET',
+      await _keys.settle(
         key,
-        jsonEncode({
-          'state': _IdempotencyState.done.name,
-          'body': fingerprint,
-          'status': response.statusCode,
-          'headers': headers,
-          'answer': base64Encode(bytes),
-        }),
-        'EX',
-        '${rememberFor.inSeconds}',
-      ]);
+        fingerprint,
+        status: response.statusCode,
+        headers: [
+          for (final MapEntry(:key, :value) in response.headers.entries)
+            if (key.toLowerCase() != 'set-cookie') (key, value),
+        ],
+        answer: bytes,
+      );
     }
     return Response.bytes(
       statusCode: response.statusCode,
@@ -259,13 +229,4 @@ final class _IdempotencyLedger {
       headers: response.headers,
     );
   }
-}
-
-/// The state of a write in an [_IdempotencyLedger].
-enum _IdempotencyState {
-  /// An instance took the write and runs its route.
-  handling,
-
-  /// The route answered, and the answer is remembered.
-  done,
 }
