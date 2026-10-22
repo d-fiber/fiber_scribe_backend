@@ -30,8 +30,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:engine/engine.dart'
+    show
+        WebSocketOpening,
+        webSocketOpening,
+        webSocketOriginAdmitted,
+        webSocketProtocol;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/http/web_socket/route_socket.dart';
@@ -39,8 +44,9 @@ import 'package:scribe/src/http/web_socket/route_socket.dart';
 /// A handler that upgrades a request to a WebSocket and hands the
 /// [RouteSocket] to [onConnection].
 ///
-/// [RouteSocket.protocol] is the subprotocol agreed with the client, one
-/// of [protocols], or null when none was. Without [protocols], the handler
+/// [RouteSocket.protocol] is the subprotocol agreed with the client, the
+/// first of [protocols], in their order, that the client offers, or null
+/// when it offers none of them. Without [protocols], the handler
 /// agrees on `scribe` when the client offers it: a browser that carries
 /// its token as the subprotocol `bearer.<token>` offers `scribe` beside
 /// it, and refuses an upgrade whose answer names none of the subprotocols
@@ -55,22 +61,25 @@ import 'package:scribe/src/http/web_socket/route_socket.dart';
 /// hold its socket until the system notices, which can take hours.
 ///
 /// With [allowedOrigins] null, only the pages of the origin the request
-/// was sent to may open a socket ([sameOrigin]); a list lets in its
-/// origins alone, compared without case, and `*` in it any origin. A
-/// browser whose `Origin` is refused gets 403, and a request without an
-/// `Origin`, from a client outside a browser, is let in either way. The
+/// was sent to may open a socket; a list lets in its
+/// origins alone, compared without case, and `*` in it any origin, the
+/// rule the engine checks a `Subscription` with. A browser whose `Origin`
+/// is refused gets 403, and a request without an `Origin`, from a client
+/// outside a browser, is let in either way. The
 /// server pings the client every [pingInterval], 15 seconds by default,
 /// and closes a connection that stops answering. A client message that
 /// grows past [maxMessageBytes], 64 KiB by default, closes the connection
 /// with code 1009, "message too big", before the server gathers it. A
-/// request that is not a WebSocket upgrade answers 404, or 400 when the
-/// upgrade misses a header. No compression is negotiated, so a frame is
-/// the size it declares.
+/// request that is not a WebSocket upgrade answers 404, and one that misses
+/// or mistakes what RFC 6455 asks, its method, `Connection`,
+/// `Sec-WebSocket-Version` 13, HTTP/1.1 or `Sec-WebSocket-Key`, answers
+/// 400, as the engine answers on a `Subscription`. No compression is
+/// negotiated, so a frame is the size it declares.
 ///
-/// The handshake is checked here, method, `Connection`, `Upgrade`,
-/// `Sec-WebSocket-Version` 13, HTTP/1.1, `Sec-WebSocket-Key`, origin and
-/// subprotocol, then the opening the engine of `scribe/core/` checked too
-/// is accepted with these bounds, and the engine carries the socket. A
+/// The verdict on the headers, the origin rule and the choice of the
+/// subprotocol are the engine's own ([webSocketOpening],
+/// [webSocketOriginAdmitted], [webSocketProtocol]), then the opening is
+/// accepted with these bounds, and the engine carries the socket. A
 /// request no engine received, one built in memory, has no connection to
 /// upgrade and answers 400.
 ///
@@ -90,7 +99,7 @@ Handler webSocketHandler(
 }) {
   return _upgrader(
     (socket) => onConnection(_track(socket)),
-    admits: _originRule(allowedOrigins),
+    allowedOrigins: allowedOrigins?.toList(),
     protocols: protocols ?? const {subscriptionProtocol},
     pingInterval: pingInterval,
     maxMessageBytes: maxMessageBytes,
@@ -124,27 +133,12 @@ Handler subscriptionUpgrade(
 }) {
   return _upgrader(
     onConnection,
-    admits: _originRule(allowedOrigins),
+    allowedOrigins: allowedOrigins,
     protocols: const {subscriptionProtocol},
     pingInterval: pingInterval,
     maxMessageBytes: maxMessageBytes,
     maxBufferedBytes: maxBufferedBytes,
   );
-}
-
-/// The rule that says whether the `Origin` of a browser may open a socket,
-/// for the [allowedOrigins] of [webSocketHandler] or of a `Subscription`:
-/// [sameOrigin] when it is null, any origin when it holds `*`, and its
-/// origins alone, without case, otherwise.
-bool Function(ServedOrigin served, String origin) _originRule(
-  Iterable<String>? allowedOrigins,
-) {
-  final origins = allowedOrigins?.map((origin) => origin.toLowerCase()).toSet();
-  return switch (origins) {
-    null => sameOrigin,
-    final listed when listed.contains('*') => _anyOrigin,
-    final listed => (served, origin) => listed.contains(origin.toLowerCase()),
-  };
 }
 
 /// The subprotocol a socket of a `Subscription` agrees on, `scribe`, the only
@@ -157,59 +151,29 @@ bool Function(ServedOrigin served, String origin) _originRule(
 @internal
 const subscriptionProtocol = 'scribe';
 
-/// The scheme and the host a request was sent to, against which the
-/// origin of a page that opens a socket is compared, such as `https` and
-/// `app.example.com:8443`.
-@internal
-typedef ServedOrigin = ({String scheme, String host});
-
-/// Whether [origin], the `Origin` a browser sent, is the origin the request
-/// was sent to, [served]: the same scheme, host and port.
+/// Whether the `Origin` of a browser may open a socket of [request] under
+/// [allowedOrigins]: the origin the request was sent to when it is null,
+/// any page when it holds `*`, its origins alone, without case, otherwise.
 ///
 /// The scheme and the host are those the engine read, `X-Forwarded-Proto`
-/// and `X-Forwarded-Host` counting only behind `TRUSTED_PROXY_HOPS`, so that
-/// a server behind a proxy that ends TLS compares the origin the browser
-/// saw, by the rule the engine checks the origin of a `Subscription` with.
-/// A port written
-/// as the default of its scheme, 443 for `https` and 80 for `http`, is the
-/// same as no port, as a browser leaves it out. The origin `null` of a
-/// sandboxed page or a file is never the same.
-///
-/// ```dart
-/// const served = (scheme: 'https', host: 'app.example.com');
-/// sameOrigin(served, 'https://app.example.com'); // true
-/// sameOrigin(served, 'http://app.example.com'); // false
-/// ```
-@internal
-bool sameOrigin(ServedOrigin served, String origin) {
-  final page = Uri.tryParse(origin.trim());
-  if (page == null || !page.hasScheme || page.host.isEmpty) return false;
-  final uri = Uri.tryParse('${served.scheme.toLowerCase()}://${served.host}');
-  if (uri == null || uri.host.isEmpty) return false;
-  return page.scheme == uri.scheme &&
-      page.host == uri.host &&
-      page.port == uri.port;
-}
-
-/// The scheme and the host [request] was sent to, those the engine read,
-/// as [sameOrigin] compares them.
-ServedOrigin _servedOf(Request request) {
+/// and `X-Forwarded-Host` counting only behind `TRUSTED_PROXY_HOPS`, so a
+/// server behind a proxy that ends TLS compares the origin the browser
+/// saw.
+bool _admits(Request request, String origin, List<String>? allowedOrigins) {
   final uri = request.uri;
-  return (
+  return webSocketOriginAdmitted(
+    origin,
     scheme: uri.scheme,
     host: uri.hasPort ? '${uri.host}:${uri.port}' : uri.host,
+    allowed: allowedOrigins,
   );
 }
-
-/// The rule of a handler whose allowed origins hold `*`, which lets every
-/// origin in.
-bool _anyOrigin(ServedOrigin served, String origin) => true;
 
 /// The handler that upgrades a request to a WebSocket and hands its
 /// [RouteSocket] to [onConnection], bounding its messages to
 /// [maxMessageBytes], pinging every [pingInterval] and, when given,
-/// holding at most [maxBufferedBytes] for its client; [admits] says
-/// whether the `Origin` of a browser may open it.
+/// holding at most [maxBufferedBytes] for its client; [allowedOrigins]
+/// says which pages may open it, as [webSocketHandler] describes.
 ///
 /// It holds the handshake both [webSocketHandler] and
 /// [subscriptionUpgrade] answer with, which [webSocketHandler] describes.
@@ -217,42 +181,32 @@ bool _anyOrigin(ServedOrigin served, String origin) => true;
 /// the middleware above knows the request answered itself.
 Handler _upgrader(
   void Function(RouteSocket socket) onConnection, {
-  required bool Function(ServedOrigin served, String origin) admits,
-  required Iterable<String>? protocols,
+  required List<String>? allowedOrigins,
+  required Iterable<String> protocols,
   required Duration pingInterval,
   required int maxMessageBytes,
   int? maxBufferedBytes,
 }) {
-  final offered = protocols?.toSet();
+  final preferred = protocols.toList();
   return (context) {
     final request = context.request;
     final headers = request.headers;
-    if (request.method != HttpMethod.get) return _notFound();
-    final connection = headers['connection'];
-    if (connection == null ||
-        !connection
-            .toLowerCase()
-            .split(',')
-            .map((token) => token.trim())
-            .contains('upgrade')) {
-      return _notFound();
-    }
-    if (headers['upgrade']?.toLowerCase() != 'websocket') return _notFound();
-    final version = headers['sec-websocket-version'];
-    if (version == null) {
-      return _badRequest('missing Sec-WebSocket-Version header.');
-    }
-    if (version != '13') return _notFound();
     final exchange = engineRequestOf(request);
+    switch (webSocketOpening(
+      request.method.value,
+      exchange?.head.version ?? 'HTTP/1.1',
+      headers,
+    )) {
+      case WebSocketOpening.plain:
+        return _notFound();
+      case WebSocketOpening.invalid:
+        return _badRequest('a header misses or is not what RFC 6455 asks.');
+      case WebSocketOpening.valid:
+        break;
+    }
     if (exchange == null) return _badRequest('no connection to upgrade.');
-    if (exchange.head.version != 'HTTP/1.1') {
-      return _badRequest('unexpected HTTP version "${exchange.head.version}".');
-    }
-    if (headers['sec-websocket-key'] == null) {
-      return _badRequest('missing Sec-WebSocket-Key header.');
-    }
     final origin = headers['origin'];
-    if (origin != null && !admits(_servedOf(request), origin)) {
+    if (origin != null && !_admits(request, origin, allowedOrigins)) {
       return _response(
         403,
         '403 Forbidden',
@@ -260,11 +214,11 @@ Handler _upgrader(
       );
     }
     if (!exchange.head.opensWebSocket) {
-      return _badRequest('invalid Sec-WebSocket-Key header.');
+      return _badRequest('a header misses or is not what RFC 6455 asks.');
     }
-    final protocol = _chooseProtocol(
+    final protocol = webSocketProtocol(
       headers['sec-websocket-protocol'],
-      offered,
+      preferred,
     );
     final socket = exchange.acceptWebSocket(
       protocol: protocol,
@@ -320,16 +274,6 @@ Future<void> closeWebSockets(int code, String reason) async {
     for (final socket in [..._openSockets])
       socket.close(code, reason).then<void>((_) {}, onError: (Object _) {}),
   ]);
-}
-
-/// The first of the subprotocols [requested] that the server [offered],
-/// or null.
-String? _chooseProtocol(String? requested, Set<String>? offered) {
-  if (requested == null || offered == null) return null;
-  for (final protocol in requested.split(',')) {
-    if (offered.contains(protocol.trim())) return protocol.trim();
-  }
-  return null;
 }
 
 /// The 404 of a request that is not a WebSocket upgrade.

@@ -232,7 +232,7 @@ void main() {
             'POST / HTTP/1.1\r\n$upgrade${key}Sec-WebSocket-Version: 13\r\n'
             'Content-Length: 0\r\n\r\n',
           ),
-          contains('404'),
+          contains('400'),
         );
         expect(
           await _statusOf(server, 'GET / HTTP/1.1\r\n$upgrade$key\r\n'),
@@ -243,7 +243,7 @@ void main() {
             server,
             'GET / HTTP/1.1\r\n$upgrade${key}Sec-WebSocket-Version: 12\r\n\r\n',
           ),
-          contains('404'),
+          contains('400'),
         );
         expect(
           await _statusOf(
