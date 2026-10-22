@@ -27,15 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/services.dart' show QueueBrokerHandle;
 import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_url.dart';
 import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/shared/whole_seconds.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// A broker on Amazon SQS, for AWS.
 ///
@@ -58,187 +56,103 @@ import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
 /// await QueueCapability.openWith(broker, queues: [welcomeEmails]);
 /// ```
 final class SqsBroker implements Broker {
-  /// A broker on the SQS its address names, signing with [credentials].
-  SqsBroker(this._url, {AwsCredentialChain? credentials, CloudClient? client})
-    : _api = AwsApi(
-        region: _url.region,
-        service: 'sqs',
-        credentials: credentials,
-        client: client,
+  /// A broker of the queues [url] names, signing with [credentials] and
+  /// calling through [client], new ones by default.
+  SqsBroker(
+    SqsQueueUrl url, {
+    AwsCredentialChain? credentials,
+    CloudClient? client,
+  }) : this._(
+         url,
+         AwsApi(
+           region: url.region,
+           service: 'sqs',
+           credentials: credentials,
+           client: client,
+         ),
+       );
+
+  /// The broker of [url] over [_api].
+  SqsBroker._(SqsQueueUrl url, this._api)
+    : _broker = QueueBrokerHandle.sqs(
+        _api.engine,
+        endpoint: url.endpoint,
+        region: url.region,
+        prefix: url.prefix,
+        create: url.create,
       );
 
-  /// The region, endpoint, prefix and creation rule of this broker.
-  final SqsQueueUrl _url;
-
-  /// SQS in the region of [_url], every call signed with the credentials
-  /// of the container on AWS, or of the environment elsewhere.
+  /// The signed calls to SQS, which [close] releases.
   final AwsApi _api;
 
-  /// The address of each queue at SQS, looked up once, by queue name
-  /// without its prefix.
-  final Map<String, Future<String>> _addresses = {};
+  /// The broker in Rust, which speaks the JSON protocol of SQS and keeps
+  /// the address of each queue once looked up.
+  final QueueBrokerHandle _broker;
+
+  /// Looks the address of [queue] up again, creating the queue when the
+  /// address of the broker says `create=true`.
+  ///
+  /// Throws a [StateError] for a queue that does not exist and may not be
+  /// created, saying how to create it.
+  @override
+  Future<void> declare(String queue) =>
+      cloudCall(() => _broker.declare(queue, now: Clock.now()));
 
   @override
-  Future<void> declare(String queue) async {
-    _addresses.remove(queue)?.ignore();
-    await _address(queue);
-  }
+  Future<void> publish(String queue, String body) =>
+      cloudCall(() => _broker.publish(queue, body, now: Clock.now()));
 
-  @override
-  Future<void> publish(String queue, String body) async {
-    await _call('SendMessage', {
-      'QueueUrl': await _address(queue),
-      'MessageBody': body,
-    });
-  }
-
+  /// At most [max] messages of [queue], 1 to 10, waiting up to [wait], at
+  /// most 20 seconds, on connections of their own.
   @override
   Future<List<ReceivedMessage>> receive(
     String queue, {
     required int max,
     required Duration visibility,
     required Duration wait,
-  }) async {
-    final reply = await _call(
-      'ReceiveMessage',
-      {
-        'QueueUrl': await _address(queue),
-        'MaxNumberOfMessages': max.clamp(1, 10),
-        'WaitTimeSeconds': wait.inSeconds.clamp(0, 20),
-        'VisibilityTimeout': visibility.wholeSeconds,
-        'MessageSystemAttributeNames': ['ApproximateReceiveCount'],
-      },
-      held: wait,
-    );
-    final messages = reply['Messages'] as List<Object?>? ?? const [];
-    return [
-      for (final message in messages.cast<Map<String, Object?>>())
-        ReceivedMessage(
-          body: message['Body']! as String,
-          redeliveries: _receiveCount(message) - 1,
-          receipt: message['ReceiptHandle']! as String,
-        ),
-    ];
-  }
+  }) async => [
+    for (final message in await cloudCall(
+      () => _broker.receive(
+        queue,
+        now: Clock.now(),
+        max: max,
+        visibility: visibility,
+        wait: wait,
+      ),
+    ))
+      ReceivedMessage(
+        body: message.body,
+        redeliveries: message.redeliveries,
+        receipt: message.receipt,
+      ),
+  ];
 
-  /// Sets the visibility timeout of [message] to [visibility] from now.
-  ///
-  /// SQS refuses to hide a message for more than twelve hours after its
-  /// first receive, far beyond `QueueClient.maxProcessingTimeout`.
   @override
   Future<void> extend(
     String queue,
     ReceivedMessage message,
     Duration visibility,
-  ) async {
-    await _call('ChangeMessageVisibility', {
-      'QueueUrl': await _address(queue),
-      'ReceiptHandle': message.receipt,
-      'VisibilityTimeout': visibility.wholeSeconds,
-    });
-  }
+  ) => cloudCall(
+    () => _broker.extend(
+      queue,
+      message.receipt as String,
+      now: Clock.now(),
+      visibility: visibility,
+    ),
+  );
 
   @override
-  Future<void> acknowledge(String queue, ReceivedMessage message) async {
-    await _call('DeleteMessage', {
-      'QueueUrl': await _address(queue),
-      'ReceiptHandle': message.receipt,
-    });
-  }
+  Future<void> acknowledge(String queue, ReceivedMessage message) => cloudCall(
+    () =>
+        _broker.acknowledge(queue, message.receipt as String, now: Clock.now()),
+  );
 
   @override
-  Future<int?> waiting(String queue) async {
-    final reply = await _call('GetQueueAttributes', {
-      'QueueUrl': await _address(queue),
-      'AttributeNames': ['ApproximateNumberOfMessages'],
-    });
-    final attributes = reply['Attributes'] as Map<String, Object?>?;
-    return int.tryParse('${attributes?['ApproximateNumberOfMessages']}');
-  }
+  Future<int?> waiting(String queue) =>
+      cloudCall(() => _broker.waiting(queue, now: Clock.now()));
 
   @override
   Future<void> close() async {
     _api.close();
-  }
-
-  /// How many times SQS handed [message] out, this time included, or one
-  /// when SQS did not say.
-  static int _receiveCount(Map<String, Object?> message) {
-    final attributes = message['Attributes'] as Map<String, Object?>?;
-    return int.tryParse('${attributes?['ApproximateReceiveCount']}') ?? 1;
-  }
-
-  /// The address of [queue] at SQS, looked up once and kept.
-  ///
-  /// A failed lookup is forgotten, so the next call asks again.
-  Future<String> _address(String queue) async {
-    final pending = _addresses[queue] ??= _lookUp('${_url.prefix}$queue');
-    try {
-      return await pending;
-    } on Object {
-      _addresses.remove(queue)?.ignore();
-      rethrow;
-    }
-  }
-
-  /// The address of the SQS queue [name], prefix included, created when
-  /// the address of this broker allows it.
-  ///
-  /// Throws a [StateError] naming the queue and the region when it does
-  /// not exist and may not be created.
-  Future<String> _lookUp(String name) async {
-    try {
-      final reply = await _call('GetQueueUrl', {'QueueName': name});
-      return reply['QueueUrl']! as String;
-    } on CloudRefusal catch (refusal) {
-      if (!refusal.message.contains('QueueDoesNotExist')) rethrow;
-      if (!_url.create) {
-        throw StateError(
-          'The SQS queue $name does not exist in ${_url.region}. Create it '
-          'with the deployment, or add create=true to QUEUE_URL.',
-        );
-      }
-      final reply = await _call('CreateQueue', {'QueueName': name});
-      return reply['QueueUrl']! as String;
-    }
-  }
-
-  /// The JSON answer of the SQS [action] called with [body], signed with
-  /// the current credentials, and held by SQS up to [held].
-  ///
-  /// Throws a `CloudRefusal` when SQS refuses, with its error code in the
-  /// message, and a `CloudUnavailable` when it answers 429 or 5xx.
-  Future<Map<String, Object?>> _call(
-    String action,
-    Map<String, Object?> body, {
-    Duration held = Duration.zero,
-  }) async {
-    final response = await _post(action, utf8.encode(jsonEncode(body)), held)
-      ..ensureSuccess('SQS $action');
-    return response.json as Map<String, Object?>? ?? const {};
-  }
-
-  /// The answer of SQS to [action] with [bytes], whatever its status.
-  ///
-  /// A call SQS may hold open for [held], a receive that waits for
-  /// messages, goes through `AwsApi.poll`, on connections of its own so
-  /// that the sends of the process never queue behind it, and is waited
-  /// for ten seconds more than it is held. Any other call goes through
-  /// `AwsApi.send`, waited for the timeout of the client.
-  Future<CloudResponse> _post(String action, List<int> bytes, Duration held) {
-    final headers = {
-      'content-type': 'application/x-amz-json-1.0',
-      'x-amz-target': 'AmazonSQS.$action',
-    };
-    if (held <= Duration.zero) {
-      return _api.send('POST', _url.endpoint, headers: headers, body: bytes);
-    }
-    return _api.poll(
-      'POST',
-      _url.endpoint,
-      headers: headers,
-      body: bytes,
-      timeout: held + const Duration(seconds: 10),
-    );
   }
 }

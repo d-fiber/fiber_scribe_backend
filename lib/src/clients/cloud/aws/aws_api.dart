@@ -145,49 +145,6 @@ final class AwsApi {
     Duration? timeout,
     int? maxBytes,
     String? payloadHash,
-  }) => _call(
-    method,
-    uri,
-    headers,
-    body,
-    timeout,
-    maxBytes,
-    payloadHash,
-    poll: false,
-  );
-
-  /// The response to a call that AWS holds open on purpose, such as an SQS
-  /// receive with `WaitTimeSeconds`, signed and read as [send] does, but
-  /// sent on connections of its own.
-  ///
-  /// ```dart
-  /// await api.poll('POST', endpoint, body: receive, timeout: const Duration(seconds: 30));
-  /// ```
-  Future<CloudResponse> poll(
-    String method,
-    Uri uri, {
-    Map<String, String> headers = const {},
-    List<int>? body,
-    Duration? timeout,
-    int? maxBytes,
-  }) => _call(method, uri, headers, body, timeout, maxBytes, null, poll: true);
-
-  /// Releases the connections of the client and of the credentials chain.
-  void close() {
-    _client.close();
-    _credentials.close();
-  }
-
-  /// Signs [method] on [uri] now and sends it, as [send] describes.
-  Future<CloudResponse> _call(
-    String method,
-    Uri uri,
-    Map<String, String> headers,
-    List<int>? body,
-    Duration? timeout,
-    int? maxBytes,
-    String? payloadHash, {
-    required bool poll,
   }) async {
     final answer = await cloudCall(
       () => _api.send(
@@ -200,9 +157,14 @@ final class AwsApi {
         maxBytes: maxBytes,
         payloadHash: payloadHash,
         unsigned: traceHeaders(headers),
-        poll: poll,
       ),
     );
     return CloudResponse(answer.status, answer.headers, answer.body);
+  }
+
+  /// Releases the connections of the client and of the credentials chain.
+  void close() {
+    _client.close();
+    _credentials.close();
   }
 }
