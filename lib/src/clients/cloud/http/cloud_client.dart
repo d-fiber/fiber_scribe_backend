@@ -27,11 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:engine/services.dart'
+    show
+        CloudHttpClient,
+        CloudHttpRefused,
+        CloudHttpTimedOut,
+        CloudHttpUnavailable;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
 import 'package:scribe/src/process/logging/trace_context.dart';
@@ -83,22 +87,22 @@ final class CloudClient {
     this.timeout = const Duration(seconds: 30),
     this.maxConnectionsPerHost = defaultMaxConnectionsPerHost,
     this.maxResponseBytes = defaultMaxResponseBytes,
-  }) : _connectTimeout = connectTimeout,
-       _http = _open(connectTimeout)
-         ..maxConnectionsPerHost = maxConnectionsPerHost {
-    RangeError.checkValueInInterval(
-      maxConnectionsPerHost,
-      1,
-      1 << 16,
-      'maxConnectionsPerHost',
-    );
-    RangeError.checkValueInInterval(
-      maxResponseBytes,
-      1,
-      1 << 40,
-      'maxResponseBytes',
-    );
-  }
+  }) : _http = CloudHttpClient(
+         connectTimeout: connectTimeout,
+         timeout: timeout,
+         maxPerHost: RangeError.checkValueInInterval(
+           maxConnectionsPerHost,
+           1,
+           1 << 16,
+           'maxConnectionsPerHost',
+         ),
+         maxBytes: RangeError.checkValueInInterval(
+           maxResponseBytes,
+           1,
+           1 << 40,
+           'maxResponseBytes',
+         ),
+       );
 
   /// The connections to one host [send] opens by default, 32.
   ///
@@ -125,29 +129,30 @@ final class CloudClient {
   /// The largest answer a call reads, in bytes, unless it passes its own.
   final int maxResponseBytes;
 
-  /// How long a connection may take to open, for the client of [poll] too.
-  final Duration _connectTimeout;
-
-  /// The `dart:io` client that holds the connections of [send], kept alive
-  /// 30 seconds when idle.
-  final HttpClient _http;
-
-  /// The `dart:io` client of [poll], opened on its first call, with no cap:
-  /// each held call needs a connection of its own, and how many there are
-  /// is bounded by the readers the code declares, not by the traffic.
-  HttpClient? _held;
+  /// The client in Rust (`scribe/core/services`) that holds the connections
+  /// of [send], capped per host, and those of [poll], uncapped: each held
+  /// call needs a connection of its own, and how many there are is bounded
+  /// by the readers the code declares, not by the traffic.
+  final CloudHttpClient _http;
 
   /// Sends [method] to [uri] with [headers] and [body].
   ///
   /// The answer is read up to [maxBytes], or [maxResponseBytes]; a larger
   /// one, counted after decompression so that a small compressed body
-  /// cannot inflate past it, is cut and refused.
+  /// cannot inflate past it, is cut and refused. Redirects are not
+  /// followed, and the call asks for gzip.
+  ///
+  /// Inside a request, the call carries the `traceparent` of its
+  /// [TraceContext], with its `tracestate` when there is one, so that a
+  /// provider that reads the W3C Trace Context, Cloud Trace or X-Ray, joins
+  /// the call to the trace of the request; a caller that sets either
+  /// header itself keeps its own. AWS checks only the headers its signature
+  /// names, so these two never break a signed call.
   ///
   /// Throws a [CloudTimeout] when no answer arrives within [timeout], or
-  /// this call's own `timeout`, after aborting the request so that its
-  /// connection is not left waiting; a [CloudRefusal] when the answer is
-  /// larger than allowed; and a [CloudUnavailable] when the exchange fails
-  /// for another reason.
+  /// this call's own `timeout`; a [CloudRefusal] when the answer is larger
+  /// than allowed; and a [CloudUnavailable] when the exchange fails for
+  /// another reason.
   Future<CloudResponse> send(
     String method,
     Uri uri, {
@@ -155,7 +160,7 @@ final class CloudClient {
     List<int>? body,
     Duration? timeout,
     int? maxBytes,
-  }) => _call(_http, method, uri, headers, body, timeout, maxBytes);
+  }) => _call(method, uri, headers, body, timeout, maxBytes, poll: false);
 
   /// Sends a call that the server holds open on purpose, such as an SQS
   /// receive waiting for messages, as [send] does but on connections of
@@ -180,140 +185,47 @@ final class CloudClient {
     List<int>? body,
     Duration? timeout,
     int? maxBytes,
-  }) => _call(
-    _held ??= _open(_connectTimeout),
-    method,
-    uri,
-    headers,
-    body,
-    timeout,
-    maxBytes,
-  );
+  }) => _call(method, uri, headers, body, timeout, maxBytes, poll: true);
 
   /// Closes every connection, and fails the calls still waiting.
-  void close() {
-    _http.close(force: true);
-    _held?.close(force: true);
-  }
+  void close() => _http.close();
 
-  /// A `dart:io` client that waits [connectTimeout] for a connection,
-  /// keeps an idle one 30 seconds, and inflates a compressed answer.
-  static HttpClient _open(Duration connectTimeout) => HttpClient()
-    ..connectionTimeout = connectTimeout
-    ..idleTimeout = const Duration(seconds: 30)
-    ..autoUncompress = true;
-
-  /// Sends [method] to [uri] through [http], as [send] describes.
+  /// Sends [method] to [uri], through the connections of [poll] when
+  /// [poll] is true, as [send] describes.
   Future<CloudResponse> _call(
-    HttpClient http,
     String method,
     Uri uri,
     Map<String, String> headers,
     List<int>? body,
     Duration? timeout,
-    int? maxBytes,
-  ) async {
-    final limit = timeout ?? this.timeout;
-    final HttpClientRequest request;
-    try {
-      request = await http.openUrl(method, uri).timeout(limit);
-    } on TimeoutException {
-      throw CloudTimeout('${uri.host} did not answer in time');
-    } on Exception catch (error) {
-      throw _unavailable(uri, error);
-    }
-    final timer = Timer(limit, () => request.abort(const _Expired()));
-    try {
-      return await _exchange(
-        request,
-        headers,
-        body,
-        maxBytes ?? maxResponseBytes,
-      );
-    } on CloudRefusal {
-      rethrow;
-    } on _Expired {
-      throw CloudTimeout('${uri.host} did not answer in time');
-    } on Exception catch (error) {
-      if (!timer.isActive) {
-        throw CloudTimeout('${uri.host} did not answer in time');
-      }
-      throw _unavailable(uri, error);
-    } finally {
-      timer.cancel();
-    }
-  }
-
-  /// Sends [headers] and [body] on [request], and reads the whole answer,
-  /// up to [maxBytes].
-  ///
-  /// Inside a request, the call carries the `traceparent` of its
-  /// [TraceContext], with its `tracestate` when there is one, so that a
-  /// provider that reads the W3C Trace Context, Cloud Trace or X-Ray, joins
-  /// the call to the trace of the request; a caller that sets either
-  /// header itself keeps its own. The headers are set after the ones the
-  /// caller signed, and AWS checks only the headers its signature names.
-  ///
-  /// Throws a [CloudRefusal] once the answer, as announced or as read, is
-  /// larger than [maxBytes]; the connection is dropped, which is cheaper
-  /// than reading the rest.
-  Future<CloudResponse> _exchange(
-    HttpClientRequest request,
-    Map<String, String> headers,
-    List<int>? body,
-    int maxBytes,
-  ) async {
-    request.followRedirects = false;
-    headers.forEach(request.headers.set);
+    int? maxBytes, {
+    required bool poll,
+  }) async {
+    final traced = {...headers};
     if (TraceContext.current case final trace?
         when !headers.containsKey('traceparent')) {
-      request.headers.set('traceparent', trace.traceparent);
-      if (trace.tracestate case final state?) {
-        request.headers.set('tracestate', state);
-      }
+      traced['traceparent'] = trace.traceparent;
+      if (trace.tracestate case final state?) traced['tracestate'] = state;
     }
-    if (body != null) {
-      request
-        ..contentLength = body.length
-        ..add(body);
+    try {
+      final answer = await _http.send(
+        method,
+        uri,
+        headers: traced,
+        body: body,
+        timeout: timeout,
+        maxBytes: maxBytes,
+        poll: poll,
+      );
+      return CloudResponse(answer.status, answer.headers, answer.body);
+    } on CloudHttpTimedOut catch (failure) {
+      throw CloudTimeout(failure.message);
+    } on CloudHttpRefused catch (failure) {
+      throw CloudRefusal(failure.status, failure.message);
+    } on CloudHttpUnavailable catch (failure) {
+      throw CloudUnavailable(failure.message);
     }
-    final response = await request.close();
-    final refusal = CloudRefusal(
-      response.statusCode,
-      '${request.uri.host} answered more than $maxBytes bytes, larger than '
-      'this call allows',
-    );
-    if (response.contentLength > maxBytes) {
-      (await response.detachSocket()).destroy();
-      throw refusal;
-    }
-    final builder = BytesBuilder(copy: false);
-    await response.forEach((chunk) {
-      if (chunk.length > maxBytes - builder.length) throw refusal;
-      builder.add(chunk);
-    });
-    final names = <String, String>{};
-    response.headers.forEach((name, values) => names[name] = values.join(','));
-    return CloudResponse(response.statusCode, names, builder.takeBytes());
   }
-
-  /// The [CloudUnavailable] that names the host of [uri] and the reason of
-  /// [error].
-  static CloudUnavailable _unavailable(Uri uri, Exception error) =>
-      CloudUnavailable(switch (error) {
-        SocketException(:final message) =>
-          '${uri.host} could not be reached: $message',
-        TlsException(:final message) => '${uri.host} failed TLS: $message',
-        HttpException(:final message) =>
-          '${uri.host} broke the exchange: $message',
-        _ => '${uri.host} failed: $error',
-      });
-}
-
-/// The reason a request is aborted when its time is up.
-final class _Expired implements Exception {
-  /// The reason, which carries nothing.
-  const _Expired();
 }
 
 /// An answer from a cloud provider, whatever its status.
