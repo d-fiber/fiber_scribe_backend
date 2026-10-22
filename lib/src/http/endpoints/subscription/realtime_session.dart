@@ -75,10 +75,6 @@ final class _RealtimeSession {
   /// session of the instance that sends it, instead of once per socket.
   static final _frames = Expando<Uint8List>('scribe.realtime.frame');
 
-  /// What turns a reply or an error into the bytes of its frame, without
-  /// building the text first.
-  static final _json = JsonUtf8Encoder();
-
   /// What runs when the session ends, to give back the place of its caller.
   final void Function() onEnd;
 
@@ -153,7 +149,7 @@ final class _RealtimeSession {
     Map<String, String> since = const {},
     Presence? presence,
   }) {
-    _sendFrame(const _OpenFrame());
+    _sendText(openFrame());
     final hub = _hub;
     if (hub != null && presence != null) unawaited(_hold(hub, presence));
     if (hub != null && topics.isNotEmpty) {
@@ -216,13 +212,18 @@ final class _RealtimeSession {
       if (waiting != null) {
         waiting.add(change);
       } else {
-        _sendFrame(_PresenceFrame.change(topicId, change));
+        _sendText(_presenceFrame(topicId, change));
       }
     });
     try {
       final members = await hub.presence.join(presence, _ref);
       if (!_open) return;
-      _sendFrame(_PresenceFrame.state(topicId, members.values));
+      _sendText(
+        presenceStateFrame(topicId, [
+          for (final PresenceJoin(:ref, :key, :state) in members.values)
+            (ref: ref, key: key, state: state),
+        ]),
+      );
       final waiting = early;
       early = null;
       for (final change in waiting) {
@@ -231,7 +232,7 @@ final class _RealtimeSession {
             members[ref]?.state == state,
           PresenceLeave(:final ref) => !members.containsKey(ref),
         };
-        if (!listed) _sendFrame(_PresenceFrame.change(topicId, change));
+        if (!listed) _sendText(_presenceFrame(topicId, change));
       }
     } on Object catch (error) {
       _sessionLog.warning(
@@ -250,20 +251,9 @@ final class _RealtimeSession {
     final presence = _presence;
     final hub = _hub;
     if (presence == null || !presence.tracks || hub == null) return false;
-    if (message is! String || !message.startsWith('{"type":"track"')) {
-      return false;
-    }
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(message);
-    } on FormatException {
-      return false;
-    }
-    if (decoded case {
-      'type': 'track',
-      'state': final Object? state,
-    } when decoded.length == 2) {
-      final encoded = jsonEncode(state);
+    if (message is! String) return false;
+    final encoded = readTrackFrame(message);
+    if (encoded != null) {
       if (utf8.encode(encoded).length > Presence.maxStateBytes) {
         _error(
           const Refusal.invalid(
@@ -306,7 +296,7 @@ final class _RealtimeSession {
       final kept = await hub.replay(family, after);
       if (!_open) return last;
       if (!kept.complete) {
-        _sendFrame(_GapFrame(family));
+        _sendText(gapFrame(family));
         continue;
       }
       last[family] = after;
@@ -450,7 +440,7 @@ final class _RealtimeSession {
       final reply = await _route.receive(
         _route._messages.context(_context, message),
       );
-      _sendFrame(_ReplyFrame(reply));
+      _sendText(replyFrame(jsonEncode(reply)));
     } on Refusal catch (refusal) {
       _error(refusal);
     } on Object {
@@ -458,11 +448,31 @@ final class _RealtimeSession {
     }
   }
 
-  /// Sends [refusal] to the client as an `error` frame.
-  void _error(Refusal refusal) => _sendFrame(_ErrorFrame(refusal));
+  /// Sends [refusal] to the client as an `error` frame,
+  /// `{"type":"error","error":{"kind":...,"message":...}}`.
+  void _error(Refusal refusal) => _sendText(
+    errorFrame(refusal.kind.name, refusal.message, field: refusal.field),
+  );
 
-  /// Sends [frame] to the client as JSON, unless the socket closed.
-  void _sendFrame(_Frame frame) => _send(_json.convert(frame.toJson()));
+  /// Sends [frame], the text of a frame `engine-kit` wrote, to the client,
+  /// unless the socket closed.
+  void _sendText(String frame) => _send(utf8.encode(frame));
+
+  /// The `presence` frame that tells [change] on [topicId]:
+  /// `{"type":"presence","topic":...,"joins":{...},"leaves":{...}}`, by
+  /// key, a departure without its state.
+  static String _presenceFrame(String topicId, PresenceChange change) =>
+      switch (change) {
+        PresenceJoin(:final ref, :final key, :final state) => presenceJoinFrame(
+          topicId,
+          (ref: ref, key: key, state: state),
+        ),
+        PresenceLeave(:final ref, :final key) => presenceLeaveFrame(
+          topicId,
+          ref,
+          key,
+        ),
+      };
 }
 
 /// The type [M] the messages of a [Subscription] are decoded as.
@@ -477,128 +487,4 @@ final class _MessageType<M> {
   /// session answers with an `error` frame.
   ReceiveContext<M> context(RequestContext context, Object? message) =>
       ReceiveContext<M>(context, _fromJson<M>(message));
-}
-
-/// A frame the server writes to one client in answer to its message.
-///
-/// The event frames come from the topics, already encoded once for every
-/// socket that follows them; these two answer one client, and only say
-/// how they read as JSON.
-///
-/// ```dart
-/// jsonEncode(_ReplyFrame(42).toJson()); // {"type":"reply","data":42}
-/// ```
-sealed class _Frame {
-  /// A frame.
-  const _Frame();
-
-  /// This frame as the JSON object sent to the client, with its `type`.
-  Map<String, Object?> toJson();
-}
-
-/// The `open` frame, the first of every socket, sent once its topics are
-/// followed, which tells the client its opening was not refused.
-final class _OpenFrame extends _Frame {
-  /// The frame.
-  const _OpenFrame();
-
-  @override
-  Map<String, Object?> toJson() => {'type': 'open'};
-}
-
-/// The `reply` frame of a value [Subscription.receive] returned.
-final class _ReplyFrame extends _Frame {
-  /// The frame that carries [data].
-  const _ReplyFrame(this.data);
-
-  /// The value [Subscription.receive] returned, null included, encoded as
-  /// JSON.
-  final Object? data;
-
-  @override
-  Map<String, Object?> toJson() => {'type': 'reply', 'data': data};
-}
-
-/// A `presence` frame: who is on [topic] when the socket opens, or one
-/// arrival or departure after.
-///
-/// `{"type":"presence","topic":"room:7","state":{"ana":[{"ref":"...",
-/// "state":{...}}]}}` lists every presence by key, and
-/// `{"type":"presence","topic":"room:7","joins":{...},"leaves":{...}}`
-/// tells a change in the same form, a departure without its state.
-final class _PresenceFrame extends _Frame {
-  /// The frame that lists [members] on [topic].
-  _PresenceFrame.state(this.topic, Iterable<PresenceJoin> members)
-    : _body = {'state': _byKey(members)};
-
-  /// The frame that tells [change] on [topic].
-  _PresenceFrame.change(this.topic, PresenceChange change)
-    : _body = switch (change) {
-        PresenceJoin() => {
-          'joins': _byKey([change]),
-          'leaves': const <String, Object?>{},
-        },
-        PresenceLeave(:final ref, :final key) => {
-          'joins': const <String, Object?>{},
-          'leaves': {
-            key: [
-              {'ref': ref},
-            ],
-          },
-        },
-      };
-
-  /// The topic of the presences, such as `room:7`.
-  final String topic;
-
-  /// What the frame says beside its type and topic.
-  final Map<String, Object?> _body;
-
-  /// [members] by key, each a list of its references and states.
-  static Map<String, List<Map<String, Object?>>> _byKey(
-    Iterable<PresenceJoin> members,
-  ) {
-    final byKey = <String, List<Map<String, Object?>>>{};
-    for (final member in members) {
-      byKey.putIfAbsent(member.key, () => []).add({
-        'ref': member.ref,
-        'state': jsonDecode(member.state),
-      });
-    }
-    return byKey;
-  }
-
-  @override
-  Map<String, Object?> toJson() => {
-    'type': 'presence',
-    'topic': topic,
-    ..._body,
-  };
-}
-
-/// The `gap` frame of a family whose events since the last one the client
-/// received could not all be replayed, `{"type":"gap","family":"todos"}`:
-/// the client reads the state of that family again.
-final class _GapFrame extends _Frame {
-  /// The frame of [family].
-  const _GapFrame(this.family);
-
-  /// The name of the family, such as `todos`.
-  final String family;
-
-  @override
-  Map<String, Object?> toJson() => {'type': 'gap', 'family': family};
-}
-
-/// The `error` frame of a [Refusal]: a message that is not JSON, that does
-/// not fit its type, or that [Subscription.receive] refused.
-final class _ErrorFrame extends _Frame {
-  /// The frame that carries [refusal].
-  const _ErrorFrame(this.refusal);
-
-  /// The refusal, sent as its `error` object.
-  final Refusal refusal;
-
-  @override
-  Map<String, Object?> toJson() => {'type': 'error', ...refusal.toJson()};
 }

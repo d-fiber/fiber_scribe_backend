@@ -231,15 +231,7 @@ abstract class Subscription extends Endpoint<void> {
   @visibleForTesting
   static Map<String, String> sinceOf(String? text) {
     if (text == null || text.isEmpty) return const {};
-    final since = <String, String>{};
-    for (final pair in text.split(',').take(maxTopics)) {
-      final colon = pair.indexOf(':');
-      if (colon <= 0) continue;
-      final family = pair.substring(0, colon);
-      final id = pair.substring(colon + 1);
-      if (Topic.isName(family) && RealtimeEvent.isId(id)) since[family] = id;
-    }
-    return since;
+    return readSince(text, limit: maxTopics);
   }
 
   /// How many topics one socket may follow, 100; a [send] that returns

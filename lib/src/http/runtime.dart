@@ -48,6 +48,17 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:engine/engine.dart' as engine;
+import 'package:engine/kit.dart'
+    show
+        errorFrame,
+        gapFrame,
+        openFrame,
+        presenceJoinFrame,
+        presenceLeaveFrame,
+        presenceStateFrame,
+        readSince,
+        readTrackFrame,
+        replyFrame;
 import 'package:engine/services.dart'
     show
         IdempotencyHandling,

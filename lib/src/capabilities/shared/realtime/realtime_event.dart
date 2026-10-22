@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart'
+    show compareRealtimePlaces, eventFrame, isRealtimePlace;
 import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
 
 /// One event as a client receives it: the [topicId] it was published on
@@ -59,40 +61,34 @@ final class RealtimeEvent {
   /// and receives what it missed since.
   final String? id;
 
-  /// Whether [text] is the place of a kept event, two whole numbers joined
-  /// by a dash, as Valkey writes the identifier of a stream entry.
+  /// Whether [text] is the place of a kept event, two whole numbers of one
+  /// to twenty digits joined by a dash, as Valkey writes the identifier of
+  /// a stream entry; `engine-kit` reads it the same for every language.
   ///
   /// ```dart
   /// RealtimeEvent.isId('1729150000000-0'); // true
   /// RealtimeEvent.isId('1729150000000'); // false
   /// ```
-  static bool isId(String text) => _id.hasMatch(text);
+  static bool isId(String text) => isRealtimePlace(text);
 
   /// The order of the places [a] and [b] of two kept events, by their
   /// millisecond then their rank, both of the form [isId] checks.
   ///
+  /// Throws a [FormatException] when either is not of that form.
+  ///
   /// ```dart
   /// RealtimeEvent.compareIds('5-1', '5-0'); // 1
   /// ```
-  static int compareIds(String a, String b) {
-    final [aTime, aRank] = a.split('-').map(int.parse).toList();
-    final [bTime, bRank] = b.split('-').map(int.parse).toList();
-    return aTime != bTime ? aTime.compareTo(bTime) : aRank.compareTo(bRank);
-  }
-
-  /// The form of [id].
-  static final RegExp _id = RegExp(r'^\d{1,20}-\d{1,20}$');
+  static int compareIds(String a, String b) => compareRealtimePlaces(a, b);
 
   /// The text of the WebSocket frame of this event,
   /// `{"type":"event","topic":"todo:7","data":...}`, with `"id":"..."`
   /// after the topic for an event its family keeps, built at its first use
   /// and shared by every socket that sends it.
   ///
-  /// A topic id holds only letters, digits and `_.@:-`, and an [id] only
-  /// digits and a dash, so both go into the JSON text as they are, and
-  /// [data] is one JSON value, which the bus checks before it hands an
-  /// event over, so no payload adds members of its own to the frame.
-  late final String frame = id == null
-      ? '{"type":"event","topic":"$topicId","data":$data}'
-      : '{"type":"event","topic":"$topicId","id":"$id","data":$data}';
+  /// `engine-kit` writes it, the same for every language, so the SDKs read
+  /// one protocol. [data] is one JSON value, which the bus checks before it
+  /// hands an event over, so no payload adds members of its own to the
+  /// frame.
+  late final String frame = eventFrame(topicId, data, id: id);
 }
