@@ -29,11 +29,13 @@
 
 import 'dart:io';
 
+import 'package:engine/services.dart' show AwsCredentialChainHandle;
+import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_credentials.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/clients/cloud/http/renewing_value.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// Finds the AWS credentials of this process, and renews them before they
 /// expire.
@@ -47,7 +49,9 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 ///    or `AWS_CONTAINER_CREDENTIALS_FULL_URI`.
 ///
 /// The second is what production uses: the role of the container, and no
-/// key written anywhere. The instance metadata service of EC2 is not read,
+/// key written anywhere. The chain runs in Rust (`scribe/core/services`),
+/// the same for every language, with the checks of the endpoint address
+/// the AWS SDKs apply. The instance metadata service of EC2 is not read,
 /// so a server on a bare EC2 machine passes its keys through the variables
 /// of the first source.
 ///
@@ -70,17 +74,11 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 final class AwsCredentialChain {
   /// A chain reading [environment], calling endpoints through [client].
   AwsCredentialChain({Map<String, String>? environment, CloudClient? client})
-    : this._(_Variables(environment ?? Platform.environment), client);
+    : this._(environment ?? Platform.environment, client ?? CloudClient());
 
-  /// A chain over [variables], whose sources are read in order.
-  AwsCredentialChain._(_Variables variables, CloudClient? client)
-    : _client = client ?? CloudClient(),
-      _sources = [
-        _EnvironmentSource(variables),
-        _ContainerSource(variables),
-      ] {
-    _credentials = RenewingValue(_resolve, renewal: renewal);
-  }
+  /// A chain over [environment] that calls through [_client].
+  AwsCredentialChain._(Map<String, String> environment, this._client)
+    : _chain = AwsCredentialChainHandle(environment, _client.engine);
 
   /// How long before their expiration credentials are renewed.
   ///
@@ -91,11 +89,13 @@ final class AwsCredentialChain {
   /// The client that calls the credentials endpoint of the container.
   final CloudClient _client;
 
-  /// Where credentials are looked for, in order.
-  final List<_CredentialSource> _sources;
+  /// The chain in Rust.
+  final AwsCredentialChainHandle _chain;
 
-  /// The credentials found last, renewed before they expire.
-  late final RenewingValue<AwsCredentials> _credentials;
+  /// The chain in Rust, which the signed calls of an `AwsApi` read their
+  /// credentials from.
+  @internal
+  AwsCredentialChainHandle get engine => _chain;
 
   /// Valid credentials, renewed when they are about to expire.
   ///
@@ -103,174 +103,16 @@ final class AwsCredentialChain {
   /// instead of starting their own. Throws a [ConfigurationError] when no
   /// source holds credentials, and a [CloudUnavailable] when the endpoint of
   /// the container does not answer.
-  Future<AwsCredentials> current() => _credentials.current();
+  Future<AwsCredentials> current() async {
+    final set = await cloudCall(() => _chain.current(Clock.now()));
+    return AwsCredentials(
+      accessKeyId: set.accessKeyId,
+      secretAccessKey: set.secretAccessKey,
+      sessionToken: set.sessionToken,
+      expiration: set.expiration,
+    );
+  }
 
   /// Releases the connections of the client.
   void close() => _client.close();
-
-  /// The credentials of the first source that holds them, with their
-  /// expiration.
-  Future<ExpiringValue<AwsCredentials>> _resolve() async {
-    for (final source in _sources) {
-      if (await source.resolve(_client) case final credentials?) {
-        return (value: credentials, expiration: credentials.expiration);
-      }
-    }
-    throw ConfigurationError.missing(
-      'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI or AWS_ACCESS_KEY_ID',
-    );
-  }
-}
-
-/// The variables the sources read, the process environment unless a test
-/// passes its own.
-extension type const _Variables(Map<String, String> _values) {
-  /// The variable [name], or null when it is missing or empty.
-  String? operator [](String name) {
-    final value = _values[name];
-    return value == null || value.isEmpty ? null : value;
-  }
-}
-
-/// A place AWS credentials can come from, asked in order by the chain.
-sealed class _CredentialSource {
-  /// A source reading [_variables].
-  const _CredentialSource(this._variables);
-
-  /// The variables this source reads.
-  final _Variables _variables;
-
-  /// The credentials this source holds, or null when it holds none.
-  ///
-  /// [client] calls an endpoint, for a source that has one.
-  Future<AwsCredentials?> resolve(CloudClient client);
-}
-
-/// The credentials of `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, with
-/// `AWS_SESSION_TOKEN` when they are temporary.
-final class _EnvironmentSource extends _CredentialSource {
-  /// The source of the key variables of the variables given.
-  const _EnvironmentSource(super._variables);
-
-  @override
-  Future<AwsCredentials?> resolve(CloudClient client) async {
-    final id = _variables['AWS_ACCESS_KEY_ID'];
-    final secret = _variables['AWS_SECRET_ACCESS_KEY'];
-    if (id == null || secret == null) return null;
-    return AwsCredentials(
-      accessKeyId: id,
-      secretAccessKey: secret,
-      sessionToken: _variables['AWS_SESSION_TOKEN'],
-    );
-  }
-}
-
-/// The credentials of the container role, fetched from the endpoint ECS,
-/// Fargate and App Runner announce through
-/// `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or
-/// `AWS_CONTAINER_CREDENTIALS_FULL_URI`, with a five-second timeout.
-final class _ContainerSource extends _CredentialSource {
-  /// The source of the endpoint variables of the variables given.
-  const _ContainerSource(super._variables);
-
-  /// The link-local address of the endpoint in ECS and Fargate.
-  static const String _containerHost = '169.254.170.2';
-
-  @override
-  Future<AwsCredentials?> resolve(CloudClient client) async {
-    final uri = _endpoint();
-    if (uri == null) return null;
-    final response = await client.send(
-      'GET',
-      uri,
-      headers: {
-        if (await _authorization() case final token?) 'authorization': token,
-      },
-      timeout: const Duration(seconds: 5),
-    );
-    response.ensureSuccess('the AWS credentials endpoint');
-    final body = response.json! as Map<String, Object?>;
-    return AwsCredentials(
-      accessKeyId: body['AccessKeyId']! as String,
-      secretAccessKey: body['SecretAccessKey']! as String,
-      sessionToken: body['Token'] as String?,
-      expiration: switch (body['Expiration']) {
-        final String value => DateTime.parse(value).toUtc(),
-        _ => null,
-      },
-    );
-  }
-
-  /// The address of the endpoint, or null when neither variable is set.
-  Uri? _endpoint() {
-    if (_variables['AWS_CONTAINER_CREDENTIALS_RELATIVE_URI']
-        case final relative?) {
-      return _checkedRelativeUri(relative);
-    }
-    return switch (_variables['AWS_CONTAINER_CREDENTIALS_FULL_URI']) {
-      final full? => _checkedFullUri(full),
-      null => null,
-    };
-  }
-
-  /// The address of the endpoint at [relative] on the link-local host of
-  /// ECS, refused unless [relative] is a path.
-  ///
-  /// The value is appended to `http://169.254.170.2`, so one that starts
-  /// with `@host` or `:port@host` would move the request, and the token of
-  /// the container with it, to another host. The AWS SDKs build the
-  /// address the same way and read only a path.
-  Uri _checkedRelativeUri(String relative) {
-    final uri = relative.startsWith('/')
-        ? Uri.tryParse('http://$_containerHost$relative')
-        : null;
-    if (uri == null || uri.host != _containerHost || uri.hasPort) {
-      throw ConfigurationError.invalid(
-        'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI',
-        'a path starting with /',
-      );
-    }
-    return uri;
-  }
-
-  /// The full address of the endpoint, refused unless it stays on the
-  /// machine or uses TLS.
-  ///
-  /// An address taken from the environment would otherwise send the token
-  /// of the container in the clear to any host an attacker could write
-  /// there. The rule is the one the AWS SDKs apply.
-  Uri _checkedFullUri(String raw) {
-    final uri = Uri.tryParse(raw);
-    final allowed =
-        uri != null &&
-        (uri.scheme == 'https' ||
-            (uri.scheme == 'http' && _isLocalHost(uri.host)));
-    if (!allowed) {
-      throw ConfigurationError.invalid(
-        'AWS_CONTAINER_CREDENTIALS_FULL_URI',
-        'an https address, or an http address on the machine itself',
-      );
-    }
-    return uri;
-  }
-
-  /// Whether [host] stays on the machine: a loopback address, `localhost`,
-  /// or one of the link-local addresses of the ECS and EKS endpoints.
-  static bool _isLocalHost(String host) {
-    final address = InternetAddress.tryParse(host);
-    if (address == null) return host == 'localhost';
-    return address.isLoopback ||
-        host == _containerHost ||
-        host == '169.254.170.23' ||
-        host == 'fd00:ec2::23';
-  }
-
-  /// The authorization token the endpoint asks for, read from the file
-  /// `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` names or from
-  /// `AWS_CONTAINER_AUTHORIZATION_TOKEN`, or null when neither is set.
-  Future<String?> _authorization() async {
-    final file = _variables['AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE'];
-    if (file != null) return (await File(file).readAsString()).trim();
-    return _variables['AWS_CONTAINER_AUTHORIZATION_TOKEN'];
-  }
 }

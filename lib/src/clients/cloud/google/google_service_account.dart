@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:engine/services.dart' show GoogleMetadataAccount;
+import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/clients/cloud/http/renewing_value.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
 /// The service account the container runs as on Google Cloud: its OAuth
@@ -44,7 +44,9 @@ import 'package:scribe/src/types/values/clock.dart';
 /// key file is ever written.
 ///
 /// The metadata server renews the token on its own well before it expires,
-/// and this class asks again a minute before the expiration it was given.
+/// and this class asks again a minute before the expiration it was given;
+/// the reading and the renewal run in Rust (`scribe/core/services`), the
+/// same for every language.
 /// The email is read once and kept. Anywhere but on Google Cloud, both calls
 /// throw a [CloudUnavailable].
 ///
@@ -66,81 +68,44 @@ final class GoogleServiceAccount {
   /// the Google libraries are pointed at a local stand-in, and to
   /// `metadata.google.internal` otherwise.
   GoogleServiceAccount({String? metadataHost, CloudClient? client})
-    : _host =
-          metadataHost ??
-          Platform.environment['GCE_METADATA_HOST'] ??
-          'metadata.google.internal',
-      _client = client ?? CloudClient();
+    : this._(
+        metadataHost ??
+            Platform.environment['GCE_METADATA_HOST'] ??
+            'metadata.google.internal',
+        client ?? CloudClient(),
+      );
 
-  /// How long before its expiration a token is replaced.
+  /// The account of the metadata server at [host], called through
+  /// [_client].
+  GoogleServiceAccount._(String host, this._client)
+    : _account = GoogleMetadataAccount(_client.engine, host: host);
+
+  /// How long before its expiration the token is renewed.
   static const Duration renewal = Duration(minutes: 1);
-
-  /// The host of the metadata server, without a scheme.
-  final String _host;
 
   /// The client that calls the metadata server.
   final CloudClient _client;
 
-  /// The access token, fetched again [renewal] before it expires.
-  late final RenewingValue<String> _token = RenewingValue(
-    _fetchToken,
-    renewal: renewal,
-  );
+  /// The account in Rust.
+  final GoogleMetadataAccount _account;
 
-  /// The read of the email, kept once it succeeds and dropped when it fails
-  /// so that the next call tries again.
-  Future<String>? _email;
+  /// The account in Rust, whose token the calls of a `GoogleApi` carry.
+  @internal
+  GoogleMetadataAccount get engine => _account;
 
-  /// A valid access token, to send as `Authorization: Bearer <token>`.
+  /// A valid access token, renewed shortly before it expires.
   ///
-  /// Callers that arrive while a renewal is under way wait for that one.
-  /// Throws a [CloudUnavailable] when the metadata server does not answer,
-  /// which is the case anywhere but on Google Cloud.
-  Future<String> token() => _token.current();
+  /// Throws a [CloudUnavailable] when the metadata server cannot be
+  /// reached.
+  Future<String> token() => cloudCall(() => _account.token(Clock.now()));
 
-  /// The email of the account, which signs URLs and names it to IAM.
+  /// The email of the account, read once; a failed read is tried again at
+  /// the next call.
   ///
-  /// Read once, then kept. Throws a [CloudUnavailable] when the metadata
-  /// server does not answer.
-  Future<String> email() async {
-    final pending = _email ??= _read(
-      'email',
-    ).then((response) => response.trim());
-    try {
-      return await pending;
-    } on Object {
-      _email = null;
-      rethrow;
-    }
-  }
+  /// Throws a [CloudUnavailable] when the metadata server cannot be
+  /// reached.
+  Future<String> email() => cloudCall(_account.email);
 
   /// Releases the connections of the client.
   void close() => _client.close();
-
-  /// Fetches a new token from the metadata server, with its expiration.
-  Future<ExpiringValue<String>> _fetchToken() async {
-    final body = jsonDecode(await _read('token')) as Map<String, Object?>;
-    return (
-      value: body['access_token']! as String,
-      expiration: Clock.now().add(
-        Duration(seconds: (body['expires_in']! as num).toInt()),
-      ),
-    );
-  }
-
-  /// The text of [entry] of the default service account on the metadata
-  /// server, read with a five-second timeout.
-  Future<String> _read(String entry) async {
-    final response = await _client.send(
-      'GET',
-      Uri.http(
-        _host,
-        '/computeMetadata/v1/instance/service-accounts/default/$entry',
-      ),
-      headers: const {'metadata-flavor': 'Google'},
-      timeout: const Duration(seconds: 5),
-    );
-    response.ensureSuccess('the Google metadata server');
-    return utf8.decode(response.bytes);
-  }
 }

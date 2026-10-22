@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/services.dart' show AwsSignedApi;
 import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_credentials.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_signer.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/signing/payload_hash.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
 /// The HTTP API of one AWS service in one region, every call signed with
@@ -40,7 +40,9 @@ import 'package:scribe/src/types/values/clock.dart';
 /// SQS and S3 both sign each call the same way: hash the body, sign the
 /// headers with the credentials of the moment, send. This class holds the
 /// signer, the credentials and the client, so a driver only builds its
-/// requests. S3 differs in two ways, which [AwsApi.s3] sets: it encodes the
+/// requests. The signature, the hash of the body and the call run in Rust
+/// (`scribe/core/services`), off the event loop and the same for every
+/// language. S3 differs in two ways, which [AwsApi.s3] sets: it encodes the
 /// path once, and it wants the hash of the body in a signed
 /// `x-amz-content-sha256` header.
 ///
@@ -65,7 +67,7 @@ final class AwsApi {
          AwsSigner(region: region, service: service),
          credentials,
          client,
-         signsContentHash: false,
+         s3: false,
        );
 
   /// The API of S3 in [region], whose paths are encoded once and whose
@@ -78,18 +80,37 @@ final class AwsApi {
          AwsSigner(region: region, service: 's3', encodePathTwice: false),
          credentials,
          client,
-         signsContentHash: true,
+         s3: true,
        );
 
-  /// An API signing with [_signer].
+  /// An API signing as [_signer] describes, with [credentials] and
+  /// [client], or new ones.
   AwsApi._(
-    this._signer,
+    AwsSigner signer,
     AwsCredentialChain? credentials,
     CloudClient? client, {
-    required bool signsContentHash,
-  }) : _credentials = credentials ?? AwsCredentialChain(),
-       _client = client ?? CloudClient(),
-       _signsContentHash = signsContentHash;
+    required bool s3,
+  }) : this._over(
+         signer,
+         credentials ?? AwsCredentialChain(),
+         client ?? CloudClient(),
+         s3: s3,
+       );
+
+  /// An API signing as [_signer] describes, with [_credentials], through
+  /// [_client].
+  AwsApi._over(
+    this._signer,
+    this._credentials,
+    this._client, {
+    required bool s3,
+  }) : _api = AwsSignedApi(
+         _credentials.engine,
+         _client.engine,
+         region: _signer.region,
+         service: _signer.service,
+         s3: s3,
+       );
 
   /// The Signature Version 4 signer of the service and region.
   final AwsSigner _signer;
@@ -100,9 +121,8 @@ final class AwsApi {
   /// The client that sends every call.
   final CloudClient _client;
 
-  /// Whether each call signs the hash of its body in
-  /// `x-amz-content-sha256`, as S3 asks.
-  final bool _signsContentHash;
+  /// The API in Rust, which signs and sends each call.
+  final AwsSignedApi _api;
 
   /// The current credentials, for a driver that presigns a URL itself.
   Future<AwsCredentials> credentials() => _credentials.current();
@@ -117,8 +137,10 @@ final class AwsApi {
   /// The signature covers the SHA-256 of [body], which this method computes
   /// unless the caller passes it as [payloadHash], in lower-case
   /// hexadecimal: a store that already hashed a large body for its own
-  /// index saves a second pass over it, 80 ms for 10 MiB. A [payloadHash]
-  /// that is not the hash of [body] is refused by AWS, never stored.
+  /// index saves a second pass over it. A [payloadHash] that is not the
+  /// hash of [body] is refused by AWS, never stored. The `traceparent` of
+  /// the request goes on the call after the signature, which does not name
+  /// it.
   ///
   /// Throws a `CloudUnavailable` when the service cannot be reached, and a
   /// `CloudRefusal` when the answer is larger than allowed.
@@ -135,18 +157,20 @@ final class AwsApi {
     Duration? timeout,
     int? maxBytes,
     String? payloadHash,
-  }) async => _client.send(
+  }) => _call(
     method,
     uri,
-    headers: await _sign(method, uri, headers, body, payloadHash),
-    body: body,
-    timeout: timeout,
-    maxBytes: maxBytes,
+    headers,
+    body,
+    timeout,
+    maxBytes,
+    payloadHash,
+    poll: false,
   );
 
   /// The response to a call that AWS holds open on purpose, such as an SQS
   /// receive with `WaitTimeSeconds`, signed and read as [send] does, but
-  /// sent through `CloudClient.poll` on connections of its own.
+  /// sent on connections of its own.
   ///
   /// ```dart
   /// await api.poll('POST', endpoint, body: receive, timeout: const Duration(seconds: 30));
@@ -158,45 +182,39 @@ final class AwsApi {
     List<int>? body,
     Duration? timeout,
     int? maxBytes,
-  }) async => _client.poll(
-    method,
-    uri,
-    headers: await _sign(method, uri, headers, body, null),
-    body: body,
-    timeout: timeout,
-    maxBytes: maxBytes,
-  );
-
-  /// The [headers] of [method] on [uri] with [body], signed now with the
-  /// current credentials over [payloadHash], or over the hash of [body]
-  /// when it is null, computed off the event loop for a large body
-  /// ([sha256Hex]).
-  Future<Map<String, String>> _sign(
-    String method,
-    Uri uri,
-    Map<String, String> headers,
-    List<int>? body,
-    String? payloadHash,
-  ) async {
-    final hash =
-        payloadHash ??
-        (body == null ? AwsSigner.emptyHash : await sha256Hex(body));
-    return _signer.sign(
-      method: method,
-      uri: uri,
-      headers: {
-        ...headers,
-        if (_signsContentHash) 'x-amz-content-sha256': hash,
-      },
-      payloadHash: hash,
-      credentials: await _credentials.current(),
-      at: Clock.now(),
-    );
-  }
+  }) => _call(method, uri, headers, body, timeout, maxBytes, null, poll: true);
 
   /// Releases the connections of the client and of the credentials chain.
   void close() {
     _client.close();
     _credentials.close();
+  }
+
+  /// Signs [method] on [uri] now and sends it, as [send] describes.
+  Future<CloudResponse> _call(
+    String method,
+    Uri uri,
+    Map<String, String> headers,
+    List<int>? body,
+    Duration? timeout,
+    int? maxBytes,
+    String? payloadHash, {
+    required bool poll,
+  }) async {
+    final answer = await cloudCall(
+      () => _api.send(
+        method,
+        uri,
+        now: Clock.now(),
+        headers: headers,
+        body: body,
+        timeout: timeout,
+        maxBytes: maxBytes,
+        payloadHash: payloadHash,
+        unsigned: traceHeaders(headers),
+        poll: poll,
+      ),
+    );
+    return CloudResponse(answer.status, answer.headers, answer.body);
   }
 }

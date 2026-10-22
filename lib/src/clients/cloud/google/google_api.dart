@@ -27,8 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/services.dart' show GoogleSignedApi;
 import 'package:scribe/src/clients/cloud/google/google_service_account.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// The HTTP API of one Google service, every call carrying the access
 /// token of the service account, or no token against an emulator.
@@ -51,34 +53,42 @@ final class GoogleApi {
     String? emulator,
     GoogleServiceAccount? account,
     CloudClient? client,
-  }) : root = emulator == null
-           ? Uri.https(host, path)
-           : Uri.parse('http://$emulator$path'),
-       account = emulator == null ? account ?? GoogleServiceAccount() : null,
-       client = client ?? CloudClient();
+  }) : this._(
+         emulator == null
+             ? Uri.https(host, path)
+             : Uri.parse('http://$emulator$path'),
+         emulator == null ? account ?? GoogleServiceAccount() : null,
+         client ?? CloudClient(),
+       );
 
-  /// The address every path of the API is relative to.
+  /// The API at [root], with the token of [account], through [client].
+  GoogleApi._(this.root, this.account, this.client)
+    : _api = GoogleSignedApi(client.engine, account?.engine);
+
+  /// Where the calls go, such as `https://pubsub.googleapis.com/v1/projects/p`.
   final Uri root;
 
-  /// The service account whose token the calls carry, or null against an
-  /// emulator.
+  /// The account whose token the calls carry, or null against an emulator.
   final GoogleServiceAccount? account;
 
   /// The client that sends every call.
   final CloudClient client;
+
+  /// The API in Rust, which adds the token and sends each call.
+  final GoogleSignedApi _api;
 
   /// The address of [path] under [root].
   Uri at(String path) => root.replace(
     path: root.path.endsWith('/') ? '${root.path}$path' : '${root.path}/$path',
   );
 
-  /// The response to [method] on [uri], with [contentType] and [body] when
-  /// given, and the token of [account] when there is one, read up to
-  /// [maxBytes] or the limit of the client.
+  /// The response to [method] on [uri] with [body] of [contentType], read
+  /// up to [maxBytes] or the limit of the client, carrying the token of the
+  /// account.
   ///
   /// Throws a `CloudUnavailable` when the service or the metadata server
-  /// cannot be reached, and a `CloudRefusal` when the answer is larger
-  /// than allowed.
+  /// cannot be reached, and a `CloudRefusal` when the answer is larger than
+  /// allowed.
   Future<CloudResponse> send(
     String method,
     Uri uri, {
@@ -86,17 +96,18 @@ final class GoogleApi {
     List<int>? body,
     int? maxBytes,
   }) async {
-    final account = this.account;
-    return client.send(
-      method,
-      uri,
-      headers: {
-        if (contentType != null) 'content-type': contentType,
-        if (account != null) 'authorization': 'Bearer ${await account.token()}',
-      },
-      body: body,
-      maxBytes: maxBytes,
+    final answer = await cloudCall(
+      () => _api.send(
+        method,
+        uri,
+        now: Clock.now(),
+        contentType: contentType,
+        headers: traceHeaders(const {}),
+        body: body,
+        maxBytes: maxBytes,
+      ),
     );
+    return CloudResponse(answer.status, answer.headers, answer.body);
   }
 
   /// Releases the connections of the client and of the account.

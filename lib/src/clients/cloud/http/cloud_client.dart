@@ -32,6 +32,8 @@ import 'dart:typed_data';
 
 import 'package:engine/services.dart'
     show
+        CloudConfigurationInvalid,
+        CloudConfigurationMissing,
         CloudHttpClient,
         CloudHttpRefused,
         CloudHttpTimedOut,
@@ -39,6 +41,7 @@ import 'package:engine/services.dart'
 import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
 import 'package:scribe/src/process/logging/trace_context.dart';
+import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The HTTP client every call to a cloud provider goes through.
 ///
@@ -135,6 +138,11 @@ final class CloudClient {
   /// by the readers the code declares, not by the traffic.
   final CloudHttpClient _http;
 
+  /// The client in Rust, which the signed calls to AWS and Google send
+  /// through.
+  @internal
+  CloudHttpClient get engine => _http;
+
   /// Sends [method] to [uri] with [headers] and [body].
   ///
   /// The answer is read up to [maxBytes], or [maxResponseBytes]; a larger
@@ -201,14 +209,9 @@ final class CloudClient {
     int? maxBytes, {
     required bool poll,
   }) async {
-    final traced = {...headers};
-    if (TraceContext.current case final trace?
-        when !headers.containsKey('traceparent')) {
-      traced['traceparent'] = trace.traceparent;
-      if (trace.tracestate case final state?) traced['tracestate'] = state;
-    }
-    try {
-      final answer = await _http.send(
+    final traced = {...headers, ...traceHeaders(headers)};
+    final answer = await cloudCall(
+      () => _http.send(
         method,
         uri,
         headers: traced,
@@ -216,15 +219,46 @@ final class CloudClient {
         timeout: timeout,
         maxBytes: maxBytes,
         poll: poll,
-      );
-      return CloudResponse(answer.status, answer.headers, answer.body);
-    } on CloudHttpTimedOut catch (failure) {
-      throw CloudTimeout(failure.message);
-    } on CloudHttpRefused catch (failure) {
-      throw CloudRefusal(failure.status, failure.message);
-    } on CloudHttpUnavailable catch (failure) {
-      throw CloudUnavailable(failure.message);
-    }
+      ),
+    );
+    return CloudResponse(answer.status, answer.headers, answer.body);
+  }
+}
+
+/// The `traceparent` of the [TraceContext] a call is sent from, with its
+/// `tracestate` when there is one, unless [headers], those of the call,
+/// set one already; none outside a request.
+///
+/// A provider that reads the W3C Trace Context, Cloud Trace or X-Ray, joins
+/// the call to the trace of the request.
+@internal
+Map<String, String> traceHeaders(Map<String, String> headers) {
+  final trace = TraceContext.current;
+  if (trace == null || headers.containsKey('traceparent')) return const {};
+  return {
+    'traceparent': trace.traceparent,
+    if (trace.tracestate case final state?) 'tracestate': state,
+  };
+}
+
+/// What [call] gives, a failure of the client in Rust thrown as the
+/// exception of scribe that names it: a [CloudTimeout], a [CloudRefusal]
+/// with its status, a [CloudUnavailable], or a [ConfigurationError] for a
+/// variable the call needs that is missing or invalid.
+@internal
+Future<T> cloudCall<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on CloudHttpTimedOut catch (failure) {
+    throw CloudTimeout(failure.message);
+  } on CloudHttpRefused catch (failure) {
+    throw CloudRefusal(failure.status, failure.message);
+  } on CloudHttpUnavailable catch (failure) {
+    throw CloudUnavailable(failure.message);
+  } on CloudConfigurationMissing catch (failure) {
+    throw ConfigurationError.missing(failure.variables);
+  } on CloudConfigurationInvalid catch (failure) {
+    throw ConfigurationError.invalid(failure.variable, failure.expected);
   }
 }
 
