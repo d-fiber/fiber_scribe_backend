@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show CronKeyNames;
+
 /// The keys a cron writes in the cache store, all named from the name of the
 /// cron.
 ///
@@ -44,7 +46,9 @@
 /// | `cron:success:<name>` | the instant of the last success, [lastSuccess] |
 /// | `cron:paused:<name>` | the pause, [paused] |
 ///
-/// The locks of the scheduler and the state store build their keys here.
+/// The locks of the scheduler and the state store build their keys here,
+/// and the names come from the kit of `scribe/core` (`CronKeyNames`), the
+/// same for a TypeScript instance of the fleet.
 ///
 /// ```dart
 /// const keys = CronKeys('daily-digest');
@@ -53,18 +57,17 @@
 extension type const CronKeys(String cron) {
   /// The key of the lock of the occurrence at [at], counted in
   /// milliseconds since the epoch so that each occurrence has its own.
-  String occurrence(DateTime at) =>
-      'cron:lock:$cron:${at.millisecondsSinceEpoch}';
+  String occurrence(DateTime at) => CronKeyNames(cron).occurrence(at);
 
   /// The key of the lease held while a try of this cron runs.
-  String get running => 'cron:running:$cron';
+  String get running => CronKeyNames(cron).running;
 
   /// The key of the last try of this cron.
-  String get lastTry => 'cron:state:$cron';
+  String get lastTry => CronKeyNames(cron).lastTry;
 
   /// The key of the last success of this cron.
-  String get lastSuccess => 'cron:success:$cron';
+  String get lastSuccess => CronKeyNames(cron).lastSuccess;
 
   /// The key of the pause of this cron.
-  String get paused => 'cron:paused:$cron';
+  String get paused => CronKeyNames(cron).paused;
 }
