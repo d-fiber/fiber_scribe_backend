@@ -55,7 +55,7 @@ import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
 /// | JPEG, PNG, WebP | JPEG, PNG, APNG, WebP | copied without EXIF, XMP, IPTC, text and comments, the orientation kept |
 /// | GIF | GIF | copied without comments and unknown application blocks, the loop kept |
 /// | HEIF | HEIC, AVIF | in place: the EXIF and XMP items overwritten with zeros |
-/// | TIFF | TIFF, DNG, NEF, ARW, CR2, PEF, ORF, RW2 | in place: the GPS directory emptied, names, serial numbers, dates and notes zeroed, make and model kept |
+/// | TIFF | TIFF, BigTIFF, DNG, NEF, ARW, CR2, PEF, ORF, RW2 | in place: the GPS directory emptied, names, serial numbers, dates and notes zeroed, make and model kept |
 /// | ISO media | MP4, MOV, 3GP, M4A, M4V, CR3 | in place: `udta`, `meta` and XMP boxes become `free`, the times set to zero |
 /// | Matroska | WebM, MKV, MKA | in place: tags and attachments voided, date, title and programs zeroed |
 /// | RIFF | WAV, AVI | in place: `INFO`, `bext`, `iXML`, XMP and ID3 chunks become `JUNK` |
