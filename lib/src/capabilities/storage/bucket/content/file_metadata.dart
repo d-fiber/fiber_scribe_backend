@@ -62,11 +62,12 @@ import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
 /// | FLAC | FLAC | in place: comments and pictures become padding |
 /// | MPEG audio | MP3, AAC | copied without its ID3, APE and Lyrics3 tags |
 /// | Ogg | Vorbis, Opus, Theora, Speex | in place: comments cleared, each page sealed again |
+/// | Office | DOCX, XLSX, PPTX, ODT, ODS, ODP | rewritten: properties emptied, the authors of comments and changes emptied, pictures cleaned |
 /// | PDF | PDF | in place: the strings of its info blanked, its XMP emptied, the EXIF of its photos and the authors of its comments cleared |
 ///
 /// A format that addresses its own bytes by offsets is cleaned in place,
 /// each block keeping its length, so that it stays readable. A structure
-/// the kit does not know, or an office document, comes back
+/// the kit does not know, or a ZIP that is not an office document, comes back
 /// as it came, and so does text, which [carriesMetadata] skips.
 ///
 /// The walk runs in the kit ([stripMetadata]), in about 0.35 ms per MiB
