@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/mail_migrations.dart';
 import 'package:scribe/src/capabilities/messages/smtp/suppression/postgres_suppression_list.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
@@ -41,7 +40,7 @@ void main() {
 
   setUp(() async {
     await TestDatabase.open();
-    Migrations.register('mail', mailMigrations);
+    Migrations.registerOwn('mail');
     await Postgres.migrate();
   });
   tearDown(() async {

@@ -42,7 +42,6 @@ import 'package:scribe/src/capabilities/security/auth/auth_settings.dart';
 import 'package:scribe/src/capabilities/security/auth/credential/password/password_hasher.dart';
 import 'package:scribe/src/capabilities/security/auth/runtime/auth_runtime.dart';
 import 'package:scribe/src/capabilities/security/auth/session/token/session_tokens.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/auth_migrations.dart';
 import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
 import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
@@ -121,8 +120,8 @@ abstract final class AuthCapability {
   /// Opens `auth` with [settings], for [roles], hashing passwords with
   /// [hasher], those of OWASP by default.
   ///
-  /// It seals every role, registers the migrations of the tables under the
-  /// owner `auth` ([registerMigrations]), and registers [AccountEvent] with `Models`. Throws a
+  /// It seals every role, registers the tables under the owner `auth`
+  /// ([registerTables]), and registers [AccountEvent] with `Models`. Throws a
   /// [DuplicateDeclarationError] when two roles share a name, and a
   /// [ConfigurationError] naming the variable when a role names an OpenID
   /// Connect provider whose issuer the settings do not give.
@@ -159,37 +158,33 @@ abstract final class AuthCapability {
       appleBase: appleBase,
     );
     Models.register<AccountEvent>(AccountEvent.fromJson);
-    registerMigrations();
+    registerTables();
     _log.info('opened', fields: {'roles': byName.keys.toList()});
   }
 
-  /// Registers the migrations of the tables of `auth` under the owner
-  /// `auth`, with the six tables they build, once.
+  /// Registers the tables of the accounts, `__accounts__` and the tables beside it, under the owner `auth`, once.
   ///
-  /// [open] calls it, and so does the database program of `scribe_cli`,
-  /// which shows and applies the migrations of a server without opening
-  /// anything: both read the same list, so a table added to `auth` is
-  /// compared with the database by both. A second call does nothing.
+  /// The tables are no migration: `DatabaseCapability.migrate` creates
+  /// them at each start, before the migrations of the project, with
+  /// statements of the kit that leave a database holding them as it is. The tables that
+  /// follow are compared with the database once created.
+  /// The opening of this capability calls it, and so does the database
+  /// program of `scribe_cli`. A second call does nothing.
   ///
   /// ```dart
-  /// AuthCapability.registerMigrations();
-  /// await DatabaseCapability.migrate(); // builds accounts, sessions...
+  /// AuthCapability.registerTables();
   /// ```
-  static void registerMigrations() {
-    if (Migrations.registered.containsKey('auth')) return;
-    Migrations.register(
-      'auth',
-      authMigrations,
-      tables: [
-        accountTable.schema,
-        credentialTable.schema,
-        banTable.schema,
-        deviceTable.schema,
-        sessionTable.schema,
-        pendingTokenTable.schema,
-      ],
-    );
-  }
+  static void registerTables() => Migrations.registerOwn(
+    'auth',
+    tables: [
+      accountTable.schema,
+      credentialTable.schema,
+      banTable.schema,
+      deviceTable.schema,
+      sessionTable.schema,
+      pendingTokenTable.schema,
+    ],
+  );
 
   /// The periodic task that removes expired tokens, sessions and bans,
   /// every hour, named `auth-sweep`.

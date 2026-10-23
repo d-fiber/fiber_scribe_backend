@@ -44,36 +44,32 @@ void main() {
       cron: true,
     ).register();
 
-    expect(Migrations.registered.keys, [
-      'mail',
-      'storage',
-      'auth',
-      'app',
-      'queue',
-      'cron',
-    ]);
+    expect(Migrations.own, ['mail', 'storage', 'auth', 'queue', 'cron']);
+    expect(Migrations.registered.keys, ['app']);
   });
 
   test('registers only the owners a server opens', () {
     const ServerMigrations(auth: true, cron: true).register();
 
-    expect(Migrations.registered.keys, ['auth', 'cron']);
+    expect(Migrations.own, ['auth', 'cron']);
+    expect(Migrations.registered, isEmpty);
   });
 
   test('keeps the place of an owner a capability registered as it opened', () {
-    AuthCapability.registerMigrations();
-    SmtpCapability.registerMigrations();
+    AuthCapability.registerTables();
+    SmtpCapability.registerTables();
 
     const ServerMigrations(mail: true, auth: true, queue: true).register();
 
-    expect(Migrations.registered.keys, ['auth', 'mail', 'queue']);
+    expect(Migrations.own, ['auth', 'mail', 'queue']);
   });
 
-  test('registers the six tables of auth with their migrations', () {
-    AuthCapability.registerMigrations();
-    AuthCapability.registerMigrations();
+  test('registers the six tables of auth once, without a migration', () {
+    AuthCapability.registerTables();
+    AuthCapability.registerTables();
 
-    expect(Migrations.registered.keys, ['auth']);
+    expect(Migrations.own, ['auth']);
+    expect(Migrations.registered, isEmpty);
     expect(Migrations.tables.map((table) => table.name), [
       '__accounts__',
       '__credentials__',

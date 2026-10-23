@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show ownTablesOf;
 import 'package:engine/services.dart';
 import 'package:scribe/src/clients/postgres/connection/database_session.dart';
 import 'package:scribe/src/clients/postgres/errors/migration_error.dart';
@@ -41,8 +42,14 @@ const Logger _log = Logger('database:migrations');
 /// instances, a number no other lock of the package uses.
 const int _lock = 7234101001;
 
-/// Applies the migrations not yet applied, once, whatever the number of
-/// instances starting together.
+/// Creates the tables of scribe, then applies the migrations not yet
+/// applied, once, whatever the number of instances starting together.
+///
+/// The tables of scribe are no migrations: under the same lock, before any
+/// migration, the statements of each owner of [run]'s `own` run in a
+/// transaction of their own (`ownTablesOf`), every one of them safe to run
+/// again, and nothing is recorded. A database that lacks a table gets it,
+/// and one that holds it is left as it is.
 ///
 /// Every instance on Cloud Run or ECS may start at the same moment,
 /// and an advisory lock lets one apply the migrations while the others wait,
@@ -75,9 +82,12 @@ const int _lock = 7234101001;
 /// `Postgres.migrate` runs it, and a test can run one on its own:
 ///
 /// ```dart
-/// await Migrator(pool).run({
-///   'app': [Migration('create_notes', 'CREATE TABLE notes (id uuid PRIMARY KEY)')],
-/// });
+/// await Migrator(pool).run(
+///   own: ['database'],
+///   migrations: {
+///     'app': [Migration('create_notes', 'CREATE TABLE notes (id uuid PRIMARY KEY)')],
+///   },
+/// );
 /// ```
 final class Migrator {
   /// A migrator working on `pool`.
@@ -92,9 +102,12 @@ final class Migrator {
   /// leaves the start-up to try again.
   static const Duration _unbounded = Duration(days: 1);
 
-  /// Applies every migration of [byOwner] not yet applied.
+  /// Creates the tables of each owner of [own], in order, then applies
+  /// every migration of [migrations] not yet applied.
   ///
-  /// [byOwner] is read in its order, each list from version 1. The
+  /// [own] names owners of the tables of scribe, `database`, `trigger`,
+  /// `mail`, `auth`, `storage`, `queue` or `cron`, an [ArgumentError] for
+  /// another. [migrations] is read in its order, each list from version 1. The
   /// connection of the run goes back to the pool only when no migration
   /// ran on it, and is closed otherwise, whether the run ended or threw: a
   /// migration that fails after the one before lifted `statement_timeout`
@@ -102,15 +115,22 @@ final class Migrator {
   /// [MigrationError] when a migration already applied has another checksum,
   /// or when the list of an owner is shorter than what was applied; the
   /// migrations applied before the error stay applied.
-  Future<void> run(Map<String, List<Migration>> byOwner) async {
+  Future<void> run({
+    List<String> own = const [],
+    Map<String, List<Migration>> migrations = const {},
+  }) async {
     final connection = await _pool.lease();
     var ran = false;
     try {
       await _acquire(connection);
       try {
+        for (final owner in own) {
+          await _createOwn(connection, owner);
+        }
         await connection.execute(_createTable);
         final applied = await _applied(connection);
-        for (final MapEntry(key: owner, value: migrations) in byOwner.entries) {
+        for (final MapEntry(key: owner, value: migrations)
+            in migrations.entries) {
           _checkNoneMissing(applied, owner, migrations.length);
           for (final (index, migration) in migrations.indexed) {
             final version = index + 1;
@@ -133,6 +153,22 @@ final class Migrator {
       }
     } finally {
       await connection.release(discard: ran);
+    }
+  }
+
+  /// Creates the tables of [owner] in one transaction, with the
+  /// statements of the kit, the time limit of the queries lifted for them.
+  static Future<void> _createOwn(PostgresLease connection, String owner) async {
+    final sql = ownTablesOf(owner);
+    await connection.execute('BEGIN', simple: true);
+    try {
+      final path = await _liftTimeout(connection.execute, local: true);
+      await connection.execute(sql, simple: true, timeout: _unbounded);
+      await _restorePath(connection.execute, path);
+      await connection.execute('COMMIT', simple: true);
+    } on Object {
+      await connection.execute('ROLLBACK', simple: true);
+      rethrow;
     }
   }
 

@@ -41,7 +41,6 @@ import 'package:scribe/src/clients/postgres/errors/schema_mismatch_error.dart';
 import 'package:scribe/src/clients/postgres/errors/sql_state.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrator.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/own_migrations.dart';
 import 'package:scribe/src/clients/postgres/evolution/verification/verification.dart';
 import 'package:scribe/src/clients/postgres/protection/audit/audit_entry.dart';
 import 'package:scribe/src/clients/postgres/protection/audit/audit_history.dart';
@@ -50,7 +49,6 @@ import 'package:scribe/src/clients/postgres/protection/encryption/search_key.dar
 import 'package:scribe/src/clients/postgres/protection/owner/owner_export.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
 import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
-import 'package:scribe/src/clients/postgres/reaction/reaction_migrations.dart';
 import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
 import 'package:scribe/src/clients/postgres/retention/expiry_purge.dart';
 import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
@@ -449,19 +447,19 @@ abstract final class Postgres {
       ? _requirePools().forRead(fromReplica: true).pool
       : session;
 
-  /// Applies the migrations of the driver itself, `database` and `trigger`,
-  /// then every registered one not yet applied, compares the tables
-  /// registered with them to the database, and installs the capture of each
+  /// Creates the tables of scribe, those of the driver itself, `database`
+  /// and `trigger`, then those of each capability that registered its own,
+  /// applies every registered migration not yet applied, compares the
+  /// registered tables to the database, and installs the capture of each
   /// table that has reactions.
   ///
   /// Throws a [SchemaMismatchError] when a table differs from its model, so
   /// that the server does not start on a database its models cannot use.
   static Future<void> migrate() async {
-    await Migrator(_requirePools().sessionPool).run({
-      'database': ownMigrations,
-      'trigger': reactionMigrations,
-      ...Migrations.registered,
-    });
+    await Migrator(_requirePools().sessionPool).run(
+      own: ['database', 'trigger', ...Migrations.own],
+      migrations: Migrations.registered,
+    );
     await verify(Migrations.tables);
     await Reactions.install();
   }

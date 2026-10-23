@@ -39,7 +39,6 @@ import 'package:scribe/src/capabilities/messages/smtp/delivery/sent_marker.dart'
 import 'package:scribe/src/capabilities/messages/smtp/delivery/suppression_guard.dart';
 import 'package:scribe/src/capabilities/messages/smtp/drivers/smtp_mailer.dart';
 import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/mail_migrations.dart';
 import 'package:scribe/src/capabilities/messages/smtp/suppression/postgres_suppression_list.dart';
 import 'package:scribe/src/capabilities/messages/smtp/suppression/suppression_list.dart';
 import 'package:scribe/src/capabilities/messages/smtp/testing/mail_outbox.dart';
@@ -200,7 +199,7 @@ abstract final class SmtpCapability {
     required String from,
     AllowedDomains? allow,
   }) {
-    registerMigrations();
+    registerTables();
     openWith(
       SmtpMailer(MailUrl.parse(url)),
       from: _sender(from),
@@ -210,20 +209,18 @@ abstract final class SmtpCapability {
     );
   }
 
-  /// Registers the migrations of the suppression list under the owner
-  /// `mail`, once.
+  /// Registers the tables of the suppression list, `__mail_suppressions__` under the owner `mail`, once.
   ///
-  /// [open] calls it, and so does the database program of `scribe_cli`,
-  /// which shows and applies the migrations of a server without reaching
-  /// the mail service. A second call does nothing.
+  /// The tables are no migration: `DatabaseCapability.migrate` creates
+  /// them at each start, before the migrations of the project, with
+  /// statements of the kit that leave a database holding them as it is.
+  /// The opening of this capability calls it, and so does the database
+  /// program of `scribe_cli`. A second call does nothing.
   ///
   /// ```dart
-  /// SmtpCapability.registerMigrations();
+  /// SmtpCapability.registerTables();
   /// ```
-  static void registerMigrations() {
-    if (Migrations.registered.containsKey('mail')) return;
-    Migrations.register('mail', mailMigrations);
-  }
+  static void registerTables() => Migrations.registerOwn('mail');
 
   /// Opens [mailer], which tests pass directly, with [suppressions] or no
   /// suppression list, sealing the emails of [queue] with [seal].

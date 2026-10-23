@@ -35,7 +35,6 @@ import 'package:scribe/src/capabilities/storage/bucket/drivers/gcs_object_store.
 import 'package:scribe/src/capabilities/storage/bucket/drivers/s3_object_store.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/capabilities/storage/bucket/migrations.dart';
 import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
 import 'package:scribe/src/capabilities/storage/bucket/reconciliation.dart';
 import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
@@ -147,28 +146,27 @@ abstract final class BucketCapability {
     }
     _store = store;
     _publicBase = publicBase;
-    registerMigrations();
+    registerTables();
     _log.info('opened', fields: {'public_base': '${publicBase ?? 'bucket'}'});
   }
 
-  /// Registers the migrations of the index of stored objects under the
-  /// owner `storage`, with its table, once.
+  /// Registers the tables of the index of the stored objects and of the uploads sent in
+  /// parts under the owner `storage`, once.
   ///
-  /// [openWith] calls it, and so does the database program of `scribe_cli`,
-  /// which shows and applies the migrations of a server without reaching a
-  /// bucket. A second call does nothing.
+  /// The tables are no migration: `DatabaseCapability.migrate` creates
+  /// them at each start, before the migrations of the project, with
+  /// statements of the kit that leave a database holding them as it is. The index is
+  /// compared with the database once created.
+  /// The opening of this capability calls it, and so does the database
+  /// program of `scribe_cli`. A second call does nothing.
   ///
   /// ```dart
-  /// BucketCapability.registerMigrations();
+  /// BucketCapability.registerTables();
   /// ```
-  static void registerMigrations() {
-    if (Migrations.registered.containsKey('storage')) return;
-    Migrations.register(
-      'storage',
-      bucketMigrations,
-      tables: [indexedObjectTable.schema],
-    );
-  }
+  static void registerTables() => Migrations.registerOwn(
+    'storage',
+    tables: [indexedObjectTable.schema],
+  );
 
   /// The store [url] names.
   static ObjectStore storeFor(BucketUrl url) => switch (url) {

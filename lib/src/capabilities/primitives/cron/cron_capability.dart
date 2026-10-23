@@ -33,7 +33,6 @@ import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
 import 'package:scribe/src/capabilities/primitives/cron/report/callback_observer.dart';
 import 'package:scribe/src/capabilities/primitives/cron/scheduler/scheduler.dart';
 import 'package:scribe/src/capabilities/primitives/cron/state/cache_state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_migrations.dart';
 import 'package:scribe/src/capabilities/primitives/cron/state/cron_state.dart';
 import 'package:scribe/src/capabilities/primitives/cron/state/postgres_state_store.dart';
 import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
@@ -254,27 +253,26 @@ abstract final class CronCapability {
     }
     Models.register<CronEvent>(CronEvent.fromJson);
     _scheduler = Scheduler(crons, concurrency: concurrency);
-    if (durable) registerMigrations();
+    if (durable) registerTables();
     StateStore.current = durable
         ? const PostgresStateStore()
         : const CacheStateStore();
     _log.info('opened', fields: {'crons': crons.length, 'durable': durable});
   }
 
-  /// Registers the migration of `__cron_state__`, where the pauses and the
-  /// last runs of durable crons live, under the owner `cron`, once.
+  /// Registers the tables of `__cron_state__`, where the pauses and the last runs of
+  /// durable crons live, under the owner `cron`, once.
   ///
-  /// [open] calls it when durable, and so does the database program of
-  /// `scribe_cli`, which shows and applies the migrations of a server without
-  /// starting a scheduler. A second call does nothing.
+  /// The tables are no migration: `DatabaseCapability.migrate` creates
+  /// them at each start, before the migrations of the project, with
+  /// statements of the kit that leave a database holding them as it is.
+  /// The opening of this capability calls it, and so does the database
+  /// program of `scribe_cli`. A second call does nothing.
   ///
   /// ```dart
-  /// CronCapability.registerMigrations();
+  /// CronCapability.registerTables();
   /// ```
-  static void registerMigrations() {
-    if (Migrations.registered.containsKey('cron')) return;
-    Migrations.register('cron', cronMigrations);
-  }
+  static void registerTables() => Migrations.registerOwn('cron');
 
   /// Starts the loop of this instance; nothing before [open].
   ///

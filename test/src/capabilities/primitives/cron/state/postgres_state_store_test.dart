@@ -29,7 +29,6 @@
 
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/primitives/cron/state/cache_state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_migrations.dart';
 import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
@@ -44,7 +43,7 @@ void main() {
 
   setUpAll(() async {
     await TestDatabase.open();
-    Migrations.register('cron', cronMigrations);
+    Migrations.registerOwn('cron');
     await Postgres.migrate();
   });
   tearDownAll(() async {

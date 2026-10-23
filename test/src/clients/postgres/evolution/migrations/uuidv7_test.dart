@@ -121,13 +121,9 @@ void main() {
       expect(rows.single.get(const Column<int>('n')), 1000);
     });
 
-    test('is created again for a database migrated before it', () async {
+    test('is created again at the next start once dropped', () async {
       await Postgres.migrate();
       await _sql('DROP FUNCTION scribe_uuidv7()');
-      await _sql(
-        "DELETE FROM __migrations__ WHERE owner = 'database' AND "
-        "name = 'create_uuidv7'",
-      );
 
       await Postgres.migrate();
 

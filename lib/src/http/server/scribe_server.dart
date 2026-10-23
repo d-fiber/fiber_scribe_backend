@@ -88,9 +88,9 @@ import 'package:scribe/src/types/models/json_model.dart';
 /// `DATABASE_READ_URL` and `DATABASE_DIRECT_URL`, each optional. It then
 /// calls [registerModels], opens the mail when `MAIL_URL` is set, the SMS
 /// when `SMS_URL` is and the storage when `BUCKET_URL` is, opens `auth`
-/// with the [roles] when the project declares one, registers the
-/// migrations of what it opened and the project's, by [registerMigrations],
-/// in the order of [ServerMigrations], calls [init], opens the queues on `QUEUE_URL` and
+/// with the [roles] when the project declares one, registers the tables
+/// of what it opened and the migrations of the project, by
+/// [registerMigrations], through [ServerMigrations], calls [init], opens the queues on `QUEUE_URL` and
 /// the [crons], with the sweep of `auth` and the reconciliation of the
 /// storage, their pauses and last runs kept in Postgres, migrates the
 /// database, starts its
@@ -152,10 +152,9 @@ abstract base class ScribeServer {
   /// Registers the migrations of the project, once per isolate.
   ///
   /// A second registration is refused, so a hot reload never calls it
-  /// again; [run] calls it once the mail, the storage and `auth` have
-  /// registered theirs, so that a migration of the project may reference
-  /// `__accounts__`, which those of `auth` create first, and the database
-  /// migrates once [init] has run. In a server of several
+  /// again. The tables of scribe are no migrations and are created before
+  /// any of them, so a migration of the project may reference
+  /// `__accounts__`; the database migrates once [init] has run. In a server of several
   /// isolates, the first migrates before the others start, which then find
   /// nothing left to apply.
   void registerMigrations() {}

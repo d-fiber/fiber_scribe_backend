@@ -37,7 +37,6 @@ import 'package:scribe/src/capabilities/primitives/queue/brokers/sqs_broker.dart
 import 'package:scribe/src/capabilities/primitives/queue/brokers/valkey_broker.dart';
 import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
 import 'package:scribe/src/capabilities/primitives/queue/runtime/queue_runtime.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outbox/queue_migrations.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
 import 'package:scribe/src/capabilities/primitives/queue/testing/pushed_jobs.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
@@ -144,24 +143,21 @@ abstract final class QueueCapability {
       prefix: prefix,
       durable: durable,
     );
-    registerMigrations();
+    registerTables();
   }
 
-  /// Registers the migrations of the outbox and of the delayed jobs kept
-  /// in Postgres under the owner `queue`, once.
+  /// Registers the tables of the outbox and the delayed jobs kept in Postgres under the owner `queue`, once.
   ///
-  /// [openWith] calls it once the broker answered, and so does the
-  /// database program of `scribe_cli`, which shows and applies the
-  /// migrations of a server without reaching a broker. A second call does
-  /// nothing.
+  /// The tables are no migration: `DatabaseCapability.migrate` creates
+  /// them at each start, before the migrations of the project, with
+  /// statements of the kit that leave a database holding them as it is.
+  /// The opening of this capability calls it, and so does the database
+  /// program of `scribe_cli`. A second call does nothing.
   ///
   /// ```dart
-  /// QueueCapability.registerMigrations();
+  /// QueueCapability.registerTables();
   /// ```
-  static void registerMigrations() {
-    if (Migrations.registered.containsKey('queue')) return;
-    Migrations.register('queue', queueMigrations);
-  }
+  static void registerTables() => Migrations.registerOwn('queue');
 
   /// The broker [url] names: Valkey on a server of its own, Pub/Sub on
   /// Google Cloud, SQS on AWS.

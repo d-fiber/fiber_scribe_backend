@@ -170,7 +170,7 @@ final class _App extends ScribeServer {
   void registerMigrations() {
     final owner = migrationOwner;
     if (owner == null) return;
-    _ownersBeforeProject = Migrations.registered.keys.toList();
+    _ownersBeforeProject = [...Migrations.own, ...Migrations.registered.keys];
     Migrations.register(owner, [
       Migration('create_runs', 'CREATE TABLE "$owner" AS SELECT 1 AS run'),
     ]);

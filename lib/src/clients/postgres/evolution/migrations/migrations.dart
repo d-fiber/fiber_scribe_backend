@@ -34,18 +34,22 @@ import 'package:path/path.dart' as p;
 import 'package:scribe/src/clients/postgres/errors/migration_error.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
 
-/// The migrations every package and the project declare, by owner.
+/// The migrations the project declares, by owner, and the owners of the
+/// tables of scribe that a capability uses.
 ///
-/// Each package owns tables, `queue` its jobs and `auth` its accounts, and
-/// numbers its migrations on its own. One list per owner lets a package add a
-/// migration without knowing those of the others, and without a project ever
-/// renumbering them.
+/// A project numbers its migrations in its `migrations/` folder and
+/// registers them in `init`, before `Postgres.migrate`; they are applied in
+/// the order owners registered, then in the order of their list. An owner
+/// numbers its migrations on its own, so a package may still register a
+/// list of its own beside the project's without either renumbering.
 ///
-/// Each package registers its own in its `open`, and the project
-/// registers its own in `init`, before `Postgres.migrate`. They are applied
-/// in the order owners registered, then in the order of their list, after the
-/// migrations of this package itself. The tables given with them are the
-/// ones `Postgres.migrate` compares with the database.
+/// The tables scribe keeps for itself, `queue` its jobs and `auth` its
+/// accounts, are no migrations: each capability registers its owner by
+/// [registerOwn] when it opens, and `Postgres.migrate` creates their
+/// tables with the statements of the kit (`ownTablesOf`) at each start,
+/// before any migration, leaving a database that holds them as it is.
+/// The tables given with either are the ones `Postgres.migrate` compares
+/// with the database.
 ///
 /// The project reads its list from its `migrations/` folder, registers it
 /// with its tables, then migrates:
@@ -69,6 +73,10 @@ abstract final class Migrations {
   /// The migrations of each owner, in the order owners registered.
   static final Map<String, List<Migration>> _byOwner = {};
 
+  /// The owners of tables of scribe a capability registered, in the order
+  /// they registered.
+  static final List<String> _own = [];
+
   /// The tables of every owner, in the order they registered.
   static final List<TableSchema> _tables = [];
 
@@ -76,8 +84,12 @@ abstract final class Migrations {
   static Map<String, List<Migration>> get registered =>
       Map.unmodifiable(_byOwner);
 
-  /// The tables the registered migrations create, which `Postgres.migrate`
-  /// compares with the database once the migrations ran.
+  /// The owners of tables of scribe registered by [registerOwn], in order.
+  static List<String> get own => List.unmodifiable(_own);
+
+  /// The tables registered with the migrations and with the owners of
+  /// scribe, which `Postgres.migrate` compares with the database once they
+  /// are created.
   static List<TableSchema> get tables => List.unmodifiable(_tables);
 
   /// Registers the [migrations] of [owner], and the [tables] they create,
@@ -91,6 +103,27 @@ abstract final class Migrations {
   }) {
     if (_byOwner.containsKey(owner)) throw MigrationError.duplicate(owner);
     _byOwner[owner] = List.unmodifiable(migrations);
+    _tables.addAll(tables);
+  }
+
+  /// Registers [owner], one of the owners of tables of scribe (`mail`,
+  /// `auth`, `storage`, `queue`, `cron`), whose tables `Postgres.migrate`
+  /// creates before the migrations, and the [tables] to compare with the
+  /// database, each the `schema` of a generated table.
+  ///
+  /// A second registration of the same owner does nothing, so a capability
+  /// opened again, or registered by the database program of `scribe_cli`
+  /// too, keeps its place.
+  ///
+  /// ```dart
+  /// Migrations.registerOwn('cron');
+  /// ```
+  static void registerOwn(
+    String owner, {
+    List<TableSchema> tables = const [],
+  }) {
+    if (_own.contains(owner)) return;
+    _own.add(owner);
     _tables.addAll(tables);
   }
 
@@ -213,6 +246,7 @@ abstract final class Migrations {
   /// second [register] of the same owner throws.
   static void reset() {
     _byOwner.clear();
+    _own.clear();
     _tables.clear();
   }
 }

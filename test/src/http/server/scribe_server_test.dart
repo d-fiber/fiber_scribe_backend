@@ -420,7 +420,7 @@ void main() {
     );
 
     test(
-      'registers the migrations of the project after those of auth',
+      'registers the migrations of the project after the tables of auth',
       () async {
         final owner = 'after_auth_${DateTime.now().microsecondsSinceEpoch}';
         await Postgres.open(_required('DATABASE_TEST_URL'));

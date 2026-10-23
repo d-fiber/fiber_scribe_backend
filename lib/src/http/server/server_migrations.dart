@@ -33,16 +33,16 @@ import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
 import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
 import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
 
-/// The owners of tables a scribe server registers migrations for, and the
-/// order in which they migrate.
+/// The tables and the migrations a scribe server registers: the tables of
+/// each capability it opens, and the migrations of the project.
 ///
 /// The server registers them as it opens each capability, and the
 /// database program of `scribe_cli`, which shows and applies the migrations
 /// of a project without opening anything, registers the same ones: both go
-/// through [register], so the program never lists a table the server
-/// would not build, nor in another order. The order matters to a project:
-/// its migrations, under `app`, run after those of the mail, the storage
-/// and `auth`, so that one of them may reference `__accounts__`.
+/// through [register], so the program never creates a table the server
+/// would not, and never misses one. The tables of scribe are no migration:
+/// `DatabaseCapability.migrate` creates them first, at each start, so a
+/// migration of the project, under `app`, may reference `__accounts__`.
 ///
 /// Each flag says whether the server opens that capability; [app]
 /// registers the migrations of the project, when it has any.
@@ -56,8 +56,8 @@ import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
 /// await DatabaseCapability.migrate();
 /// ```
 final class ServerMigrations {
-  /// The migrations of a server that opens what the flags say, with the
-  /// project's registered by [app].
+  /// The tables of a server that opens what the flags say, with the
+  /// migrations of the project registered by [app].
   const ServerMigrations({
     this.mail = false,
     this.bucket = false,
@@ -90,17 +90,17 @@ final class ServerMigrations {
   /// live in Postgres.
   final bool cron;
 
-  /// Registers the migrations of every owner this server opens, in the
-  /// order they run: `mail`, `storage`, `auth`, `app`, `queue`, `cron`.
+  /// Registers the tables of every capability this server opens, then the
+  /// migrations of the project.
   ///
-  /// An owner a capability registered when it opened keeps its place,
-  /// since each owner registers once.
+  /// A capability that registered its tables when it opened is not
+  /// registered twice.
   void register() {
-    if (mail) SmtpCapability.registerMigrations();
-    if (bucket) BucketCapability.registerMigrations();
-    if (auth) AuthCapability.registerMigrations();
+    if (mail) SmtpCapability.registerTables();
+    if (bucket) BucketCapability.registerTables();
+    if (auth) AuthCapability.registerTables();
     app?.call();
-    if (queue) QueueCapability.registerMigrations();
-    if (cron) CronCapability.registerMigrations();
+    if (queue) QueueCapability.registerTables();
+    if (cron) CronCapability.registerTables();
   }
 }

@@ -31,7 +31,6 @@ import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
 import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/postgres_delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outbox/queue_migrations.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
 
@@ -130,7 +129,7 @@ final class _BurstDuringPublish implements Broker {
 void main() {
   setUpAll(() async {
     await TestDatabase.open();
-    Migrations.register('queue', queueMigrations);
+    Migrations.registerOwn('queue');
     await Postgres.migrate();
     await Valkey.open(valkeyTestUrl());
   });
