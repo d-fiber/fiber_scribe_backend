@@ -182,4 +182,32 @@ class TestRequestContext {
   /// The context [Subscription.receive] takes for the client message
   /// [message], already decoded as the [M] of the route.
   ReceiveContext<M> receive<M>(M message) => ReceiveContext(context, message);
+
+  /// The context [Upload.start] takes for a file of [size] bytes named
+  /// [name], with the data [data], already decoded as the [T] of the route.
+  ///
+  /// ```dart
+  /// await VideoUpload().start(TestRequestContext(path: '/videos').uploadStart(null, name: 'clip.mp4', size: 1024));
+  /// ```
+  UploadStartContext<T> uploadStart<T>(
+    T data, {
+    required String name,
+    required int size,
+  }) => UploadStartContext(context, data, name: name, size: size);
+
+  /// The context [Upload.call] takes once the file named [name] holding
+  /// [bytes] arrived whole, with the data [data], already decoded as the
+  /// [T] of the route.
+  ///
+  /// The parts and the store are left out: the route sees the file as the
+  /// server hands it, a stream of its bytes.
+  ///
+  /// ```dart
+  /// final result = await VideoUpload().call(TestRequestContext(path: '/videos').upload(null, name: 'clip.mp4', bytes: clip));
+  /// ```
+  UploadContext<T> upload<T>(
+    T data, {
+    required String name,
+    required List<int> bytes,
+  }) => UploadContext(context, data, ReceivedFile.fromBytes(name, bytes));
 }

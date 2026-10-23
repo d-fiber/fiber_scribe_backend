@@ -36,14 +36,27 @@ import 'package:scribe/src/types/values/clock.dart';
 /// An [ObjectStore] held in memory, for the tests of a project.
 ///
 /// Its addresses use the `memory` scheme and cannot be fetched; a signed
-/// one carries its expiry, which [readSigned] honours.
+/// one carries its expiry, which [readSigned] honours. It keeps resumable
+/// uploads too, so a test sends a file in parts to a route `Upload`
+/// without a bucket; [openUploads] says how many are still open.
 ///
 /// ```dart
 /// await BucketCapability.openWith(MemoryObjectStore());
 /// ```
-final class MemoryObjectStore implements ObjectStore {
+final class MemoryObjectStore implements ResumableObjectStore {
   /// The bytes and the type of each object, by bucket and key.
   final Map<(Visibility, String), (Uint8List, String)> _objects = {};
+
+  /// The parts of each open resumable upload, by its handle, then by the
+  /// number of the part.
+  final Map<String, Map<int, Uint8List>> _uploads = {};
+
+  /// The number the next resumable upload is named after.
+  int _nextUpload = 0;
+
+  /// How many resumable uploads are open: started, neither closed by their
+  /// last part nor abandoned.
+  int get openUploads => _uploads.length;
 
   /// The type the object at [key] in the bucket of [visibility] was
   /// written with, or null.
@@ -90,6 +103,71 @@ final class MemoryObjectStore implements ObjectStore {
     path: '/$key',
     queryParameters: {'expires': Clock.now().add(validity).toIso8601String()},
   );
+
+  @override
+  Future<String> openResumable(String key) async {
+    final handle = '$key#${_nextUpload++}';
+    _uploads[handle] = {};
+    return handle;
+  }
+
+  /// Keeps [part] under its [number], then, once it ends the file, joins
+  /// the parts in order into the private object at [key].
+  ///
+  /// Throws a [StateError] for an upload this store does not hold whose
+  /// object does not hold [total] bytes, and for parts that do not follow
+  /// each other from 1 or do not add up to [total], as S3 refuses them.
+  @override
+  Future<void> sendResumable(
+    String key,
+    String handle,
+    Uint8List part, {
+    required int number,
+    required int offset,
+    required int total,
+  }) async {
+    final parts = _uploads[handle];
+    if (parts == null) {
+      if (_objects[(Visibility.private, key)]?.$1.length == total) return;
+      throw StateError('This store no longer knows the upload $handle.');
+    }
+    parts[number] = Uint8List.fromList(part);
+    if (offset + part.length < total) return;
+    final whole = BytesBuilder(copy: false);
+    for (var each = 1; each <= parts.length; each++) {
+      whole.add(
+        parts[each] ?? (throw StateError('The part $each is missing.')),
+      );
+    }
+    if (whole.length != total) {
+      throw StateError('The parts hold ${whole.length} bytes of $total.');
+    }
+    _uploads.remove(handle);
+    _objects[(Visibility.private, key)] = (
+      whole.takeBytes(),
+      'application/octet-stream',
+    );
+  }
+
+  @override
+  Future<void> abortResumable(String key, String handle) async =>
+      _uploads.remove(handle);
+
+  @override
+  Future<Uint8List?> getRange(
+    String key,
+    Visibility visibility,
+    int start,
+    int end,
+  ) async {
+    final bytes = _objects[(visibility, key)]?.$1;
+    if (bytes == null) return null;
+    return Uint8List.sublistView(
+      bytes,
+      start.clamp(0, bytes.length),
+      end.clamp(0, bytes.length),
+    );
+  }
 
   @override
   Future<void> close() async {}

@@ -31,6 +31,7 @@ import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/object_index.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
 import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
+import 'package:scribe/src/capabilities/storage/bucket/uploads/pending_uploads.dart';
 import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 import 'package:scribe/src/types/values/clock.dart';
@@ -96,6 +97,10 @@ final class Reconciliation {
 /// one listing and one query, whatever the size of the bucket. Two steps
 /// running at once over the same slice report the same keys.
 ///
+/// The parts of an upload sent to a route `Upload` wait under
+/// [stagingPrefix], indexed by no row by design, and are never orphans:
+/// `PendingUploads` removes them.
+///
 /// [grace] covers an upload in flight, whose bytes land before its row,
 /// and a removal in flight, whose row leaves after its bytes; a row is
 /// compared by its `updated_at`, an object by the time its provider wrote
@@ -135,7 +140,9 @@ Future<Reconciliation> reconcileSlice(
   final keys = {for (final object in listed) object.key};
   final orphans = [
     for (final object in listed)
-      if (indexed[object.key] != bucket && !object.modified.isAfter(cutoff))
+      if (indexed[object.key] != bucket &&
+          !object.modified.isAfter(cutoff) &&
+          !object.key.startsWith(stagingPrefix))
         object.key,
   ];
   final missing = [

@@ -32,6 +32,7 @@ import 'dart:typed_data';
 import 'package:engine/services.dart' show ObjectStoreHandle;
 import 'package:scribe/src/capabilities/storage/bucket/bucket_url.dart';
 import 'package:scribe/src/capabilities/storage/bucket/drivers/service_part_upload.dart';
+import 'package:scribe/src/capabilities/storage/bucket/drivers/service_resumable.dart';
 import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
 import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
@@ -44,7 +45,8 @@ import 'package:scribe/src/types/values/clock.dart';
 /// With an endpoint the bucket goes in the path, as SeaweedFS expects;
 /// without one it goes in the host, as S3 prefers. Requests are signed with
 /// the keys of the address, or with the role of the container. The S3
-/// protocol, its addresses, its listings and its uploads in parts, runs in
+/// protocol, its addresses, its listings, its uploads in parts and its
+/// resumable uploads ([ServiceResumable]), runs in
 /// Rust (`scribe/core/services`), the same for every language.
 ///
 /// `BucketCapability.open` builds one for an `s3://` address.
@@ -55,7 +57,9 @@ import 'package:scribe/src/types/values/clock.dart';
 /// );
 /// await store.get('users/42/avatar', Visibility.public);
 /// ```
-final class S3ObjectStore implements CheckedObjectStore {
+final class S3ObjectStore
+    with ServiceResumable
+    implements CheckedObjectStore, ResumableObjectStore {
   /// A store on the buckets [url] names.
   ///
   /// [credentials] default to the keys of the address, or to the chain of
@@ -98,6 +102,12 @@ final class S3ObjectStore implements CheckedObjectStore {
 
   /// The store in Rust.
   final ObjectStoreHandle _store;
+
+  @override
+  ObjectStoreHandle get serviceStore => _store;
+
+  @override
+  bool get signsParts => true;
 
   @override
   Future<void> put(

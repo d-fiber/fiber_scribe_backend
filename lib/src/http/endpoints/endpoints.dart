@@ -47,8 +47,9 @@ final class Endpoints {
   ///
   /// Throws an [ArgumentError] when two endpoints answer the same method,
   /// when the [Endpoint.rateLimit] of one cannot limit anything, such as
-  /// a limit of zero calls, or when the [Endpoint.deadline] of one is not
-  /// positive.
+  /// a limit of zero calls, when the [Endpoint.deadline] of one is not
+  /// positive, or when the [Upload.maxFileBytes] of one is outside 1 to
+  /// 80 GiB.
   Endpoints(List<Endpoint<Object?>> endpoints)
     : _byMethod = {
         for (final endpoint in endpoints) endpoint.method: endpoint,
@@ -62,6 +63,7 @@ final class Endpoints {
     }
     for (final endpoint in endpoints) {
       endpoint.rateLimit?.check();
+      if (endpoint is Upload) endpoint._check();
       if (endpoint.deadline case final deadline?
           when deadline <= Duration.zero) {
         throw ArgumentError.value(

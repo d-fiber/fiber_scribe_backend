@@ -240,7 +240,8 @@ export 'src/capabilities/storage/bucket/drivers/s3_object_store.dart'
     show S3ObjectStore;
 export 'src/capabilities/storage/bucket/index/stored_object.dart'
     show ObjectKey, StoredObject;
-export 'src/capabilities/storage/bucket/object_store.dart' show ObjectStore;
+export 'src/capabilities/storage/bucket/object_store.dart'
+    show ObjectStore, ResumableObjectStore;
 export 'src/capabilities/storage/bucket/reconciliation.dart'
     show Reconciliation;
 export 'src/capabilities/storage/bucket/upload_result.dart'

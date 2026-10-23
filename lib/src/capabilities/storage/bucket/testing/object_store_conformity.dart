@@ -43,6 +43,13 @@ import 'package:test/test.dart';
 /// served at a public address and that a signed address stops working once
 /// expired, which an emulator may not enforce.
 ///
+/// A store that implements [ResumableObjectStore] also closes an upload
+/// with its last part, sent twice, reads it back by ranges, and abandons
+/// an upload, twice; another store skips those two tests. [takesPartsAgain]
+/// also sends a part before the last twice, which the emulator of Cloud
+/// Storage gets wrong: it appends the part again instead of reading its
+/// range, where Cloud Storage itself drops the bytes it holds.
+///
 /// ```dart
 /// objectStoreConformity('S3ObjectStore', () => S3ObjectStore(url), overHttp: true);
 /// ```
@@ -51,6 +58,7 @@ void objectStoreConformity(
   ObjectStore Function() create, {
   bool overHttp = false,
   bool enforcesAccess = false,
+  bool takesPartsAgain = true,
 }) {
   group('$description keeps the promises of ObjectStore:', () {
     late ObjectStore store;
@@ -93,6 +101,75 @@ void objectStoreConformity(
       await put(Visibility.public);
       await put(Visibility.public, Uint8List.fromList([1, 2, 3]));
       expect(await store.get(key, Visibility.public), [1, 2, 3]);
+    });
+
+    test('closes a resumable upload with its last part, sent again or '
+        'not, and reads it back by ranges', () async {
+      final resumable = store;
+      if (resumable is! ResumableObjectStore) {
+        markTestSkipped('$description keeps no resumable upload.');
+        return;
+      }
+      const part = uploadPartBytes;
+      final file = Uint8List.fromList(
+        List.generate(part + 1000, (i) => i * 7 % 251),
+      );
+      final handle = await resumable.openResumable(key);
+      for (var round = 0; round < (takesPartsAgain ? 2 : 1); round++) {
+        await resumable.sendResumable(
+          key,
+          handle,
+          file.sublist(0, part),
+          number: 1,
+          offset: 0,
+          total: file.length,
+        );
+      }
+      for (var round = 0; round < 2; round++) {
+        await resumable.sendResumable(
+          key,
+          handle,
+          file.sublist(part),
+          number: 2,
+          offset: part,
+          total: file.length,
+        );
+      }
+
+      expect(await store.get(key, Visibility.private), file);
+      expect(
+        await resumable.getRange(key, Visibility.private, part - 10, part + 10),
+        file.sublist(part - 10, part + 10),
+      );
+      expect(
+        await resumable.getRange(key, Visibility.private, part, part + 5000),
+        file.sublist(part),
+      );
+      expect(
+        await resumable.getRange('$key-absent', Visibility.private, 0, 10),
+        isNull,
+      );
+    });
+
+    test('abandons a resumable upload, and one it no longer knows', () async {
+      final resumable = store;
+      if (resumable is! ResumableObjectStore) {
+        markTestSkipped('$description keeps no resumable upload.');
+        return;
+      }
+      final handle = await resumable.openResumable(key);
+      await resumable.sendResumable(
+        key,
+        handle,
+        Uint8List.fromList(List.filled(uploadPartBytes, 1)),
+        number: 1,
+        offset: 0,
+        total: uploadPartBytes + 1,
+      );
+      await resumable.abortResumable(key, handle);
+      await resumable.abortResumable(key, handle);
+
+      expect(await store.get(key, Visibility.private), isNull);
     });
 
     test('removes an object, and a key without one without failing', () async {

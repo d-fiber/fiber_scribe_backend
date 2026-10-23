@@ -59,7 +59,9 @@ import 'package:engine/kit.dart'
         presenceStateFrame,
         readSince,
         readTrackFrame,
-        replyFrame;
+        replyFrame,
+        uploadChunkBytes,
+        uploadMaxFileBytes;
 import 'package:engine/services.dart'
     show
         IdempotencyHandling,
@@ -74,6 +76,9 @@ import 'package:scribe/src/capabilities/shared/realtime/presence.dart';
 import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
 import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
 import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
+import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart'
+    show PendingUpload;
+import 'package:scribe/src/capabilities/storage/bucket/uploads/pending_uploads.dart';
 import 'package:scribe/src/clients/valkey/valkey.dart';
 import 'package:scribe/src/clients/valkey/valkey_exception.dart';
 import 'package:scribe/src/http/auth/same_secret.dart';
@@ -112,6 +117,7 @@ part 'endpoints/pagination.dart';
 part 'endpoints/service.dart';
 part 'endpoints/subscription/realtime_session.dart';
 part 'endpoints/subscription/subscription.dart';
+part 'endpoints/upload/upload.dart';
 part 'endpoints/webhook/delivery_ledger.dart';
 part 'endpoints/webhook/webhook.dart';
 part 'messages/body.dart';

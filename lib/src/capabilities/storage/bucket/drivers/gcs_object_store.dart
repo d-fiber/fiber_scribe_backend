@@ -32,6 +32,7 @@ import 'dart:typed_data';
 import 'package:engine/services.dart' show ObjectStoreHandle;
 import 'package:scribe/src/capabilities/storage/bucket/bucket_url.dart';
 import 'package:scribe/src/capabilities/storage/bucket/drivers/service_part_upload.dart';
+import 'package:scribe/src/capabilities/storage/bucket/drivers/service_resumable.dart';
 import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
 import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
 import 'package:scribe/src/clients/cloud/google/google_api.dart';
@@ -55,7 +56,9 @@ import 'package:scribe/src/types/values/clock.dart';
 /// final store = GcsObjectStore(BucketUrl.parse('gs://files') as GcsBucketUrl);
 /// await store.signedUrl('users/42/contract', const Duration(minutes: 10));
 /// ```
-final class GcsObjectStore implements CheckedObjectStore {
+final class GcsObjectStore
+    with ServiceResumable
+    implements CheckedObjectStore, ResumableObjectStore {
   /// A store on the buckets [url] names.
   ///
   /// [account] gives the token of the container, unless the address names
@@ -89,6 +92,12 @@ final class GcsObjectStore implements CheckedObjectStore {
 
   /// The store in Rust.
   final ObjectStoreHandle _store;
+
+  @override
+  ObjectStoreHandle get serviceStore => _store;
+
+  @override
+  bool get signsParts => false;
 
   /// Stores [bytes] under [key], its metadata and its bytes in one
   /// multipart call.

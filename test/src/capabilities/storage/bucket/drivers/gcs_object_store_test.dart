@@ -58,6 +58,7 @@ void main() {
     'GcsObjectStore on the emulator',
     () => GcsObjectStore(BucketUrl.parse(gcsTestUrl()) as GcsBucketUrl),
     overHttp: true,
+    takesPartsAgain: false,
   );
 
   partUploadTests(

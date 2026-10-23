@@ -175,6 +175,68 @@ abstract interface class CheckedObjectStore implements ObjectStore {
   });
 }
 
+/// An [ObjectStore] that keeps an upload open from one request to the
+/// next, and reads an object a range at a time, which a route `Upload`
+/// needs.
+///
+/// A client that sends a large file in parts loses a part, not the file,
+/// when a request fails; the next part may then reach another instance of
+/// the server, or the same one after a restart. The upload therefore lives
+/// in the store, under the text [openResumable] answers, which any process
+/// resumes: the identifier of an upload in parts of S3, or the session of
+/// Cloud Storage. The parts wait under their own key of the private bucket
+/// until the last one closes the object; the route then reads it back by
+/// [getRange], a part at a time, without holding the file.
+///
+/// The cloud stores and `MemoryObjectStore` implement it; a store a
+/// project wrote does not need to, and a route `Upload` refuses to start
+/// over it.
+///
+/// ```dart
+/// final handle = await store.openResumable('.uploads/4f2a');
+/// await store.sendResumable('.uploads/4f2a', handle, part, number: 1, offset: 0, total: part.length);
+/// final head = await store.getRange('.uploads/4f2a', Visibility.private, 0, 1024);
+/// ```
+abstract interface class ResumableObjectStore implements ObjectStore {
+  /// Opens an upload of the private object at [key], and answers the text
+  /// that resumes it.
+  ///
+  /// The object is stored as `application/octet-stream`, downloaded rather
+  /// than shown, and is not readable until its last part arrives.
+  Future<String> openResumable(String key);
+
+  /// Sends [part], the part numbered [number] from 1 that starts at
+  /// [offset] of a file of [total] bytes, to the upload [handle] of [key];
+  /// the part that ends the file closes the object.
+  ///
+  /// A part sent again after its answer was lost replaces itself, and the
+  /// last one sent again once the object is closed is no failure. Throws a
+  /// [StateError] when the store no longer knows the upload, or holds parts
+  /// that do not add up to [total].
+  Future<void> sendResumable(
+    String key,
+    String handle,
+    Uint8List part, {
+    required int number,
+    required int offset,
+    required int total,
+  });
+
+  /// Abandons the upload [handle] of [key], and the parts it holds; one the
+  /// store no longer knows is no failure.
+  Future<void> abortResumable(String key, String handle);
+
+  /// The bytes at [key] in the bucket of [visibility] from [start] up to
+  /// [end] excluded, at most 16 MiB, or null when there is no object
+  /// there; fewer when the object ends sooner.
+  Future<Uint8List?> getRange(
+    String key,
+    Visibility visibility,
+    int start,
+    int end,
+  );
+}
+
 /// An object being written in parts by [CheckedObjectStore.openUpload].
 ///
 /// Each part but the last holds [uploadPartBytes] exactly, and the last one
