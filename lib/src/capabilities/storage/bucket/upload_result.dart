@@ -62,6 +62,6 @@ final class UploadRejected extends UploadResult {
 
   /// Why, in a sentence that can be shown to the person who sent the file:
   /// a type the client does not accept, bytes that are not of the type the
-  /// name says, or a malformed preview.
+  /// name says, a malformed preview, or metadata that cannot be removed.
   final String reason;
 }

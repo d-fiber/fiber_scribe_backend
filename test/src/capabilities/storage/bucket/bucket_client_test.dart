@@ -197,6 +197,49 @@ Uint8List _box(List<int> type, List<int> body) {
   ]);
 }
 
+List<int> _be32(int value) => [
+  value >> 24 & 0xFF,
+  value >> 16 & 0xFF,
+  value >> 8 & 0xFF,
+  value & 0xFF,
+];
+
+Uint8List _fullBox(String type, List<int> body) =>
+    _box(ascii.encode(type), [0, 0, 0, 0, ...body]);
+
+Uint8List _actionCamera(List<int> place) {
+  final ftyp = _box(ascii.encode('ftyp'), ascii.encode('mp41\x00\x00\x00\x00'));
+  final frames = ascii.encode('frames of the video');
+  final mdat = _box(ascii.encode('mdat'), [...frames, ...place, ...frames]);
+  final sampleAt = ftyp.length + 8 + frames.length;
+  final stbl = _box(ascii.encode('stbl'), [
+    ..._fullBox('stsd', [
+      ..._be32(1),
+      ..._box(ascii.encode('gpmd'), List.filled(8, 0)),
+    ]),
+    ..._fullBox('stsz', [..._be32(0), ..._be32(1), ..._be32(place.length)]),
+    ..._fullBox('stsc', [..._be32(1), ..._be32(1), ..._be32(1), ..._be32(1)]),
+    ..._fullBox('stco', [..._be32(1), ..._be32(sampleAt)]),
+  ]);
+  final hdlr = _fullBox('hdlr', [
+    0,
+    0,
+    0,
+    0,
+    ...ascii.encode('meta'),
+    ...List.filled(12, 0),
+  ]);
+  final trak = _box(
+    ascii.encode('trak'),
+    _box(ascii.encode('mdia'), [...hdlr, ..._box(ascii.encode('minf'), stbl)]),
+  );
+  return Uint8List.fromList([
+    ...ftyp,
+    ...mdat,
+    ..._box(ascii.encode('moov'), trak),
+  ]);
+}
+
 bool _contains(List<int> haystack, List<int> needle) {
   for (var at = 0; at + needle.length <= haystack.length; at++) {
     var found = true;
@@ -641,6 +684,41 @@ void main() {
       expect(object.checksum, crypto.sha256.convert(stored).toString());
       expect(object.byteSize, stored.length);
       expect(checked.parts.length, 3);
+    });
+
+    test('cleans the GPS track of an action camera whole, and refuses it '
+        'streamed once its samples have passed', () async {
+      final place = ascii.encode('+48.8566+002.3522/');
+      final video = _actionCamera(place);
+
+      final whole = await _videos().upload(video, [
+        'g1',
+      ], filename: 'gopro.mp4');
+      final stored = (await checked.memory.get(
+        'videos/g1',
+        Visibility.private,
+      ))!;
+      expect(whole, isA<Stored>());
+      expect(
+        _contains(stored, place),
+        isFalse,
+        reason: 'the GPS sample is zeroed',
+      );
+
+      final streamed = await _videos().uploadStream(
+        _chunked(video),
+        ['g2'],
+        filename: 'gopro.mp4',
+      );
+      expect(
+        streamed,
+        isA<UploadRejected>().having(
+          (rejected) => rejected.reason,
+          'reason',
+          contains('metadata'),
+        ),
+      );
+      expect(await _videos().find(['g2']), isNull);
     });
 
     test(

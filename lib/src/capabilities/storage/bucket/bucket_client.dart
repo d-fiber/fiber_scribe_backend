@@ -191,7 +191,7 @@ final class BucketClient {
     if (_refusalOf(type, blurHash) case final refusal?) return refusal;
     if (!type.matches(bytes)) return _notOfType(type);
     final kept = _keepsMetadata ? bytes : await withoutMetadata(type, bytes);
-    if (kept == null) return _notOfType(type);
+    if (kept == null) return _metadataUnreadable;
     final previous = await findObject(path);
     final checksum = await sha256Hex(kept);
     await _write(path, kept, checksum, type);
@@ -498,6 +498,14 @@ final class BucketClient {
     'The content is not as long as announced.',
   );
 
+  /// The refusal of a file whose metadata cannot be found for sure, such as
+  /// an HEIC whose items do not read, or a video whose GPS track lies before
+  /// the `moov` that places it, already sent on when it streams; the file is
+  /// refused rather than kept with what it may hold.
+  static const UploadRejected _metadataUnreadable = UploadRejected(
+    'The metadata of this file cannot be removed, so it is not kept.',
+  );
+
   /// The refusal of a file whose bytes are not of the [type] its name says.
   static UploadRejected _notOfType(FileType type) =>
       UploadRejected('The content is not a ${type.name} file.');
@@ -741,13 +749,13 @@ final class _StreamedUpload {
 
   /// The refusal of the upload when the cleaner refused the file with
   /// [part]: [TooLarge] for a block larger than [BucketClient.maxSize], and
-  /// the refusal of a file not of its type for a structure that cannot be
-  /// read; null otherwise.
+  /// the refusal of a file whose metadata cannot be removed otherwise; null
+  /// when it was not refused.
   UploadResult? _refusalOf(kit.MetadataPart? part) => switch (part) {
     kit.RefusedPart(refusal: kit.MetadataRefusal.tooLarge) => TooLarge(
       _client.maxSize,
     ),
-    kit.RefusedPart() => BucketClient._notOfType(_type),
+    kit.RefusedPart() => BucketClient._metadataUnreadable,
     _ => null,
   };
 
