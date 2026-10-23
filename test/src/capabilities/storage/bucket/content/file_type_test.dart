@@ -75,7 +75,42 @@ void main() {
     FileType.text: Uint8List.fromList(utf8.encode('héllo')),
     FileType.csv: Uint8List.fromList(utf8.encode('a,b\n1,2\n')),
     FileType.zip: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.docx: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.xlsx: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.pptx: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.odt: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.ods: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.odp: _bytes([0x50, 0x4B, 0x03, 0x04]),
+    FileType.flac: _bytes(ascii.encode('fLaC')),
+    FileType.mkv: _bytes([0x1A, 0x45, 0xDF, 0xA3]),
+    FileType.avi: _bytes([
+      ...ascii.encode('RIFF'),
+      0,
+      0,
+      0,
+      0,
+      ...ascii.encode('AVI '),
+    ]),
+    FileType.raw: _bytes([...ascii.encode('IIRO'), 8, 0, 0, 0]),
   };
+
+  const shared = <Set<FileType>>[
+    {
+      FileType.zip,
+      FileType.docx,
+      FileType.xlsx,
+      FileType.pptx,
+      FileType.odt,
+      FileType.ods,
+      FileType.odp,
+    },
+    {FileType.webm, FileType.mkv},
+    {FileType.tiff, FileType.raw},
+    {FileType.mp3, FileType.flac},
+  ];
+
+  bool shareASignature(FileType one, FileType other) =>
+      shared.any((group) => group.contains(one) && group.contains(other));
 
   test('recognizes the first bytes of each type it names', () {
     for (final MapEntry(key: type, value: bytes) in samples.entries) {
@@ -87,6 +122,7 @@ void main() {
     for (final MapEntry(key: type, value: _) in samples.entries) {
       for (final MapEntry(key: other, value: bytes) in samples.entries) {
         if (other == type ||
+            shareASignature(type, other) ||
             const {FileType.text, FileType.csv}.contains(type)) {
           continue;
         }
@@ -104,6 +140,22 @@ void main() {
     expect(FileType.text.matches(Uint8List.fromList([0xC3, 0x28])), isFalse);
   });
 
+  test('names a sample for every type but binary', () {
+    expect(
+      FileType.values.where((type) => !samples.containsKey(type)),
+      [FileType.binary],
+    );
+  });
+
+  test('takes the new formats from their extensions', () {
+    expect(FileType.forName('clip.3gp', FileType.values), FileType.mp4);
+    expect(FileType.forName('IMG_0001.CR3', FileType.values), FileType.raw);
+    expect(FileType.forName('report.docx', FileType.values), FileType.docx);
+    expect(FileType.forName('sheet.ods', FileType.values), FileType.ods);
+    expect(FileType.forName('song.flac', FileType.values), FileType.flac);
+    expect(FileType.forName('film.mkv', FileType.values), FileType.mkv);
+  });
+
   test('takes the type from the extension among those accepted', () {
     const accepted = [FileType.png, FileType.jpeg, FileType.binary];
     expect(FileType.forName('Me.JPG', accepted), FileType.jpeg);
@@ -118,6 +170,11 @@ void main() {
     expect(FileType.pdf.isShownInline, isTrue);
     expect(FileType.text.isShownInline, isFalse);
     expect(FileType.binary.isShownInline, isFalse);
+    expect(FileType.raw.isShownInline, isFalse);
+    expect(FileType.avi.isShownInline, isFalse);
+    expect(FileType.docx.isShownInline, isFalse);
+    expect(FileType.mkv.isShownInline, isTrue);
+    expect(FileType.flac.isShownInline, isTrue);
     expect(FileType.binary.contentType, 'application/octet-stream');
   });
 }

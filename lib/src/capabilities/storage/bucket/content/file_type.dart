@@ -73,14 +73,31 @@ enum FileType {
   /// HEIC and HEIF, an ISO media file of an HEIF brand.
   heic('image/heic', ['heic', 'heif'], FileFamily.image),
 
-  /// MP4, an ISO media file of any other brand.
-  mp4('video/mp4', ['mp4', 'm4v'], FileFamily.video),
+  /// A raw photo, which a camera writes before any processing: a TIFF
+  /// (DNG, CR2, NEF, ARW, PEF, SRW), the TIFF of Olympus or Panasonic (ORF,
+  /// RW2), or an ISO media file of brand `crx` (CR3). A browser cannot show
+  /// it, so it is downloaded.
+  raw(
+    'application/octet-stream',
+    ['dng', 'cr2', 'cr3', 'nef', 'arw', 'orf', 'rw2', 'pef', 'srw'],
+    FileFamily.image,
+  ),
+
+  /// MP4, an ISO media file of any other brand, M4V and 3GP among them.
+  mp4('video/mp4', ['mp4', 'm4v', '3gp', '3g2'], FileFamily.video),
 
   /// QuickTime, an ISO media file of brand `qt`, or one of its first atoms.
   mov('video/quicktime', ['mov'], FileFamily.video),
 
   /// WebM, an EBML file.
   webm('video/webm', ['webm'], FileFamily.video),
+
+  /// Matroska, an EBML file, as WebM.
+  mkv('video/x-matroska', ['mkv'], FileFamily.video),
+
+  /// AVI, a RIFF container of type `AVI `, which a browser does not play,
+  /// so it is downloaded.
+  avi('video/x-msvideo', ['avi'], FileFamily.video),
 
   /// MP3, an ID3 tag or an MPEG frame.
   mp3('audio/mpeg', ['mp3'], FileFamily.audio),
@@ -94,8 +111,49 @@ enum FileType {
   /// Ogg, signature `OggS`.
   ogg('audio/ogg', ['ogg', 'oga', 'opus'], FileFamily.audio),
 
+  /// FLAC, signature `fLaC`, or the ID3 tag some encoders put first.
+  flac('audio/flac', ['flac'], FileFamily.audio),
+
   /// PDF, signature `%PDF-`.
   pdf('application/pdf', ['pdf'], FileFamily.document),
+
+  /// A Word document, a ZIP of the Office Open XML format.
+  docx(
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ['docx'],
+    FileFamily.document,
+  ),
+
+  /// An Excel workbook, a ZIP of the Office Open XML format.
+  xlsx(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ['xlsx'],
+    FileFamily.document,
+  ),
+
+  /// A PowerPoint presentation, a ZIP of the Office Open XML format.
+  pptx(
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ['pptx'],
+    FileFamily.document,
+  ),
+
+  /// An OpenDocument text, a ZIP whose first entry names it.
+  odt('application/vnd.oasis.opendocument.text', ['odt'], FileFamily.document),
+
+  /// An OpenDocument spreadsheet, a ZIP whose first entry names it.
+  ods(
+    'application/vnd.oasis.opendocument.spreadsheet',
+    ['ods'],
+    FileFamily.document,
+  ),
+
+  /// An OpenDocument presentation, a ZIP whose first entry names it.
+  odp(
+    'application/vnd.oasis.opendocument.presentation',
+    ['odp'],
+    FileFamily.document,
+  ),
 
   /// Plain text, UTF-8 without a NUL byte.
   text('text/plain; charset=utf-8', ['txt'], FileFamily.document),
@@ -125,9 +183,13 @@ enum FileType {
   /// it.
   ///
   /// Text is downloaded too: served inline, an old browser could guess it
-  /// is HTML, and an object store cannot add `X-Content-Type-Options`.
+  /// is HTML, and an object store cannot add `X-Content-Type-Options`. So
+  /// are a [raw] photo and an [avi], which a browser cannot show, and an
+  /// office document, which it cannot open.
   bool get isShownInline => switch (family) {
-    FileFamily.image || FileFamily.video || FileFamily.audio => true,
+    FileFamily.image ||
+    FileFamily.video ||
+    FileFamily.audio => this != raw && this != avi,
     FileFamily.document => this == pdf,
     FileFamily.archive || FileFamily.other => false,
   };
@@ -152,7 +214,9 @@ enum FileType {
   /// TypeScript server accepts the same files: only the first 12 bytes are
   /// read, except for [text] and [csv], whose every byte must be UTF-8
   /// without a NUL byte. An [mp4] is any ISO media file whose brand no
-  /// other type claims, and [binary] matches anything.
+  /// other type claims, an office document any ZIP, [mkv] the EBML file it
+  /// shares with [webm], [raw] a TIFF or a CR3, and [binary] matches
+  /// anything.
   ///
   /// ```dart
   /// FileType.png.matches(Uint8List.fromList([0xFF, 0xD8, 0xFF])); // false
