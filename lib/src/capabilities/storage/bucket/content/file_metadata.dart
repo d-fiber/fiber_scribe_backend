@@ -61,10 +61,11 @@ import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
 /// | RIFF | WAV, AVI | in place: `INFO`, `bext`, `iXML`, XMP and ID3 chunks become `JUNK` |
 /// | FLAC | FLAC | in place: comments and pictures become padding |
 /// | MPEG audio | MP3, AAC | copied without its ID3, APE and Lyrics3 tags |
+/// | Ogg | Vorbis, Opus, Theora, Speex | in place: comments cleared, each page sealed again |
 ///
 /// A format that addresses its own bytes by offsets is cleaned in place,
 /// each block keeping its length, so that it stays readable. A structure
-/// the kit does not know, a PDF, an office document or an Ogg, comes back
+/// the kit does not know, a PDF or an office document, comes back
 /// as it came, and so does text, which [carriesMetadata] skips.
 ///
 /// The walk runs in the kit ([stripMetadata]), in about 0.35 ms per MiB
