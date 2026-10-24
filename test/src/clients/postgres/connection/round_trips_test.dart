@@ -69,8 +69,8 @@ void main() {
   }
 
   test(
-    'a write, a raw read and an engine write in one transaction take six '
-    'round trips',
+    'a write, a raw read and an engine write in one transaction take '
+    'eight exchanges',
     () async {
       final exchanges = await exchangesOf(
         () => asCaller(
@@ -90,11 +90,12 @@ void main() {
       );
       expect(
         exchanges,
-        6,
+        8,
         reason:
             'BEGIN with the scope of alice and the savepoint of the write, '
             'the insert, the release with the scope of the system, the '
-            'read, the engine write, then COMMIT',
+            'description of the raw read, the read, the close of its '
+            'description, the engine write, then COMMIT',
       );
     },
   );

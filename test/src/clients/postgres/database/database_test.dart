@@ -76,6 +76,32 @@ void main() {
       expect(rows.single.get(const Column<String>('body')), 'hello');
     });
 
+    test(
+      'reads many rows of an enum created after the pool opened, as its '
+      'labels',
+      () async {
+        final type =
+            'scribe_test_mood_${DateTime.now().microsecondsSinceEpoch}';
+        await Postgres.unscopedSql(
+          _system,
+          "CREATE TYPE $type AS ENUM ('calm', 'busy')",
+        );
+        addTearDown(() => Postgres.unscopedSql(_system, 'DROP TYPE $type'));
+
+        final rows = await Postgres.unscopedSql(
+          _system,
+          "SELECT 'busy'::$type AS mood, n "
+          r'FROM generate_series(1, $1::int) AS n',
+          [1000],
+        );
+
+        expect(rows, hasLength(1000));
+        expect(rows.last.get(const Column<String>('mood')), 'busy');
+        expect(rows.last.get(const Column<int>('n')), 1000);
+      },
+      timeout: const Timeout(Duration(minutes: 1)),
+    );
+
     test('refuses to open a database that does not answer', () async {
       await expectLater(
         Postgres.open(

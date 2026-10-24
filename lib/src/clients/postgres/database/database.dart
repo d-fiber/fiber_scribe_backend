@@ -268,8 +268,10 @@ abstract final class Postgres {
   /// another one ([ZoneTransaction.statement]).
   ///
   /// [trusted] is false for raw SQL, which may change the settings itself,
-  /// so that the next statement sets its scope again. [types] gives the
-  /// type of a parameter by its number, the type Postgres infers past it.
+  /// so that the next statement sets its scope again, and whose columns
+  /// may be of any type, so that it is described before it runs
+  /// (`PostgresPoolHandle.execute`). [types] gives the type of a parameter
+  /// by its number, the type Postgres infers past it.
   @internal
   static Future<PostgresAnswer> execute(
     String sql,
@@ -283,7 +285,12 @@ abstract final class Postgres {
     if (transaction != null) {
       return transaction.statement(
         scope.settings,
-        (session) => session.execute(sql, parameters: parameters, types: types),
+        (session) => session.execute(
+          sql,
+          parameters: parameters,
+          types: types,
+          describe: !trusted,
+        ),
         trusted: trusted,
       );
     }
@@ -665,6 +672,13 @@ abstract final class Postgres {
   /// in [parameters], never in [sql]. A statement that is not a `SELECT`
   /// wakes the delivery of the reactions once it commits, since it may
   /// have changed a table they watch.
+  ///
+  /// Its columns may be of any type, an enum or a composite a migration
+  /// created, so the statement is described before it runs, one round trip
+  /// more: the driver then learns each type before the rows arrive, where
+  /// a type it does not know would otherwise hang the connection. The label
+  /// of an enum reads as a [String]; a type the binding does not read comes
+  /// back as a `PostgresUndecoded`.
   static Future<List<Row>> unscopedSql(
     System system,
     String sql, [

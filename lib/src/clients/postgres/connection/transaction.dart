@@ -591,6 +591,7 @@ final class _FrameSession implements DatabaseSession {
     List<Object?> parameters = const [],
     List<int> types = const [],
     bool simple = false,
+    bool describe = false,
     Duration? timeout,
   }) => _transaction.statement(
     null,
@@ -599,6 +600,7 @@ final class _FrameSession implements DatabaseSession {
       parameters: parameters,
       types: types,
       simple: simple,
+      describe: describe,
       timeout: timeout,
     ),
     trusted: false,
@@ -619,12 +621,14 @@ final class _LeaseSession implements DatabaseSession {
     List<Object?> parameters = const [],
     List<int> types = const [],
     bool simple = false,
+    bool describe = false,
     Duration? timeout,
   }) => _lease.execute(
     sql,
     parameters: parameters,
     types: types,
     simple: simple,
+    describe: describe,
     timeout: timeout,
   );
 }
