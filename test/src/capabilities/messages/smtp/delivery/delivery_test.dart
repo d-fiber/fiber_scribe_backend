@@ -121,6 +121,48 @@ void main() {
     ]);
   });
 
+  test(
+    'refuses the whole email once when the message is refused and an address comes twice',
+    () async {
+      final heard = <DeliveryOutcome>[];
+      final mailer = FailingMailer(const MailRefused('554 message refused'));
+      await Delivery(
+        mailer,
+        from: h.sender,
+        observers: [(outcome) async => heard.add(outcome)],
+      ).deliver(
+        Email(to: [h.ada], cc: [h.ada], subject: 'Hello', text: 'Hi Ada'),
+      );
+      expect(mailer.attempts, 1, reason: 'a refused message is not resent');
+      expect(heard, hasLength(1));
+      final refused = heard.single as DeliveryRefused;
+      expect(refused.email.recipients, [h.ada, h.ada]);
+    },
+  );
+
+  test(
+    'sends again to the others when the refused address also comes twice',
+    () async {
+      final bob = MailAddress('bob@example.com');
+      final heard = <DeliveryOutcome>[];
+      final mailer = _RefusingOnce(
+        MailRefused('550 5.1.1 [redacted] unknown', recipients: [bob, bob]),
+      );
+      await Delivery(
+        mailer,
+        from: h.sender,
+        observers: [(outcome) async => heard.add(outcome)],
+      ).deliver(
+        Email(to: [h.ada, bob], cc: [bob], subject: 'Hello', text: 'Hi'),
+      );
+      expect(mailer.sent.single.recipients, [h.ada]);
+      expect(heard.map((outcome) => outcome.runtimeType), [
+        DeliveryRefused,
+        DeliverySent,
+      ]);
+    },
+  );
+
   test('logs a refusal for good by its count, never an address', () async {
     final email = h.hello.render('Ada', to: h.ada);
     await const DeliveryLog().heard(
@@ -130,4 +172,26 @@ void main() {
     expect(h.messages, ['email refused for good, not tried again']);
     expect('${h.log.entries}', isNot(contains('ada@')));
   });
+}
+
+final class _RefusingOnce implements Mailer {
+  _RefusingOnce(this.refusal);
+
+  final MailRefused refusal;
+
+  final List<Email> sent = [];
+
+  var _refused = false;
+
+  @override
+  Future<void> send(Email email) async {
+    if (!_refused) {
+      _refused = true;
+      throw refusal;
+    }
+    sent.add(email);
+  }
+
+  @override
+  Future<void> close() async {}
 }

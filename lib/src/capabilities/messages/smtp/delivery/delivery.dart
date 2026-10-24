@@ -144,22 +144,22 @@ final class Delivery {
   /// A refusal that names some of the recipients only is told for them,
   /// and [email] goes again to the others: an address that does not exist
   /// does not cost the email to the rest. A refusal that names none of
-  /// them is one of the whole email, so each round drops at least one
-  /// recipient and the rounds end.
+  /// them, or all of them, is one of the whole email, so each round drops
+  /// at least one recipient and the rounds end. The recipients are
+  /// compared as a set: an address named both in `to` and in `cc` is one
+  /// recipient, and a refusal of the message itself stays a refusal of the
+  /// whole email.
   Future<void> _send(Email email) async {
     try {
       await _mailer.send(email);
     } on MailRefused catch (refusal) {
-      final refused = refusal.recipients.toSet();
-      final rest = {
-        for (final address in email.recipients)
-          if (!refused.contains(address)) address,
-      };
-      if (rest.isEmpty || rest.length == email.recipients.length) {
+      final recipients = email.recipients.toSet();
+      final refused = refusal.recipients.toSet().intersection(recipients);
+      if (refused.isEmpty || refused.length == recipients.length) {
         return _tell(DeliveryRefused(email, refusal));
       }
       await _tell(DeliveryRefused(email.onlyFor(refused), refusal));
-      return _send(email.onlyFor(rest));
+      return _send(email.onlyFor(recipients.difference(refused)));
     } on MailUnavailable catch (failure) {
       await _tell(DeliveryFailed(email, failure));
       rethrow;
