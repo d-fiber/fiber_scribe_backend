@@ -64,7 +64,7 @@ void main() {
     expect(Migrations.own, ['auth', 'mail', 'queue']);
   });
 
-  test('registers the six tables of auth once, without a migration', () {
+  test('registers the nine tables of auth once, without a migration', () {
     AuthCapability.registerTables();
     AuthCapability.registerTables();
 
@@ -77,6 +77,9 @@ void main() {
       '__account_devices__',
       '__sessions__',
       '__pending_tokens__',
+      '__account_totp__',
+      '__recovery_codes__',
+      '__passkeys__',
     ]);
   });
 }

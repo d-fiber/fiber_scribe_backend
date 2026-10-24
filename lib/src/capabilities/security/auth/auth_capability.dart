@@ -162,12 +162,15 @@ abstract final class AuthCapability {
     _log.info('opened', fields: {'roles': byName.keys.toList()});
   }
 
-  /// Registers the tables of the accounts, `__accounts__` and the tables beside it, under the owner `auth`, once.
+  /// Registers the nine tables of the accounts, `__accounts__` and the
+  /// tables beside it, under the owner `auth`, once.
   ///
   /// The tables are no migration: `DatabaseCapability.migrate` creates
   /// them at each start, before the migrations of the project, with
-  /// statements of the kit that leave a database holding them as it is. The tables that
-  /// follow are compared with the database once created.
+  /// statements of the kit that leave a database holding them as it is.
+  /// Every one of them is then compared with the database, the second
+  /// factors and the passkeys included, so a table that drifted from its
+  /// declaration stops the start instead of failing a sign-in later.
   /// The opening of this capability calls it, and so does the database
   /// program of `scribe_cli`. A second call does nothing.
   ///
@@ -183,6 +186,9 @@ abstract final class AuthCapability {
       deviceTable.schema,
       sessionTable.schema,
       pendingTokenTable.schema,
+      accountTotpTable.schema,
+      recoveryCodeTable.schema,
+      passkeyTable.schema,
     ],
   );
 
