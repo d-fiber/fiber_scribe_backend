@@ -441,21 +441,19 @@ void main() {
   );
 
   test(
-    'logs a fault in the settling of a job and leaves it to the broker',
+    'buries a job out of attempts whose error cannot be printed',
     () async {
-      final log = LogRecorder();
-      Logger.configure(sink: log.call);
-      addTearDown(Logger.reset);
-      final queue = QueueClientBuilder<Note>('faulty-settles')
+      final queue = QueueClientBuilder<Note>('unprintable-errors')
         ..handle((message) async => throw const _Unprintable())
         ..retries(0);
       await open([queue]);
       await queue.push(const Note('stuck'));
       expect(await QueueCapability.drain(), 1);
-      expect(broker.bodies('faulty-settles'), hasLength(1));
+      expect(broker.bodies('unprintable-errors'), isEmpty);
       expect(
-        log.entries.map((entry) => entry['message']),
-        contains('queue work failed, its messages are left to the broker'),
+        broker.bodies('unprintable-errors-dead'),
+        hasLength(1),
+        reason: 'the job was left to come back without end',
       );
     },
   );

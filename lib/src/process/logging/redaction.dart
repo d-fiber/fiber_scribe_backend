@@ -126,6 +126,27 @@ abstract final class Redaction {
     final List<Object?> list => list.map(_redactValue).toList(),
     final String text => redactText(text),
     null || num() || bool() => value,
-    _ => redactText('$value'),
+    _ => redactText(textOf(value)),
   };
+
+  /// The text of [value], or its type when its `toString` throws.
+  ///
+  /// A log line renders errors, traces and field values of any type,
+  /// often thrown or built by code of the project. A `toString` that throws
+  /// would make the logger throw in turn, in the middle of a catch block:
+  /// the line is lost, and what was handling the failure, a queue that
+  /// buries a job out of attempts for one, fails with it and starts again
+  /// without end. The type keeps the line useful and readable.
+  ///
+  /// ```dart
+  /// Redaction.textOf(StateError('closed')); // Bad state: closed
+  /// Redaction.textOf(unprintable); // Unprintable (its toString threw)
+  /// ```
+  static String textOf(Object value) {
+    try {
+      return value.toString();
+    } on Object {
+      return '${value.runtimeType} (its toString threw)';
+    }
+  }
 }

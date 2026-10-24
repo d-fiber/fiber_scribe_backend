@@ -40,6 +40,20 @@ final class _Target {
   String toString() => 'https://hooks.example/cb?token=abc123&page=2';
 }
 
+final class _Unprintable implements Exception {
+  const _Unprintable();
+
+  @override
+  String toString() => throw StateError('no text for this error');
+}
+
+final class _UnprintableTrace implements StackTrace {
+  const _UnprintableTrace();
+
+  @override
+  String toString() => throw StateError('no text for this trace');
+}
+
 void main() {
   late List<String> lines;
 
@@ -88,6 +102,33 @@ void main() {
     final entry = jsonDecode(lines.last) as Map<String, Object?>;
     expect((entry['count'], entry['ok']), (2, true));
   });
+
+  test(
+    'writes the type of an error, a trace or a field whose text throws',
+    () {
+      for (final format in LogFormat.values) {
+        lines.clear();
+        Logger.configure(format: format);
+
+        const Logger('test:log').error(
+          'job failed',
+          fields: {
+            'value': const _Unprintable(),
+            'nested': {
+              2: [const _Unprintable()],
+            },
+          },
+          error: const _Unprintable(),
+          stackTrace: const _UnprintableTrace(),
+        );
+
+        final line = lines.single;
+        expect(line, contains('_Unprintable'), reason: '$format');
+        expect(line, contains('_UnprintableTrace'), reason: '$format');
+        expect(line, isNot(contains('no text')), reason: '$format');
+      }
+    },
+  );
 
   test('writes text lines when LOG_FORMAT is text, in any case', () {
     Logger.configureFrom(Environment({'LOG_FORMAT': 'Text'}));

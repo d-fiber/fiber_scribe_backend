@@ -243,7 +243,9 @@ final class Logger {
   /// hold what the logger wrote: a field that takes one of these names is written as
   /// `field_<name>`. Fields are masked by [Redaction.redact], and the text of
   /// [error] by [Redaction.redactText], since an error often quotes the URL
-  /// or the header it failed on.
+  /// or the header it failed on. An error, a trace or a field value whose
+  /// `toString` throws is written as its type, by [Redaction.textOf], so a
+  /// line never throws whatever the caller hands it.
   ///
   /// ```dart
   /// log.log(LogLevel.info, 'retried', fields: {'request_id': 'x'});
@@ -271,8 +273,10 @@ final class Logger {
     for (final MapEntry(:key, :value) in Redaction.redact(fields).entries) {
       entry[_fieldKey(key, entry)] = value;
     }
-    if (error != null) entry['error'] = Redaction.redactText('$error');
-    if (stackTrace != null) entry['stack_trace'] = '$stackTrace';
+    if (error != null) {
+      entry['error'] = Redaction.redactText(Redaction.textOf(error));
+    }
+    if (stackTrace != null) entry['stack_trace'] = Redaction.textOf(stackTrace);
     _sink(_format.render(entry));
   }
 
