@@ -101,8 +101,13 @@ final class Backoff {
   /// Jobs that fail together, on a provider that went down for all of them,
   /// would otherwise all come back at the same instant and fail together
   /// again.
+  ///
+  /// The part is drawn as a fraction of the wait, so a wait of any length,
+  /// a year included, spreads the same: [Random.nextInt] takes a bound of
+  /// at most 2^32, which half of a wait over about 99 days passes.
   Duration spreadAfter(int failures) {
     final wait = after(failures).inMilliseconds;
-    return Duration(milliseconds: wait - _random.nextInt(wait ~/ 2 + 1));
+    final spread = (_random.nextDouble() * (wait ~/ 2 + 1)).floor();
+    return Duration(milliseconds: wait - spread);
   }
 }
