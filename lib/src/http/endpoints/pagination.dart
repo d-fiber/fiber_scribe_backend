@@ -35,8 +35,8 @@ part of '../runtime.dart';
 /// A list that grows cannot be sent whole, and a page by offset repeats or
 /// skips rows when rows are added meanwhile. A [Pagination] route reads
 /// its page by cursor: scribe reads `?after=` and `?size=` before [call]
-/// runs, refuses with a 400 a size outside 1 to [maxSize] or a cursor too
-/// long to be one of ours, and hands the checked [CursorRequest] in
+/// runs, refuses with a 400 a size outside 1 to [maxSize], a cursor too
+/// long to be one of ours or a query that is not UTF-8 once decoded, and hands the checked [CursorRequest] in
 /// [PaginationContext.page]. [call] returns the page, typically from
 /// `pageAfter` of a table query, and scribe writes it as JSON:
 ///
@@ -82,7 +82,7 @@ abstract class Pagination<T> extends Endpoint<void> {
   @override
   Future<Result> _run(RequestContext context) async {
     final request = CursorRequest.fromQuery(
-      context.request.uri.queryParameters,
+      _queryOf(context.request),
       defaultSize: defaultSize,
       maxSize: maxSize,
     );

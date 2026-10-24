@@ -181,11 +181,14 @@ This can happen if $R was not provided to the request context:
   /// The value of the query parameter [name], decoded, or null when the
   /// query has none.
   ///
+  /// Throws a [Refusal.invalid], a 400, when the query does not decode as
+  /// UTF-8, such as `?sort=%ff` ([_queryOf]).
+  ///
   /// ```dart
   /// // GET /todos?sort=title
   /// context.query('sort'); // title
   /// ```
-  String? query(String name) => request.uri.queryParameters[name];
+  String? query(String name) => _queryOf(request)[name];
 
   /// The proof that this request comes from an account of [role], which
   /// reads and writes past the owner filter of a table.
@@ -244,5 +247,26 @@ This can happen if $R was not provided to the request context:
   Map<String, String> get mountedParams {
     final params = _state.mountedParams;
     return params.isEmpty ? _emptyParams : UnmodifiableMapView(params);
+  }
+}
+
+/// The query parameters of [request], decoded.
+///
+/// The query is the client's own text, and `%ff` in it is no character
+/// once decoded: [Uri.queryParameters] then throws a [FormatException],
+/// which would answer 500 and write an error to the log for what is a
+/// mistake of the client. It answers 400 instead.
+///
+/// Throws a [Refusal.invalid] when the query does not decode as UTF-8.
+///
+/// ```dart
+/// // GET /todos?sort=%ff
+/// _queryOf(request); // throws a 400
+/// ```
+Map<String, String> _queryOf(Request request) {
+  try {
+    return request.uri.queryParameters;
+  } on FormatException {
+    throw const Refusal.invalid('The query is not UTF-8 once decoded.');
   }
 }

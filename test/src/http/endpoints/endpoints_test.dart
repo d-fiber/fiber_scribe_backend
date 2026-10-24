@@ -126,6 +126,11 @@ final class _ReadsJson extends Post<void> {
 String _members(int count) =>
     '{${[for (var index = 0; index < count; index++) '"k$index":0'].join(',')}}';
 
+final class _Sort extends Get<void> {
+  @override
+  Result call(RequestContext<void> context) => Ok(context.query('sort'));
+}
+
 final class _ProvidedBody extends Post<String> {
   @override
   Result call(RequestContext<String> context) {
@@ -417,6 +422,28 @@ void main() {
 
       expect(reply.status, 400);
       expect(reply.body, contains('size must be 1 to 3'));
+    });
+
+    test('refuses with a 400 a query that is not UTF-8 once decoded', () async {
+      final page = await send(_letters(), 'GET', '/letters?size=1&after=%ff');
+      final query = await send(
+        Endpoints([_Sort()]).call,
+        'GET',
+        '/?sort=%c3%28',
+      );
+      final read = await send(
+        Endpoints([_Sort()]).call,
+        'GET',
+        '/?sort=%C3%A9',
+      );
+
+      expect(page.status, 400);
+      expect((jsonDecode(page.body) as Map)['error'], {
+        'kind': 'invalid',
+        'message': 'The query is not UTF-8 once decoded.',
+      });
+      expect(query.status, 400);
+      expect(read.body, 'é');
     });
 
     test('refuses a size that is not a number, and other methods', () async {
