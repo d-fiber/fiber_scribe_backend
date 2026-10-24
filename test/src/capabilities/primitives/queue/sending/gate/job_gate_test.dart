@@ -219,6 +219,21 @@ void main() {
     },
   );
 
+  test(
+    'refuses a key holding a NUL character, in a transaction or not',
+    () async {
+      final queue = notes('nul-keys')
+        ..unique((job) => job.text, within: const Duration(seconds: 1));
+      await open(queue);
+      expect(() => queue.push(const Note('a\u0000b')), throwsArgumentError);
+      await expectLater(
+        Postgres.transaction(() => queue.push(const Note('a\u0000b'))),
+        throwsArgumentError,
+      );
+      expect(broker.bodies('nul-keys'), isEmpty);
+    },
+  );
+
   test('writes a gate as JSON and reads it back', () {
     for (final gate in [
       const UniqueGate('account 1', Duration(minutes: 5)),

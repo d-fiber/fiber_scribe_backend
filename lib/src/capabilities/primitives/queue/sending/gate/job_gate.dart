@@ -104,10 +104,23 @@ sealed class JobGate {
     Departure departure,
   );
 
-  /// The [key] given, once checked to be 1 to [maxKeyLength] characters.
+  /// The [key] given, once checked to be 1 to [maxKeyLength] characters
+  /// without a NUL character.
   ///
-  /// Throws an [ArgumentError] when [key] is empty or longer than
-  /// [maxKeyLength].
+  /// Postgres holds no NUL character, neither in the `jsonb` gate of an
+  /// outbox row nor in the `debounce_key` of a delayed job: a key with one
+  /// would fail inside the database with an error naming neither the key
+  /// nor the queue, in a transaction and for every debounce, while the
+  /// same push outside a transaction would pass. It is refused here, the
+  /// same way on every path.
+  ///
+  /// Throws an [ArgumentError] when [key] is empty, longer than
+  /// [maxKeyLength], or holds U+0000.
+  ///
+  /// ```dart
+  /// JobGate.checked('account 7'); // 'account 7'
+  /// JobGate.checked('a\u0000b'); // throws an ArgumentError
+  /// ```
   static String checked(String key) {
     if (key.isEmpty || key.length > maxKeyLength) {
       throw ArgumentError.value(
@@ -115,6 +128,9 @@ sealed class JobGate {
         'key',
         'must be 1 to $maxKeyLength characters',
       );
+    }
+    if (key.contains('\u0000')) {
+      throw ArgumentError.value(key, 'key', 'holds a NUL character');
     }
     return key;
   }
