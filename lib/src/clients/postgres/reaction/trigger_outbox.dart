@@ -141,20 +141,31 @@ abstract final class TriggerOutbox {
 
   /// Gives every failed change its attempts again, due now, and answers
   /// how many.
-  static Future<int> retryFailed() async => (await Postgres.internalSql(
-    'UPDATE $table SET failed_at = NULL, attempts = 0, '
-    'next_attempt_at = now(), claimed_until = NULL '
-    'WHERE failed_at IS NOT NULL RETURNING id',
-  )).length;
+  ///
+  /// The count is made by Postgres, so that a million failed changes
+  /// answer one row rather than a million identifiers.
+  static Future<int> retryFailed() async => _count(
+    await Postgres.internalSql(
+      'WITH retried AS (UPDATE $table SET failed_at = NULL, attempts = 0, '
+      'next_attempt_at = now(), claimed_until = NULL '
+      'WHERE failed_at IS NOT NULL RETURNING 1) '
+      'SELECT count(*)::int AS n FROM retried',
+    ),
+  );
 
   /// Deletes every change whose reaction key is none of [keys], those no
   /// release reacts to any more, and answers how many.
-  static Future<int> deleteUnwatched(List<ReactionKey> keys) async =>
-      (await Postgres.internalSql(
-        "DELETE FROM $table WHERE table_name || ':' || operation "
-        r'<> ALL($1::text[]) RETURNING id',
-        [_texts(keys)],
-      )).length;
+  static Future<int> deleteUnwatched(List<ReactionKey> keys) async => _count(
+    await Postgres.internalSql(
+      "WITH deleted AS (DELETE FROM $table WHERE table_name || ':' || "
+      r'operation <> ALL($1::text[]) RETURNING 1) '
+      'SELECT count(*)::int AS n FROM deleted',
+      [_texts(keys)],
+    ),
+  );
+
+  /// The count `n` that the single row of [rows] holds.
+  static int _count(List<Row> rows) => rows.single.get(const Column<int>('n'));
 
   /// The text of each of [keys], the array the statements compare with.
   static List<String> _texts(List<ReactionKey> keys) => [
