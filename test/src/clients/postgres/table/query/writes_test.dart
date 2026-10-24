@@ -370,5 +370,33 @@ void main() {
         });
       },
     );
+
+    test(
+      'refuses as invalid an upsert of a list that holds one key twice, and '
+      'leaves the transaction usable',
+      () async {
+        final first = ok(await noteTable.insert(noteDraft('first')));
+        final twice = [
+          NoteDraft(id: first.id, body: 'once'),
+          NoteDraft(id: first.id, body: 'twice'),
+        ];
+        expect(
+          refusalKind(await noteTable.upsertAll(twice)),
+          RefusalKind.invalid,
+          reason: 'outside a transaction',
+        );
+        final inside = await Database.transaction(() async {
+          final refused = refusalKind(await noteTable.upsertAll(twice));
+          ok(await noteTable.insert(noteDraft('after')));
+          return refused;
+        });
+        expect(inside, RefusalKind.invalid, reason: 'inside a transaction');
+        expect(
+          {for (final note in await noteTable.all.get()) note.body},
+          {'first', 'after'},
+          reason: 'the refused upsert wrote nothing, the next write committed',
+        );
+      },
+    );
   });
 }

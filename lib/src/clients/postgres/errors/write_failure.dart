@@ -59,12 +59,19 @@ const Logger _log = Logger('database');
 /// | `23xxx`, a constraint | `conflict`, the constraint logged |
 /// | `22003`, a number out of range | `invalid` |
 /// | another `22xxx`, a value its column cannot read | `invalid`, the code logged |
+/// | `21000`, one row written twice by one statement | `invalid` |
 /// | `42501`, refused by row-level security | `denied`, logged |
 /// | `57014`, a statement past its timeout, a database out of reach | `unavailable`, logged |
 ///
 /// Any other server error is thrown on. A [Refusal] that [capture]'s write
 /// throws, such as the one of a condition holding NUL, is answered as
 /// it is.
+///
+/// `21000` comes from a list of rows that holds one key twice, which an
+/// upsert cannot replace twice in one statement: the list is the caller's,
+/// so the refusal is too. The statements of a table read no subquery that
+/// could answer more than one row where one is expected, the other cause of
+/// the code.
 ///
 /// A value of class `22` comes from the caller far more often than from
 /// the code: NUL in a text, which no text or `jsonb` column stores
@@ -115,6 +122,11 @@ abstract final class WriteFailure {
           Refusal.invalid('a value falls outside the range of its column'),
         );
       }
+      if (state == SqlState.cardinalityViolation) {
+        return const Rejected(
+          Refusal.invalid('the same row is written twice in one write'),
+        );
+      }
       if (state.isDataException) {
         _log.warning(
           'write refused for a value its column cannot read',
@@ -145,12 +157,13 @@ abstract final class WriteFailure {
   }
 
   /// Whether [capture] answers [error] as a refusal, rather than throwing
-  /// it on: a constraint, a value its column cannot read, or row-level
-  /// security.
+  /// it on: a constraint, a value its column cannot read, a row written
+  /// twice, or row-level security.
   static bool _refuses(PostgresServerError error) {
     final state = SqlState.of(error);
     return state.isIntegrityViolation ||
         state.isDataException ||
+        state == SqlState.cardinalityViolation ||
         state == SqlState.insufficientPrivilege;
   }
 
