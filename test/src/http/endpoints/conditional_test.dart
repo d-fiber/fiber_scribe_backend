@@ -51,6 +51,16 @@ final class _Add extends Post<void> {
       const Ok({'added': true});
 }
 
+final class _Signed extends Get<void> {
+  @override
+  Result<Map<String, Object?>> call(RequestContext<void> context) => const Ok(
+    {'signed': true},
+    headers: {
+      'set-cookie': ['session=a; HttpOnly', 'theme=dark'],
+    },
+  );
+}
+
 void main() {
   test('tags a JSON read, and answers 304 to a client that holds it', () async {
     final route = _Count();
@@ -85,5 +95,12 @@ void main() {
 
     expect(text.headers['etag'], isNull);
     expect(added.headers['etag'], isNull);
+  });
+
+  test('keeps each Set-Cookie of a tagged read apart', () async {
+    final reply = await send(Endpoints([_Signed()]).call, 'GET', '/');
+
+    expect(reply.headers['etag'], isNotNull);
+    expect(reply.cookies, ['session=a; HttpOnly', 'theme=dark']);
   });
 }

@@ -65,6 +65,33 @@ final class _Uploads extends Post<void> {
   }
 }
 
+final class _SignIn extends Post<void> {
+  @override
+  Result<String> call(RequestContext<void> context) => const Ok(
+    'signed in',
+    headers: {
+      'set-cookie': ['session=a; HttpOnly', 'theme=dark'],
+      'link': ['</a>; rel=next', '</b>; rel=prev'],
+    },
+  );
+}
+
+final class _Feed extends Post<void> {
+  _Feed(this.rest);
+
+  final Completer<void> rest;
+
+  int runs = 0;
+
+  @override
+  Result<String> call(RequestContext<void> context) {
+    runs++;
+    final events = StreamController<List<int>>()..add('first'.codeUnits);
+    rest.future.then((_) => events.close());
+    return Response.stream(body: events.stream);
+  }
+}
+
 String _withPrefix(String prefix) {
   final url = Uri.parse(
     Platform.environment['VALKEY_TEST_URL'] ??
@@ -216,5 +243,65 @@ void main() {
 
     expect(route.runs, 2);
     expect(long.status, 400);
+  });
+
+  test('keeps each Set-Cookie of the first answer apart, and replays the '
+      'other repeated headers', () async {
+    final key = _newKey();
+    Future<Reply> signIn() => send(
+      const Pipeline()
+          .addMiddleware(requestScope())
+          .addHandler(Endpoints([_SignIn()]).call),
+      'POST',
+      '/',
+      headers: {'idempotency-key': key},
+    );
+
+    final first = await signIn();
+    final again = await signIn();
+
+    expect(first.cookies, ['session=a; HttpOnly', 'theme=dark']);
+    expect(again.headers['idempotent-replayed'], 'true');
+    expect(again.cookies, isEmpty);
+    expect(again.headers['link'], '</a>; rel=next,</b>; rel=prev');
+  });
+
+  test('sends a streamed answer as it comes, without gathering it, and runs '
+      'it again for the next send', () async {
+    final rest = Completer<void>();
+    final route = _Feed(rest);
+    final key = _newKey();
+    final server = await serve(
+      const Pipeline()
+          .addMiddleware(requestScope())
+          .addHandler(Endpoints([route]).call),
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(() => server.close(force: true));
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+
+    final request = await client.post('127.0.0.1', server.port, '/');
+    request.headers.set('idempotency-key', key);
+    final response = await request.close().timeout(const Duration(seconds: 5));
+    final chunks = StreamIterator(response);
+    final first = await chunks.moveNext().timeout(const Duration(seconds: 5));
+    final chunk = String.fromCharCodes(chunks.current);
+    rest.complete();
+    await chunks.cancel();
+    final again = await send(
+      const Pipeline()
+          .addMiddleware(requestScope())
+          .addHandler(Endpoints([route]).call),
+      'POST',
+      '/',
+      headers: {'idempotency-key': key},
+    );
+
+    expect(first, isTrue);
+    expect(chunk, 'first');
+    expect(again.headers['idempotent-replayed'], isNull);
+    expect(route.runs, 2);
   });
 }

@@ -155,7 +155,8 @@ final class Endpoints {
   /// events, is never read to the end to be hashed. The tag is the SHA-256
   /// of the bytes, so two instances give the same. The chunks are gathered
   /// without a copy of each ([BytesBuilder] with `copy: false`), which
-  /// costs a sixtieth of a list of integers grown chunk by chunk.
+  /// costs a sixtieth of a list of integers grown chunk by chunk. Each
+  /// header keeps all its values, so two `Set-Cookie` stay two cookies.
   static Future<Response> _conditional(
     RequestContext context,
     Response response,
@@ -180,7 +181,7 @@ final class Endpoints {
     }
     return Response.bytes(
       body: bytes,
-      headers: {...response.headers, 'etag': tag},
+      headers: <String, Object>{...response._headers, 'etag': tag},
     );
   }
 

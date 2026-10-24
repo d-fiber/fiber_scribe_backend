@@ -45,8 +45,9 @@ const methodNotAllowedBody =
 
 /// What a client received from a server started by [send].
 final class Reply {
-  /// The reply with [status], [headers] and [body].
-  const Reply(this.status, this.headers, this.body);
+  /// The reply with [status], [headers] and [body], and the [cookies] its
+  /// `Set-Cookie` headers set, one per header.
+  const Reply(this.status, this.headers, this.body, [this.cookies = const []]);
 
   /// The status code of the response.
   final int status;
@@ -57,6 +58,10 @@ final class Reply {
 
   /// The body of the response, decoded as UTF-8.
   final String body;
+
+  /// The value of each `Set-Cookie` header of the response, in order, kept
+  /// apart since a cookie cannot be joined to another by a comma.
+  final List<String> cookies;
 }
 
 /// Serves [handler] on a free loopback port, sends it one [method] request
@@ -101,7 +106,12 @@ Future<Reply> send(
     response.headers.forEach(
       (name, values) => received[name] = values.join(','),
     );
-    return Reply(response.statusCode, received, text);
+    return Reply(
+      response.statusCode,
+      received,
+      text,
+      response.headers[HttpHeaders.setCookieHeader] ?? const [],
+    );
   } finally {
     client.close(force: true);
     await server.close(force: true);

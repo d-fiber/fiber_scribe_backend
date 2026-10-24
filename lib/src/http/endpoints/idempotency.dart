@@ -48,8 +48,9 @@ part of '../runtime.dart';
 ///
 /// A write is under way while the route runs, for at most five minutes,
 /// then remembered for a day with its answer,
-/// or forgotten when the route answered 500 or more, or an answer over
-/// [maxStoredBytes], so the next send runs it. A second send while the
+/// or forgotten when the route answered 500 or more, an answer over
+/// [maxStoredBytes], or a stream, which is sent as it comes, so the next
+/// send runs it. A second send while the
 /// first runs gets a 409, and so does a key reused with another body,
 /// whatever its type: the body is read whole, within the bound of the
 /// route, and hashed as it came, then handed to the route, which runs in
@@ -176,11 +177,15 @@ final class _IdempotencyLedger {
           'This Idempotency-Key was sent with another body.',
         );
       case IdempotencyReplay(:final status, :final headers, :final answer):
+        final replayed = <String, List<String>>{};
+        for (final (name, value) in headers) {
+          (replayed[name] ??= []).add(value);
+        }
         return Response.bytes(
           statusCode: status,
           body: answer,
-          headers: {
-            for (final (name, value) in headers) name: value,
+          headers: <String, Object>{
+            ...replayed,
             'idempotent-replayed': 'true',
           },
         );
@@ -199,34 +204,42 @@ final class _IdempotencyLedger {
     return _settle(response);
   }
 
-  /// [response], remembered when it is below 500 and at most
-  /// [maxStoredBytes], forgotten otherwise.
+  /// [response], remembered when it is below 500 and its body, known
+  /// before it is read, is at most [maxStoredBytes], forgotten otherwise.
+  ///
+  /// A body whose length is not known is a stream the route writes as it
+  /// goes, server-sent events or an export say, which may be large or
+  /// never end: gathering it to keep it would hold all of it in memory
+  /// before the client got its first byte, so it is sent as it comes and
+  /// the next send runs the route again, as for an answer too large.
+  /// Every header keeps all its values, so two `Set-Cookie` stay two
+  /// cookies; none of them is kept for a replay.
   Future<Response> _settle(Response response) async {
-    if (response.statusCode >= 500) {
+    final length = response._body.contentLength;
+    if (response.statusCode >= 500 ||
+        length == null ||
+        length > maxStoredBytes) {
       await _keys.forget(key);
       return response;
     }
     final builder = BytesBuilder(copy: false);
     await response.bytes().forEach(builder.add);
     final bytes = builder.takeBytes();
-    if (bytes.length > maxStoredBytes) {
-      await _keys.forget(key);
-    } else {
-      await _keys.settle(
-        key,
-        fingerprint,
-        status: response.statusCode,
-        headers: [
-          for (final MapEntry(:key, :value) in response.headers.entries)
-            if (key.toLowerCase() != 'set-cookie') (key, value),
-        ],
-        answer: bytes,
-      );
-    }
+    await _keys.settle(
+      key,
+      fingerprint,
+      status: response.statusCode,
+      headers: [
+        for (final MapEntry(:key, :value) in response._headers.entries)
+          if (key.toLowerCase() != 'set-cookie')
+            for (final each in value) (key, each),
+      ],
+      answer: bytes,
+    );
     return Response.bytes(
       statusCode: response.statusCode,
       body: bytes,
-      headers: response.headers,
+      headers: response._headers,
     );
   }
 }
