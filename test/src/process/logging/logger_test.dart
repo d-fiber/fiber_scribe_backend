@@ -33,6 +33,13 @@ import 'package:scribe/process.dart';
 import 'package:scribe/types.dart';
 import 'package:test/test.dart';
 
+final class _Target {
+  const _Target();
+
+  @override
+  String toString() => 'https://hooks.example/cb?token=abc123&page=2';
+}
+
 void main() {
   late List<String> lines;
 
@@ -51,6 +58,35 @@ void main() {
     expect(entry['scope'], 'test:log');
     expect(entry['message'], 'hello');
     expect(entry['count'], 2);
+  });
+
+  test('masks the secrets a value that JSON cannot hold quotes in its '
+      'text', () {
+    for (final format in LogFormat.values) {
+      lines.clear();
+      Logger.configure(format: format);
+
+      const Logger('test:log').warning(
+        'call failed',
+        fields: {
+          'url': Uri.parse('postgres://app:hunter2@db/x'),
+          'targets': {const _Target()},
+          'by_id': {1: 'Bearer abc123'},
+          'count': 2,
+          'ok': true,
+        },
+      );
+
+      final line = lines.single;
+      expect(line, isNot(contains('hunter2')), reason: '$format');
+      expect(line, isNot(contains('abc123')), reason: '$format');
+      expect(line, contains('postgres://[redacted]@db/x'), reason: '$format');
+      expect(line, contains('page=2'), reason: '$format');
+    }
+    Logger.configure(format: LogFormat.json);
+    const Logger('test:log').info('kept', fields: {'count': 2, 'ok': true});
+    final entry = jsonDecode(lines.last) as Map<String, Object?>;
+    expect((entry['count'], entry['ok']), (2, true));
   });
 
   test('writes text lines when LOG_FORMAT is text, in any case', () {

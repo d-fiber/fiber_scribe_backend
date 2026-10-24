@@ -86,7 +86,9 @@ abstract final class Redaction {
   /// A copy of [fields] where every sensitive value, at any depth, is masked,
   /// and every text keeps its words but not the credentials it quotes, as
   /// [redactText] masks them: a field named `reason` often holds the text of
-  /// an error that names the URL it failed on.
+  /// an error that names the URL it failed on. A value that is neither a
+  /// map, a list, a text, a number, a boolean nor null becomes its masked
+  /// text.
   static Map<String, Object?> redact(Map<String, Object?> fields) => {
     for (final MapEntry(:key, :value) in fields.entries)
       key: isSensitiveKey(key) ? mask : _redactValue(value),
@@ -114,10 +116,16 @@ abstract final class Redaction {
 
   /// [value] with every secret it holds masked, at any depth, a text by
   /// [redactText].
+  ///
+  /// A value JSON cannot hold as it is, a [Uri], a set, a map whose keys are
+  /// not strings or any other object, is written by its text, the way a
+  /// log line renders it, and that text is masked too: a [Uri] of a
+  /// database prints its password, and a printed map its tokens.
   static Object? _redactValue(Object? value) => switch (value) {
     final Map<String, Object?> map => redact(map),
     final List<Object?> list => list.map(_redactValue).toList(),
     final String text => redactText(text),
-    _ => value,
+    null || num() || bool() => value,
+    _ => redactText('$value'),
   };
 }
