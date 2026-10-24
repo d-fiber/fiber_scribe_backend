@@ -103,9 +103,14 @@ final class MailAddress {
   }
 
   /// A plain address: a local part of the characters RFC 5322 allows without
-  /// quotes, at a domain of labels of letters, digits and dashes.
+  /// quotes, the apostrophe of `o'brien@example.com` among them, at a domain
+  /// of labels of letters, digits and dashes.
+  ///
+  /// Only ASCII passes: an address in another script, `ada@exämple.com`,
+  /// needs the SMTPUTF8 extension, which scribe does not ask of a server, so
+  /// its domain is given in its ASCII form, `ada@xn--exmple-cua.com`.
   static final RegExp _email = RegExp(
-    r'^[A-Za-z0-9.!#$%&*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$',
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
   );
 
   /// A character a name must not hold: a line break, an angle bracket, a double

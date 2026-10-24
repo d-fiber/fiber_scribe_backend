@@ -41,6 +41,21 @@ void main() {
     expect('$named', 'Ada Lovelace <ada@example.com>');
   });
 
+  test('takes every character RFC 5322 allows unquoted in a local part', () {
+    for (final email in [
+      "o'brien@example.com",
+      r"a.b!c#d$e%f&g'h*i+j/k=l?m^n_o`p{q|r}s~t-u@example.com",
+    ]) {
+      expect(MailAddress(email).email, email);
+    }
+  });
+
+  test('refuses an address outside ASCII, which needs SMTPUTF8', () {
+    for (final email in ['ada@exämple.com', 'adä@example.com']) {
+      expect(() => MailAddress(email), throwsArgumentError, reason: email);
+    }
+  });
+
   test('refuses what could add a header or a recipient', () {
     for (final text in [
       'ada@example.com\r\nBcc: eve@evil.test',
