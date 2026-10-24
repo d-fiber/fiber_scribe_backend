@@ -104,6 +104,12 @@ final class PresenceBoard {
   /// The timer that holds the presences again, while one is held.
   Timer? _renewing;
 
+  /// The renewal under way, or null between two.
+  Future<void>? _renewal;
+
+  /// How many topics one renewal holds again at once, 32.
+  static const int _renewedAtOnce = 32;
+
   /// Holds [presence] for the socket [ref], tells its arrival, and answers
   /// who is on its topic now, this socket included, by reference.
   ///
@@ -111,7 +117,7 @@ final class PresenceBoard {
   Future<Map<String, PresenceJoin>> join(Presence presence, String ref) async {
     final held = _Held(presence.topic.id, presence.key, presence.state);
     _held[ref] = held;
-    _renewing ??= Timer.periodic(renewal, (_) => unawaited(_renew()));
+    _renewing ??= Timer.periodic(renewal, (_) => unawaited(renewNow()));
     await _hold(held.topicId, {ref: held});
     await _transport.publishPresence(held.topicId, _joinOf(ref, held));
     return _members(held.topicId);
@@ -181,23 +187,48 @@ final class PresenceBoard {
     _held.clear();
   }
 
+  /// Holds again every presence of this instance and removes the lapsed
+  /// ones, as the timer does every [renewal]; answers the renewal under
+  /// way when one is, rather than starting a second.
+  ///
+  /// An instance whose sockets are on many topics may take longer than
+  /// [renewal] to renew them, and a timer that started a renewal on every
+  /// tick would then run them side by side, each adding its round trips
+  /// to Valkey while the one before it is still at work.
+  @visibleForTesting
+  Future<void> renewNow() =>
+      _renewal ??= _renew().whenComplete(() => _renewal = null);
+
   /// Holds again every presence of this instance, then removes and tells
-  /// the lapsed presences of the topics its sockets are on.
+  /// the lapsed presences of the topics its sockets are on, [_renewedAtOnce]
+  /// topics at a time, so that the round trips of one topic do not wait for
+  /// those of the topics before it.
   Future<void> _renew() async {
     final byTopic = <String, Map<String, _Held>>{};
     for (final MapEntry(key: ref, value: held) in _held.entries) {
       byTopic.putIfAbsent(held.topicId, () => {})[ref] = held;
     }
-    for (final MapEntry(key: topicId, value: entries) in byTopic.entries) {
-      try {
-        await _hold(topicId, entries);
-        await _members(topicId);
-      } on Object catch (error) {
-        _log.warning(
-          'presences not held again',
-          fields: {'topic': topicId, 'reason': '$error'},
-        );
-      }
+    final topics = byTopic.entries.toList();
+    for (var start = 0; start < topics.length; start += _renewedAtOnce) {
+      await Future.wait([
+        for (final MapEntry(key: topicId, value: entries)
+            in topics.skip(start).take(_renewedAtOnce))
+          _renewTopic(topicId, entries),
+      ]);
+    }
+  }
+
+  /// Holds again [entries] on [topicId], then removes and tells its lapsed
+  /// presences; a failure is logged, and the next renewal tries again.
+  Future<void> _renewTopic(String topicId, Map<String, _Held> entries) async {
+    try {
+      await _hold(topicId, entries);
+      await _members(topicId);
+    } on Object catch (error) {
+      _log.warning(
+        'presences not held again',
+        fields: {'topic': topicId, 'reason': '$error'},
+      );
     }
   }
 

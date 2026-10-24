@@ -26,11 +26,74 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+import 'dart:async';
+
 import 'package:scribe/src/capabilities/shared/realtime/presence.dart';
 import 'package:scribe/src/capabilities/shared/realtime/presence_board.dart';
 import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
 import 'package:scribe/src/capabilities/shared/realtime/transport/memory_transport.dart';
+import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
 import 'package:test/test.dart';
+
+final class _HeldBack implements RealtimeTransport {
+  _HeldBack(this._inner);
+
+  final MemoryTransport _inner;
+  Completer<void>? gate;
+  final holding = <String>[];
+
+  @override
+  Future<void> holdPresence(
+    String topicId,
+    Map<String, String> entries, {
+    required Duration keep,
+  }) async {
+    holding.add(topicId);
+    await gate?.future;
+    await _inner.holdPresence(topicId, entries, keep: keep);
+  }
+
+  @override
+  Future<void> get ready => _inner.ready;
+
+  @override
+  Future<void> publish(String topicId, String payload) =>
+      _inner.publish(topicId, payload);
+
+  @override
+  Future<String> publishKept(
+    String topicId,
+    String payload, {
+    required String family,
+    required int keep,
+  }) => _inner.publishKept(topicId, payload, family: family, keep: keep);
+
+  @override
+  Future<KeptEvents> keptAfter(
+    String family,
+    String after, {
+    required int limit,
+  }) => _inner.keptAfter(family, after, limit: limit);
+
+  @override
+  Future<void> markGap(String family, {required int keep}) =>
+      _inner.markGap(family, keep: keep);
+
+  @override
+  Future<void> publishPresence(String topicId, String payload) =>
+      _inner.publishPresence(topicId, payload);
+
+  @override
+  Future<Map<String, String>> presenceOn(String topicId) =>
+      _inner.presenceOn(topicId);
+
+  @override
+  Future<bool> dropPresence(String topicId, String ref) =>
+      _inner.dropPresence(topicId, ref);
+
+  @override
+  Future<void> close() => _inner.close();
+}
 
 void main() {
   late MemoryTransport transport;
@@ -84,6 +147,37 @@ void main() {
     await pumpEventQueue();
 
     expect(changes.single, isA<PresenceLeave>());
+  });
+
+  test('renews every topic at once, and once while a renewal runs', () async {
+    final held = _HeldBack(
+      MemoryTransport((
+        onMessage: (_, _, _) {},
+        onPresence: (_, _) {},
+        onGap: () {},
+      )),
+    );
+    final slow = PresenceBoard(held);
+    addTearDown(slow.close);
+    for (final room in ['1', '2', '3']) {
+      await slow.join(Presence(Topic('room', room), key: 'ana'), 'ref-$room');
+    }
+    held
+      ..holding.clear()
+      ..gate = Completer();
+
+    final first = slow.renewNow();
+    final second = slow.renewNow();
+    await pumpEventQueue();
+
+    expect(
+      held.holding,
+      unorderedEquals(['room:1', 'room:2', 'room:3']),
+      reason: 'each topic waits for the one before it, or renews twice',
+    );
+    held.gate!.complete();
+    await Future.wait([first, second]);
+    expect(held.holding, hasLength(3));
   });
 
   test('refuses a state over 1 KiB and a key no topic holds', () {
