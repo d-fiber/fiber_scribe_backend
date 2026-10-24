@@ -32,6 +32,7 @@ import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/postgres_delayed_jobs.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/departure.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/gate/job_gate.dart';
+import 'package:scribe/src/capabilities/primitives/queue/sending/outbox/queue_outbox.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
@@ -286,6 +287,47 @@ void main() {
         broker.bodies('unique-again'),
         hasLength(2),
         reason: 'a job sent again by a relay turn that rolled back was dropped',
+      );
+    },
+  );
+
+  test(
+    'parks a unique delayed job of a transaction again after a relay turn '
+    'that rolled back',
+    () async {
+      const system = System.trusted('job gate test');
+      Future<int> rows(String table) async => (await Postgres.unscopedSql(
+        system,
+        'SELECT count(*)::int AS n FROM $table',
+      )).single.get(const Column<int>('n'));
+      final queue = notes('unique-later')
+        ..unique((job) => job.text, within: const Duration(hours: 2));
+      await QueueCapability.openWith(broker, queues: [queue], durable: true);
+      await Postgres.migrate();
+      await Postgres.transaction(
+        () => queue.push(
+          const Note('account 1'),
+          delay: const Duration(hours: 1),
+        ),
+      );
+      final outbox = QueueOutbox(
+        Departure(broker, PostgresDelayedJobs(broker), _keys),
+      );
+      await expectLater(
+        Postgres.transaction(() async {
+          expect(await outbox.relay(), 1);
+          throw const _Rollback();
+        }),
+        throwsA(isA<_Rollback>()),
+      );
+      expect(await rows('__queue_outbox__'), 1);
+      expect(await rows('__queue_delayed__'), 0);
+      expect(await outbox.relay(), 1);
+      expect(await rows('__queue_outbox__'), 0);
+      expect(
+        await rows('__queue_delayed__'),
+        1,
+        reason: 'the job was dropped as a duplicate of the rolled back turn',
       );
     },
   );

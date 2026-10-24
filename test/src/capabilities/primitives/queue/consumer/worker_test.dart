@@ -29,6 +29,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
@@ -64,6 +65,49 @@ final class _Secret extends JsonModel {
   @override
   Map<String, Object?> toJson() =>
       _newerSeal.sealJson({'text': text}, 'secrets');
+}
+
+final class _AckLosingBroker implements Broker {
+  _AckLosingBroker(this.inner);
+
+  final MemoryBroker inner;
+  int losses = 1;
+
+  @override
+  Future<void> acknowledge(String queue, ReceivedMessage message) async {
+    if (losses > 0) {
+      losses--;
+      throw const SocketException('connection reset before the ack');
+    }
+    await inner.acknowledge(queue, message);
+  }
+
+  @override
+  Future<void> declare(String queue) => inner.declare(queue);
+
+  @override
+  Future<void> publish(String queue, String body) => inner.publish(queue, body);
+
+  @override
+  Future<List<ReceivedMessage>> receive(
+    String queue, {
+    required int max,
+    required Duration visibility,
+    required Duration wait,
+  }) => inner.receive(queue, max: max, visibility: visibility, wait: wait);
+
+  @override
+  Future<void> extend(
+    String queue,
+    ReceivedMessage message,
+    Duration visibility,
+  ) => inner.extend(queue, message, visibility);
+
+  @override
+  Future<int?> waiting(String queue) => inner.waiting(queue);
+
+  @override
+  Future<void> close() => inner.close();
 }
 
 void main() {
@@ -416,6 +460,77 @@ void main() {
         due - DateTime.now().millisecondsSinceEpoch,
         greaterThan(const Duration(minutes: 59).inMilliseconds),
       );
+    },
+  );
+
+  test(
+    'runs a job again, with its identifier, when its acknowledgement is lost',
+    () async {
+      const lease = Duration(milliseconds: 300);
+      final runs = <(JobId<Note>, int)>[];
+      final losing = _AckLosingBroker(broker);
+      final queue = textQueue(
+        'unacknowledged-jobs',
+        (message) async => runs.add((message.id, message.attempt)),
+      );
+      await QueueCapability.openWith(losing, queues: [queue]);
+      await Postgres.migrate();
+      final worker = Worker<Note>(
+        queue,
+        losing,
+        ValkeyDelayedJobs(Valkey.client, losing, _keys),
+        lease: lease,
+      );
+      await queue.push(const Note('invoice'));
+      expect(await worker.turn(wait: Duration.zero), 1);
+      await worker.settled();
+      expect(broker.bodies('unacknowledged-jobs'), hasLength(1));
+      await Future<void>.delayed(lease * 2);
+      expect(await worker.turn(wait: Duration.zero), 1);
+      await worker.settled();
+      expect(runs, hasLength(2), reason: 'the job ran once, then was lost');
+      expect(runs.last.$1, runs.first.$1);
+      expect(runs.last.$2, 2);
+      expect(broker.bodies('unacknowledged-jobs'), isEmpty);
+    },
+  );
+
+  test(
+    'leaves a job still running at the end of the stop to come back',
+    () async {
+      const lease = Duration(milliseconds: 300);
+      final release = Completer<void>();
+      final runs = <int>[];
+      final queue = textQueue('stopped-jobs', (message) async {
+        runs.add(message.attempt);
+        if (runs.length == 1) await release.future;
+      }, processingTimeout: const Duration(minutes: 1));
+      await open([queue]);
+      final worker = Worker<Note>(
+        queue,
+        broker,
+        ValkeyDelayedJobs(Valkey.client, broker, _keys),
+        lease: lease,
+      )..start();
+      await queue.push(const Note('export'));
+      while (runs.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final stopping = Stopwatch()..start();
+      await worker.stop(grace: const Duration(milliseconds: 200));
+      expect(stopping.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(broker.bodies('stopped-jobs'), hasLength(1));
+      await Future<void>.delayed(lease * 2);
+      final next = Worker<Note>(
+        queue,
+        broker,
+        ValkeyDelayedJobs(Valkey.client, broker, _keys),
+        lease: lease,
+      );
+      expect(await next.turn(wait: Duration.zero), 1);
+      await next.settled();
+      release.complete();
+      expect(runs, [1, 2]);
     },
   );
 
