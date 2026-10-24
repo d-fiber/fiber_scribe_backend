@@ -319,4 +319,56 @@ void main() {
       reason: 'the turn that timed out still committed its delete',
     );
   });
+
+  test(
+    'relays a job whose data holds a NUL character, and the jobs after it',
+    () async {
+      await Postgres.transaction(() async {
+        await receipts.push(const Note('a\u0000b'));
+        await receipts.push(const Note('order 4'));
+      });
+      expect(await QueueCapability.drain(), 2);
+      expect(handled, unorderedEquals(['a\u0000b', 'order 4']));
+      expect(await _outboxRows(), 0);
+    },
+  );
+
+  test(
+    'cancels a job of the outbox next to one whose data holds a NUL '
+    'character',
+    () async {
+      late JobId<Note> id;
+      await Postgres.transaction(() async {
+        await receipts.push(const Note('\u0000'));
+        id = await receipts.push(const Note('order 5'));
+      });
+      expect(await receipts.cancel(id), isTrue);
+      expect(await _outboxRows(), 1);
+    },
+  );
+
+  test(
+    'relays the other jobs past a row whose body is not a job, then buries '
+    'it',
+    () async {
+      await Postgres.unscopedSql(
+        _system,
+        'INSERT INTO __queue_outbox__ (queue, body, due_at) '
+        "VALUES ('receipts', 'not a job', now())",
+      );
+      await Postgres.transaction(() => receipts.push(const Note('order 6')));
+      expect(await outboxOn(broker).relay(), 1);
+      expect(handled, isEmpty);
+      expect(broker.bodies('receipts').single, contains('order 6'));
+      expect(await _outboxFailures(), [(1, true)]);
+      await Postgres.unscopedSql(
+        _system,
+        r'UPDATE __queue_outbox__ SET failures = $1::int, retry_at = NULL',
+        [QueueOutbox.maxFailures],
+      );
+      expect(await outboxOn(broker).relay(), 1);
+      expect(broker.bodies('receipts-dead'), ['not a job']);
+      expect(await _outboxRows(), 0);
+    },
+  );
 }

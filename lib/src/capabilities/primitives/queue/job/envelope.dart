@@ -99,6 +99,19 @@ final class Envelope {
     'data': data,
   }).replaceAllMapped(_noncharacters, _escaped);
 
+  /// The text every body [encode] writes for the job [id] starts with.
+  ///
+  /// [encode] writes the identifier first, so a body is found by its job
+  /// without being read as JSON: the outbox cancels a job this way, since
+  /// Postgres refuses to read as JSON a body whose data holds a NUL
+  /// character.
+  ///
+  /// ```dart
+  /// Envelope.startOf('01a0'); // {"id":"01a0",
+  /// ```
+  static String startOf(String id) =>
+      '{"id":${jsonEncode(id).replaceAllMapped(_noncharacters, _escaped)},';
+
   /// The two noncharacters SQS refuses in a message, U+FFFE and U+FFFF.
   static final RegExp _noncharacters = RegExp('[\uFFFE\uFFFF]');
 

@@ -30,6 +30,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
+import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
 import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/departure.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/gate/job_gate.dart';
@@ -118,9 +119,6 @@ final class QueueOutbox {
   /// The envelope an outbox row carries, as the broker will.
   static const Column<String> _body = Column('body');
 
-  /// The identifier of the job an outbox row carries, read from its body.
-  static const Column<String> _jobId = Column('job_id');
-
   /// The gate of an outbox row, as JSON, or `null`.
   static const Column<String?> _gate = Column('gate');
 
@@ -193,13 +191,17 @@ final class QueueOutbox {
   /// it was there.
   ///
   /// It sees the rows committed, and those of the current transaction
-  /// when there is one.
+  /// when there is one. A row is matched by the start of its body,
+  /// [Envelope.startOf], rather than by reading the body as JSON in
+  /// Postgres: `jsonb` and `json` both refuse the escape `\u0000`, which
+  /// any job whose data holds a NUL character carries, and one such row
+  /// would make every cancel of its queue fail.
   Future<bool> cancel(String queue, String id) async {
     final rows = await Postgres.internalSql(
       'DELETE FROM __queue_outbox__ '
-      r"WHERE queue = $1::text AND (body::jsonb)->>'id' = $2::text "
+      r'WHERE queue = $1::text AND starts_with(body, $2::text) '
       'RETURNING id',
-      [queue, id],
+      [queue, Envelope.startOf(id)],
     );
     return rows.isNotEmpty;
   }
@@ -252,8 +254,7 @@ final class QueueOutbox {
   /// Relays one turn of rows inside the current transaction.
   Future<_Turn> _turn(DateTime deadline) async {
     final rows = await Postgres.internalSql('''
-SELECT id, queue, body, (body::jsonb)->>'id' AS job_id, gate::text AS gate,
-  failures,
+SELECT id, queue, body, gate::text AS gate, failures,
   GREATEST(0, floor(EXTRACT(EPOCH FROM due_at - now()) * 1000))::bigint AS wait
 FROM __queue_outbox__
 WHERE retry_at IS NULL OR retry_at <= now()
@@ -319,7 +320,14 @@ FOR UPDATE SKIP LOCKED
 
   /// Sends the job of the outbox [row] through its gate, to the broker or
   /// to the delayed jobs for what is left of its delay.
+  ///
+  /// The identifier of the job is read from its body here, not by the
+  /// statement that takes the rows: Postgres refuses to read as JSON a body
+  /// whose data holds a NUL character, and the whole turn would fail on
+  /// that one row, at every turn. A body that is not a job throws a
+  /// [FormatException] here, which counts as a failure of its row alone.
   Future<void> _send(Row row) {
+    final body = row.get(_body);
     final gate = switch (row.get(_gate)) {
       final String json => JobGate.fromJson(
         jsonDecode(json) as Map<String, Object?>,
@@ -328,7 +336,7 @@ FOR UPDATE SKIP LOCKED
     };
     return _departure.send(
       row.get(_queue),
-      OutgoingJob(row.get(_jobId), row.get(_body), gate),
+      OutgoingJob(Envelope.decode(body).id, body, gate),
       Duration(milliseconds: row.get(_wait)),
     );
   }
