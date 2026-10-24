@@ -50,8 +50,13 @@ part of '../runtime.dart';
 /// A write is under way while the route runs, for at most five minutes,
 /// then remembered for a day with its answer,
 /// or forgotten when the route answered 500 or more, an answer over
-/// [maxStoredBytes], or a stream, which is sent as it comes, so the next
-/// send runs it. A second send while the
+/// [maxStoredBytes], a stream, which is sent as it comes, or an answer
+/// marked `Cache-Control: no-store`, so the next send runs it. An answer
+/// that must not be stored carries a credential, the tokens of a refresh
+/// say: kept, it would sit a day in clear in Valkey, and replayed, it
+/// would hand the tokens of a rotated refresh token to whoever sends the
+/// old one again with its key, without the route seeing the reuse that
+/// closes the session. A second send while the
 /// first runs gets a 409, and so does a key reused with another body,
 /// whatever its type: the body is read whole, within the bound of the
 /// route, and hashed as it came, then held by the request for the route
@@ -158,6 +163,9 @@ final class _IdempotencyLedger {
 
   /// The answer of the write, running [run] when this is its first send.
   ///
+  /// An entry kept with `Cache-Control: no-store` is never replayed: it is
+  /// forgotten, and the write runs as a first send.
+  ///
   /// Throws a [Refusal.conflict] while another send of the same write
   /// runs, or when the key was used with another body.
   Future<Response> answer(Future<Response> Function() run) async {
@@ -168,6 +176,13 @@ final class _IdempotencyLedger {
         throw const Refusal.conflict(
           'This Idempotency-Key was sent with another body.',
         );
+      case IdempotencyReplay(:final headers)
+          when _forbidsStoring([
+            for (final (name, value) in headers)
+              if (name.toLowerCase() == HttpHeaders.cacheControlHeader) value,
+          ]):
+        await _keys.forget(key);
+        return answer(run);
       case IdempotencyReplay(:final status, :final headers, :final answer):
         final replayed = <String, List<String>>{};
         for (final (name, value) in headers) {
@@ -196,8 +211,9 @@ final class _IdempotencyLedger {
     return _settle(response);
   }
 
-  /// [response], remembered when it is below 500 and its body, known
-  /// before it is read, is at most [maxStoredBytes], forgotten otherwise.
+  /// [response], remembered when it is below 500, is not marked
+  /// `Cache-Control: no-store` and its body, known before it is read, is
+  /// at most [maxStoredBytes], forgotten otherwise.
   ///
   /// A body whose length is not known is a stream the route writes as it
   /// goes, server-sent events or an export say, which may be large or
@@ -210,7 +226,10 @@ final class _IdempotencyLedger {
     final length = response._body.contentLength;
     if (response.statusCode >= 500 ||
         length == null ||
-        length > maxStoredBytes) {
+        length > maxStoredBytes ||
+        _forbidsStoring(
+          response._headers[HttpHeaders.cacheControlHeader] ?? const [],
+        )) {
       await _keys.forget(key);
       return response;
     }
@@ -234,4 +253,15 @@ final class _IdempotencyLedger {
       headers: response._headers,
     );
   }
+
+  /// Whether one of [cacheControls], the values of the `Cache-Control`
+  /// headers of an answer, holds the `no-store` directive, in any case and
+  /// among other directives.
+  ///
+  /// ```dart
+  /// _forbidsStoring(['private, No-Store']); // true
+  /// ```
+  static bool _forbidsStoring(Iterable<String> cacheControls) => cacheControls
+      .expand((value) => value.split(','))
+      .any((directive) => directive.trim().toLowerCase() == 'no-store');
 }

@@ -28,9 +28,12 @@
 // in legal action.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+import 'package:engine/services.dart' show IdempotencyKeys;
 import 'package:scribe/scribe.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
@@ -77,6 +80,19 @@ final class _SignIn extends Post<void> {
   );
 }
 
+final class _Refresh extends Post<void> {
+  int runs = 0;
+
+  @override
+  Result<String> call(RequestContext<void> context) {
+    runs++;
+    return Ok(
+      'tokens $runs',
+      headers: const {'cache-control': 'private, No-Store'},
+    );
+  }
+}
+
 final class _Feed extends Post<void> {
   _Feed(this.rest);
 
@@ -108,6 +124,15 @@ Future<void> _openUnprefixed() => Valkey.open(
 
 String _newKey() =>
     'key-${Random().nextInt(1 << 32)}-${DateTime.now().microsecondsSinceEpoch}';
+
+String _keyOf(String presented) => IdempotencyKeys(Valkey.client).keyOf(
+  prefix: Valkey.client.url.prefix,
+  account: null,
+  address: '127.0.0.1',
+  method: 'POST',
+  target: '/?',
+  presented: presented,
+);
 
 Handler _serving(_Orders route) => const Pipeline()
     .addMiddleware(requestScope())
@@ -304,6 +329,61 @@ void main() {
     expect(chunk, 'first');
     expect(again.headers['idempotent-replayed'], isNull);
     expect(route.runs, 2);
+  });
+
+  test('neither keeps nor replays an answer marked no-store', () async {
+    final route = _Refresh();
+    final key = _newKey();
+    Future<Reply> refresh() => send(
+      const Pipeline()
+          .addMiddleware(requestScope())
+          .addHandler(Endpoints([route]).call),
+      'POST',
+      '/',
+      headers: {'idempotency-key': key},
+    );
+
+    final first = await refresh();
+    final again = await refresh();
+    final kept = await Valkey.client.command([
+      'EXISTS',
+      _keyOf(key),
+    ]);
+
+    expect((first.body, again.body), ('tokens 1', 'tokens 2'));
+    expect(again.headers['idempotent-replayed'], isNull);
+    expect(route.runs, 2);
+    expect(kept, 0, reason: 'a credential stays in Valkey after its answer');
+  });
+
+  test('runs a write again instead of replaying an entry kept with '
+      'no-store', () async {
+    final route = _Refresh();
+    final presented = _newKey();
+    final keys = IdempotencyKeys(Valkey.client);
+    final key = _keyOf(presented);
+    final fingerprint = '${sha256.convert(const [])}';
+    await keys.take(key, fingerprint);
+    await keys.settle(
+      key,
+      fingerprint,
+      status: 200,
+      headers: [('Cache-Control', 'no-store')],
+      answer: utf8.encode('tokens of a rotated refresh token'),
+    );
+
+    final reply = await send(
+      const Pipeline()
+          .addMiddleware(requestScope())
+          .addHandler(Endpoints([route]).call),
+      'POST',
+      '/',
+      headers: {'idempotency-key': presented},
+    );
+
+    expect(reply.body, 'tokens 1');
+    expect(reply.headers['idempotent-replayed'], isNull);
+    expect(route.runs, 1);
   });
 
   test('runs and replays a write of a TestRequestContext', () async {

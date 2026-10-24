@@ -198,6 +198,10 @@ abstract class Upload<T> extends Endpoint<T> {
   /// Opens the upload the first request of [context] describes, once
   /// [start] accepted it.
   ///
+  /// The answer carries the token of the upload, which proves every next
+  /// part, so it is marked `Cache-Control: no-store`: no cache keeps it,
+  /// and an `Idempotency-Key` never keeps nor replays it.
+  ///
   /// Throws a [Refusal.invalid] for a body that is not an object with a
   /// `name` and a `size`, or whose `data` is not a [T], and a
   /// [Refusal.tooLarge] for a body over 1 MiB.
@@ -243,12 +247,16 @@ abstract class Upload<T> extends Endpoint<T> {
       data: data == null ? null : jsonEncode(data),
       maxFileBytes: maxFileBytes,
     );
-    return Ok({
-      'upload': started.token,
-      'offset': 0,
-      'chunkSize': uploadChunkBytes,
-      'expiresAt': started.expiresAt.toUtc().toIso8601String(),
-    }, status: 201);
+    return Ok(
+      {
+        'upload': started.token,
+        'offset': 0,
+        'chunkSize': uploadChunkBytes,
+        'expiresAt': started.expiresAt.toUtc().toIso8601String(),
+      },
+      status: 201,
+      headers: const {HttpHeaders.cacheControlHeader: 'no-store'},
+    );
   }
 
   /// The answer of [call] to the last part of [upload], after which the

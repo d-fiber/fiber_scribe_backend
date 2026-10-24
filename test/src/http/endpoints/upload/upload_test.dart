@@ -208,6 +208,22 @@ void main() {
     expect(await pendingRows(), 0, reason: 'the row goes once call answers');
   });
 
+  test(
+    'answers the token of a new upload with Cache-Control: no-store',
+    () async {
+      final response = await Endpoints([clip]).call(
+        TestRequestContext(
+          path: '/clips',
+          method: HttpMethod.post,
+          body: jsonEncode({'name': 'a.bin', 'size': 10}),
+        ).context,
+      );
+
+      expect(response.statusCode, 201);
+      expect(response.headers['cache-control'], 'no-store');
+    },
+  );
+
   test('acknowledges a part sent again without storing it twice', () async {
     final file = _file(_part + 1);
     final token = _tokenOf(
