@@ -111,7 +111,10 @@ abstract final class Models {
   }
 
   /// Whether a reader is registered for [T], nullable or not.
-  static bool has<T>() => _readers.any((reader) => reader.reads<T>());
+  ///
+  /// The answer is found as [read] finds its reader, kept by type, so a
+  /// route that asks it on every body pays the search once.
+  static bool has<T>() => _readerOrNull<T>() != null;
 
   /// The [T] that [json] holds.
   ///
@@ -124,12 +127,17 @@ abstract final class Models {
   /// The reader of [T], from [_byType] or found among [_readers] and kept.
   ///
   /// Throws an [UnregisteredModelError] when no reader reads [T].
-  static _Reader<JsonModel> _readerOf<T>() {
+  static _Reader<JsonModel> _readerOf<T>() =>
+      _readerOrNull<T>() ?? (throw UnregisteredModelError(T));
+
+  /// The reader of [T], from [_byType] or found among [_readers] and kept,
+  /// or null when none reads it.
+  static _Reader<JsonModel>? _readerOrNull<T>() {
     if (_byType[T] case final reader?) return reader;
     for (final reader in _readers) {
       if (reader.reads<T>()) return _byType[T] = reader;
     }
-    throw UnregisteredModelError(T);
+    return null;
   }
 }
 
