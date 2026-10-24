@@ -40,7 +40,12 @@ import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
 import 'package:scribe/src/capabilities/shared/in_flight.dart';
 import 'package:scribe/src/capabilities/shared/job_seal.dart';
+import 'package:scribe/src/process/logging/logger.dart';
 import 'package:scribe/src/types/models/json_model.dart';
+
+/// The logger of the queue package, whose lines carry `queue` as their
+/// subject.
+const Logger _log = Logger('queue');
 
 /// The loop that consumes one queue on this instance.
 ///
@@ -227,10 +232,29 @@ final class Worker<T extends JsonModel> {
     }
     for (var start = 0; start < deliveries.length; start += size) {
       final end = min(start + size, deliveries.length);
-      _running.add(_settle(deliveries.sublist(start, end)));
+      _running.add(_guarded(deliveries.sublist(start, end)));
     }
     return deliveries.length;
   }
+
+  /// Settles [deliveries], logging what [_settle] throws instead of
+  /// letting it escape.
+  ///
+  /// Nothing awaits a group but [settled], so a fault left in a group
+  /// would be an unhandled error, which ends the isolate and with it the
+  /// server. The messages of a group that failed this way are left to the
+  /// broker, which hands them out again once their lease runs out, counted
+  /// as one more delivery.
+  Future<void> _guarded(List<ReceivedMessage> deliveries) =>
+      _settle(deliveries).then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) => _log.error(
+          'queue work failed, its messages are left to the broker',
+          fields: {'queue': queue.name, 'count': deliveries.length},
+          error: error,
+          stackTrace: stackTrace,
+        ),
+      );
 
   /// Waits for every handler started so far.
   Future<void> settled() => _running.settled();

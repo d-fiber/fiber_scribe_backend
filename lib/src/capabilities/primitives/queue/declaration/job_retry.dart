@@ -52,7 +52,8 @@ typedef RetryWait = Duration? Function(Object error, int attempt);
 /// ```dart
 /// final policy = JobRetry(retries: 3);
 /// policy.exhausted(4); // true: the fourth try was the last
-/// policy.delayAfter(StateError('busy'), 2); // between 1 and 2 seconds
+/// policy.chosenAfter(StateError('busy'), 2); // null: no wait chosen
+/// policy.delayFor(2); // between 1 and 2 seconds
 /// ```
 @immutable
 final class JobRetry {
@@ -82,13 +83,16 @@ final class JobRetry {
   /// Whether a job that failed [attempt] has no try left.
   bool exhausted(int attempt) => attempt > retries;
 
-  /// The wait before a job that failed [attempt] with [error] is tried
-  /// again: what [wait] chose, or [delayFor].
+  /// The wait [wait] chooses before a job that failed [attempt] with
+  /// [error] is tried again, or `null` when there is no [wait] or it
+  /// chooses none, for [delayFor] to apply.
   ///
-  /// A negative wait chosen by [wait] counts as none.
-  Duration delayAfter(Object error, int attempt) {
+  /// A negative wait counts as none. What [wait] throws comes out of here
+  /// as it is: [wait] is code of the project, and the consumer that asks
+  /// logs its failure and keeps [delayFor].
+  Duration? chosenAfter(Object error, int attempt) {
     final chosen = wait?.call(error, attempt);
-    if (chosen == null) return delayFor(attempt);
+    if (chosen == null) return null;
     return chosen < Duration.zero ? Duration.zero : chosen;
   }
 

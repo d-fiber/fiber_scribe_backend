@@ -318,6 +318,55 @@ void main() {
     },
   );
 
+  test(
+    'retries a failed job after the doubled wait when its retry wait throws',
+    () async {
+      final log = LogRecorder();
+      Logger.configure(sink: log.call);
+      addTearDown(Logger.reset);
+      final attempts = <int>[];
+      final queue = QueueClientBuilder<Note>('throwing-waits')
+        ..handle((message) async {
+          attempts.add(message.attempt);
+          if (message.attempt < 2) throw StateError('not yet');
+        })
+        ..backoff(
+          const Duration(milliseconds: 1),
+          max: const Duration(milliseconds: 2),
+        )
+        ..retryWhen((error, attempt) => throw StateError('wait broken'));
+      await open([queue]);
+      await queue.push(const Note('again'));
+      await drainUntil(() => attempts.length >= 2);
+      expect(attempts, [1, 2]);
+      expect(broker.bodies('throwing-waits'), isEmpty);
+      expect(
+        log.entries.map((entry) => entry['message']),
+        contains('retry wait failed, the doubled wait is kept'),
+      );
+    },
+  );
+
+  test(
+    'logs a fault in the settling of a job and leaves it to the broker',
+    () async {
+      final log = LogRecorder();
+      Logger.configure(sink: log.call);
+      addTearDown(Logger.reset);
+      final queue = QueueClientBuilder<Note>('faulty-settles')
+        ..handle((message) async => throw StateError('always'))
+        ..backoff(const Duration(days: 100), max: const Duration(days: 200));
+      await open([queue]);
+      await queue.push(const Note('stuck'));
+      expect(await QueueCapability.drain(), 1);
+      expect(broker.bodies('faulty-settles'), hasLength(1));
+      expect(
+        log.entries.map((entry) => entry['message']),
+        contains('queue work failed, its messages are left to the broker'),
+      );
+    },
+  );
+
   test('runs a snoozed job again at the same attempt', () async {
     final attempts = <int>[];
     final queue = textQueue('throttled-calls', (message) async {

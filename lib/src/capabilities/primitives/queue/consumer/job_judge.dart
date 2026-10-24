@@ -125,7 +125,7 @@ final class JobJudge<T extends JsonModel> {
       _log.error('job sealed under a key not held, buried', fields: fields);
       return const Buried('sealed under an unknown key');
     }
-    final wait = _retry.delayAfter(error, attempt);
+    final wait = _waitAfter(error, attempt);
     final delay = wait > sealKeyAwaited ? wait : sealKeyAwaited;
     _log.warning(
       'job sealed under a key not held, tried again later',
@@ -202,7 +202,7 @@ final class JobJudge<T extends JsonModel> {
       );
       return const Buried('out of attempts');
     }
-    final delay = _retry.delayAfter(error, message.attempt);
+    final delay = _waitAfter(error, message.attempt);
     _log.warning(
       'job failed, tried again later',
       fields: {
@@ -212,6 +212,29 @@ final class JobJudge<T extends JsonModel> {
       },
     );
     return Parked(message.attempt + 1, delay);
+  }
+
+  /// The wait before a job that failed [attempt] with [error] is tried
+  /// again, as the [JobRetry] of the queue chooses it.
+  ///
+  /// The `retryWhen` of the project runs here, on the loop of the queue:
+  /// one that throws would leave the error unhandled, which ends the
+  /// isolate and with it the server, and the message would only come back
+  /// once its lease ran out. Its error is logged instead, and the doubled
+  /// wait applies.
+  Duration _waitAfter(Object error, int attempt) {
+    Duration? chosen;
+    try {
+      chosen = _retry.chosenAfter(error, attempt);
+    } on Object catch (failure, stackTrace) {
+      _log.error(
+        'retry wait failed, the doubled wait is kept',
+        fields: {'queue': queue.name, 'attempt': attempt},
+        error: failure,
+        stackTrace: stackTrace,
+      );
+    }
+    return chosen ?? _retry.delayFor(attempt);
   }
 
   /// The burial of a job its handler discarded for [reason], logged with
