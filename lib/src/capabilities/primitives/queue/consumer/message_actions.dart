@@ -134,9 +134,16 @@ final class MessageActions {
 
   /// Publishes [message] to its queue again, for another instance, then
   /// acknowledges it: what a stopping consumer does with what it received.
+  ///
+  /// The message is published at the attempt its delivery was, the attempt
+  /// of its envelope plus the deliveries the broker made without an
+  /// acknowledgement. Published as it came, it would start a new count: a
+  /// job that ends every instance it runs on, received again during a
+  /// deploy, would forget those deliveries and never reach the dead-letter
+  /// queue. A body that is not an envelope is published as it is.
   Future<void> release(ReceivedMessage message) async {
     try {
-      await broker.publish(queue, message.body);
+      await broker.publish(queue, _handedBack(message));
       await broker.acknowledge(queue, message);
     } on Object catch (failure, stackTrace) {
       _log.failure(
@@ -145,6 +152,19 @@ final class MessageActions {
         failure,
         stackTrace,
       );
+    }
+  }
+
+  /// The body [release] publishes for [message]: its envelope at the
+  /// attempt of this delivery, or the body as it came when it is not one
+  /// or the broker counts no delivery before.
+  static String _handedBack(ReceivedMessage message) {
+    if (message.redeliveries == 0) return message.body;
+    try {
+      final envelope = Envelope.decode(message.body);
+      return envelope.at(envelope.attempt + message.redeliveries).encode();
+    } on FormatException {
+      return message.body;
     }
   }
 }

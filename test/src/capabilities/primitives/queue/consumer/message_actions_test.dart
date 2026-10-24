@@ -31,6 +31,7 @@ import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
 import 'package:scribe/src/capabilities/primitives/queue/consumer/message_actions.dart';
 import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
+import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
 import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/valkey_delayed_jobs.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
@@ -110,6 +111,44 @@ void main() {
             entry['message'],
       ];
       expect(failures, hasLength(3), reason: '$failures');
+    },
+  );
+
+  test(
+    'hands back a message received while stopping with the deliveries it had',
+    () async {
+      final memory = MemoryBroker();
+      await memory.declare('emails');
+      final released = MessageActions(
+        QueueName('emails'),
+        memory,
+        ValkeyDelayedJobs(Valkey.client, memory, _keys),
+      );
+      await memory.publish(
+        'emails',
+        const Envelope(id: 'job-1', data: {'to': 'x'}, attempt: 1).encode(),
+      );
+      await memory.receive(
+        'emails',
+        max: 1,
+        visibility: Duration.zero,
+        wait: Duration.zero,
+      );
+      final again = await memory.receive(
+        'emails',
+        max: 1,
+        visibility: const Duration(minutes: 1),
+        wait: Duration.zero,
+      );
+      expect(again.single.redeliveries, 1);
+      await released.release(again.single);
+      final body = Envelope.decode(memory.bodies('emails').single);
+      expect(body.id, 'job-1');
+      expect(
+        body.attempt,
+        2,
+        reason: 'the delivery an instance left unacknowledged was forgotten',
+      );
     },
   );
 }
