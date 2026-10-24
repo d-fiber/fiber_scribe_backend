@@ -82,12 +82,13 @@ void main() {
     AuthClient role,
     String subject, {
     String? email,
+    bool verified = true,
   }) async {
     final device = freshDevice();
     final nonce = await issuedNonce(role, device);
     return asRequest(
       () => role.signIn.google(
-        googleToken(subject, nonce, email: email),
+        googleToken(subject, nonce, email: email, verified: verified),
         nonce: nonce,
         device: device,
       ),
@@ -160,6 +161,37 @@ void main() {
     );
     expect((result as SignInRefused).reason, SignInRefusal.invalidCredentials);
   });
+
+  test(
+    'never links a proven email the provider did not verify, nor keeps it',
+    () async {
+      final email = freshEmail();
+      final signedUp =
+          (await asRequest(
+                    () => user.signUp.password(
+                      email: email,
+                      password: 'a good password',
+                      device: freshDevice(),
+                    ),
+                  )
+                  as SignedIn)
+              .session;
+      await AuthCapability.verifyEmail(sentMails().single.secret);
+      final result = await google(
+        user,
+        'google-${Identifier.next()}',
+        email: email,
+        verified: false,
+      );
+      final created = (result as SignedIn).session.accountId;
+      expect(created, isNot(signedUp.accountId));
+      expect(
+        (await accountTable.find(created))?.email,
+        isNull,
+        reason: 'an address the provider did not verify proves nothing',
+      );
+    },
+  );
 
   test('refuses a token signed by anyone but the provider', () async {
     final device = freshDevice();
