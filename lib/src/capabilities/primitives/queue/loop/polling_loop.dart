@@ -57,8 +57,11 @@ typedef PollingTurn = Future<Duration> Function();
 /// loop, and the loop hands control back to the event loop between two
 /// turns even when a turn answers no wait, so a turn that completes without
 /// waiting on anything cannot starve the rest of the isolate. [stop] lets
-/// the turn in progress finish, and a [start] right after
-/// a [stop] goes on with the same loop rather than starting a second one.
+/// the turn in progress finish but cuts the wait short: a loop backing off
+/// for thirty seconds while its service is down would otherwise hold the
+/// shutdown of the server that long, past the grace a platform gives it.
+/// A [start] right after a [stop] goes on with the same loop rather than
+/// starting a second one.
 ///
 /// A caller builds one per thing to poll, and starts it with the lifecycle.
 ///
@@ -114,6 +117,13 @@ final class PollingLoop {
   /// last turn after [stop] ends.
   bool _alive = false;
 
+  /// The wait between two turns in progress, which [stop] cuts short, or
+  /// `null` while a turn runs.
+  Completer<void>? _resting;
+
+  /// The timer that ends [_resting].
+  Timer? _rest;
+
   /// Whether the loop runs, from [start] until [stop].
   bool get running => _running;
 
@@ -126,10 +136,12 @@ final class PollingLoop {
     unawaited(_loop());
   }
 
-  /// Stops the loop once its current turn is over.
+  /// Stops the loop once its current turn is over, without waiting for the
+  /// wait that would follow it.
   Future<void> stop() async {
     if (!_running) return;
     _running = false;
+    _wake();
     await _stopped?.future;
   }
 
@@ -151,12 +163,28 @@ final class PollingLoop {
           failures++;
           wait = backoff(failures);
         }
-        if (_running) await Future<void>.delayed(wait);
+        if (_running) await _restFor(wait);
       }
     } finally {
       _alive = false;
       _stopped?.complete();
     }
+  }
+
+  /// Waits [wait] before the next turn, or until [_wake] ends the wait.
+  Future<void> _restFor(Duration wait) {
+    final resting = _resting = Completer<void>();
+    _rest = Timer(wait, _wake);
+    return resting.future;
+  }
+
+  /// Ends the wait between two turns, if there is one.
+  void _wake() {
+    _rest?.cancel();
+    _rest = null;
+    final resting = _resting;
+    _resting = null;
+    if (resting != null && !resting.isCompleted) resting.complete();
   }
 
   /// The wait after [failures] failed turns in a row: [pause] doubled at

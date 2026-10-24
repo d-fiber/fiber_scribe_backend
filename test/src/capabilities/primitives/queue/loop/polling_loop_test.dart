@@ -125,6 +125,53 @@ void main() {
     },
   );
 
+  test('stops at once while it waits between two turns', () async {
+    var turns = 0;
+    final loop = PollingLoop(
+      failure: 'down',
+      recovery: 'up',
+      turn: () async {
+        turns++;
+        return const Duration(minutes: 10);
+      },
+    )..start();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final stopping = Stopwatch()..start();
+    await loop.stop().timeout(const Duration(seconds: 5));
+    expect(stopping.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(turns, 1);
+  });
+
+  test('stops at once while it backs off after a failure', () async {
+    final loop = PollingLoop(
+      failure: 'down',
+      recovery: 'up',
+      turn: () async => throw const _Down(),
+    )..start();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final stopping = Stopwatch()..start();
+    await loop.stop().timeout(const Duration(seconds: 5));
+    expect(stopping.elapsed, lessThan(PollingLoop.pause ~/ 2));
+  });
+
+  test('runs a turn again at once when started right after a stop', () async {
+    var turns = 0;
+    final loop = PollingLoop(
+      failure: 'down',
+      recovery: 'up',
+      turn: () async {
+        turns++;
+        return const Duration(minutes: 10);
+      },
+    )..start();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await loop.stop();
+    loop.start();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await loop.stop();
+    expect(turns, 2);
+  });
+
   test('runs one loop only when started again right after a stop', () async {
     var running = 0;
     var most = 0;
