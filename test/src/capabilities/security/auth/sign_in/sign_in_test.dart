@@ -259,6 +259,44 @@ void main() {
     },
   );
 
+  test(
+    'refuses a sign-in banned while under way, and leaves it no session',
+    () async {
+      var banning = false;
+      final watched = AuthClientBuilder('watched')
+        ..admits((account) async {
+          if (banning) {
+            banning = false;
+            await AuthCapability.ban(account.id, reason: 'fraud');
+          }
+          return const Admitted();
+        });
+      await closeAuth();
+      await openAuth([watched]);
+      final (email, device) = await signedUp(role: watched);
+      final account = (await accountTable
+          .where((o) => o.role.eq('watched')..email.eq(email))
+          .one())!;
+      banning = true;
+      final result = await asRequest(
+        () => watched.signIn.password(
+          email: email,
+          password: 'a good password',
+          device: device,
+        ),
+      );
+      expect(
+        ((result as SignInRefused).reason, result.detail),
+        (SignInRefusal.banned, 'fraud'),
+      );
+      expect(
+        await watched.sessions.of(account.id),
+        isEmpty,
+        reason: 'a ban written during a sign-in must not miss its session',
+      );
+    },
+  );
+
   test('refuses an account its role does not admit', () async {
     final closed = testRole(
       'closed',

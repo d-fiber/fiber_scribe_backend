@@ -166,6 +166,13 @@ Future<SignInResult?> secondFactorGate(
 /// device is handled as [check] says, then the session opens, with the
 /// [recoveryCodes] of an app the sign-in just confirmed.
 ///
+/// The ban is read again once the session is written, and a ban found then
+/// closes it and answers [SignInRefusal.banned]. A ban writes its row and
+/// then closes the sessions of the account, so a ban written while this
+/// sign-in was under way either is seen here, or closes this session
+/// after it: without the second reading, a sign-in that passed [refusalOf]
+/// just before the ban kept a session the ban never saw.
+///
 /// An unknown device is challenged only when the role asks for it, the
 /// mail can send the code, and the account has an email; five codes an
 /// hour at most go to one account, after which the sign-in is refused as
@@ -221,6 +228,10 @@ Future<SignInResult> completeSession(
     deviceId: trusted.id,
     deviceToken: token,
   );
+  if (await banReasonOf(account) case final reason?) {
+    await runtime.sessions.revoke(session.sessionId);
+    return SignInRefused(SignInRefusal.banned, detail: reason);
+  }
   if (!known) {
     await runtime.messages.notify(role, account, AuthNoticeKind.newDevice);
   }
