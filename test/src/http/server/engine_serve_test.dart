@@ -103,6 +103,27 @@ Future<String> _get(HttpClient client, int port) async {
   return utf8.decodeStream(response);
 }
 
+final class _Named extends Get<void> {
+  _Named(this.reached);
+
+  final List<String> reached;
+
+  @override
+  Result call(RequestContext<void> context) {
+    reached.add(context.param('name'));
+    return Ok(context.param('name'));
+  }
+}
+
+Future<String> _statusLine(int port, String path) async {
+  final socket = await Socket.connect('127.0.0.1', port);
+  socket.write(
+    'GET $path HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+  );
+  final answer = await utf8.decodeStream(socket);
+  return answer.substring(0, answer.indexOf('\r\n'));
+}
+
 void main() {
   late HttpClient client;
 
@@ -235,5 +256,57 @@ void main() {
     await response.drain<void>();
 
     expect(response.statusCode, HttpStatus.serviceUnavailable);
+  });
+
+  test('refuses a path with a dot segment before any handler, so the '
+      'path it reads is the one the engine routed', () async {
+    final reached = <String>[];
+    final guarded = <String>[];
+    final (routes, handlers) = engineTableOf(
+      [
+        ScribeRoute('/admin/<name>', Endpoints([_Named(reached)])),
+      ],
+      wrap: (handler) => (context) {
+        guarded.add(context.request.uri.path);
+        return handler(context);
+      },
+    );
+    final server = startEngine(
+      settings: _settings,
+      routes: routes,
+      dispatch: EngineDispatch(handlers),
+      address: InternetAddress.loopbackIPv4,
+    );
+    addTearDown(() => server.close(force: true));
+
+    for (final path in [
+      '/admin/..',
+      '/admin/.',
+      '/admin/%2e%2e',
+      '/admin/%2E',
+      '/admin/.%2e',
+      '/admin/%2e.',
+    ]) {
+      expect(
+        await _statusLine(server.port, path),
+        'HTTP/1.1 400 Bad Request',
+        reason: path,
+      );
+    }
+    for (final path in [
+      '/admin/x',
+      '/admin/..x',
+      '/admin/.env',
+      '/admin/a.b',
+    ]) {
+      expect(
+        await _statusLine(server.port, path),
+        'HTTP/1.1 200 OK',
+        reason: path,
+      );
+    }
+
+    expect(reached, ['x', '..x', '.env', 'a.b']);
+    expect(guarded, ['/admin/x', '/admin/..x', '/admin/.env', '/admin/a.b']);
   });
 }

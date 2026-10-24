@@ -118,10 +118,16 @@ final class EngineDispatch {
   /// A handler that throws answers 500, the failure logged and masked
   /// ([failedRequest]). A request no route matched, on an engine that
   /// answers those itself, and a handler that answers
-  /// [Router.routeNotFound], receive the engine's own 404.
+  /// [Router.routeNotFound], receive the engine's own 404. A path that
+  /// holds a dot segment answers 400 before any handler
+  /// ([_holdsDotSegment]).
   Future<void> call(engine.EngineRequest exchange) async {
     _inFlight++;
     try {
+      if (_holdsDotSegment(exchange.head.path)) {
+        await _answerOnEngine(exchange, _dotSegmentRefusal());
+        return;
+      }
       final route = exchange.head.route;
       final handler = route == _fallbackRoute
           ? _fallback
@@ -164,6 +170,42 @@ final class EngineDispatch {
     }
   }
 }
+
+/// Whether [path], the path of a request as the engine read it, holds a
+/// segment that is `.` or `..`, written as is or with its dots encoded as
+/// `%2e`.
+///
+/// The engine routes the path as the client wrote it, so `/admin/..`
+/// reaches the route `/admin/<name>` with `..` for `name`, while the
+/// address a [Request] reads is a [Uri], which resolves dot segments: the
+/// same request reads `/` as its path. A middleware that guards a part of
+/// the paths by their prefix would let such a request through to the route
+/// it guards, the access log would write another path than the one
+/// served, and an idempotency key would be kept under that other path. A
+/// browser resolves dot segments before it sends a request, so only a
+/// client that means the difference sends one, and it is refused. A
+/// segment that merely starts with a dot, such as `.env` or `..x`, is
+/// not one.
+///
+/// ```dart
+/// _holdsDotSegment('/admin/%2e%2e'); // true
+/// _holdsDotSegment('/admin/.env'); // false
+/// ```
+bool _holdsDotSegment(String path) {
+  if (!path.contains('/.') && !path.contains('/%2')) return false;
+  for (final segment in path.split('/')) {
+    if (segment.isEmpty || segment.length > 6) continue;
+    final dots = segment.replaceAll('%2e', '.').replaceAll('%2E', '.');
+    if (dots == '.' || dots == '..') return true;
+  }
+  return false;
+}
+
+/// The 400 of a path that holds a dot segment, built for each request
+/// since a body is read once.
+Response _dotSegmentRefusal() => const Failure(
+  Refusal.invalid('The path holds a "." or ".." segment.'),
+).toResponse();
 
 /// A server of the engine, or the worker of an isolate attached to it, as
 /// a [HttpServer], so that `shutDown` and a test stop it as they would stop
