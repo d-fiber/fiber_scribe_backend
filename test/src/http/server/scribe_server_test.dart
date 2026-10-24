@@ -712,6 +712,32 @@ void main() {
       expect(await server.stop(), 0, reason: '${server.output}');
     }, timeout: _slow);
 
+    test('lets go at once of a probe or a scrape that announces a body it '
+        'does not send', () async {
+      final server = await _start({'ISOLATES': '1'});
+
+      for (final path in ['/_health/live', '/_health/ready', '/_metrics']) {
+        final watch = Stopwatch()..start();
+        final socket = await Socket.connect('127.0.0.1', server.port);
+        socket.write(
+          'POST $path HTTP/1.1\r\nHost: localhost\r\n'
+          'Content-Length: 100\r\n\r\nx',
+        );
+        final answer = await utf8
+            .decodeStream(socket)
+            .timeout(const Duration(seconds: 20), onTimeout: () => '');
+        socket.destroy();
+
+        expect(answer, startsWith('HTTP/1.1 4'), reason: path);
+        expect(
+          watch.elapsed,
+          lessThan(const Duration(seconds: 3)),
+          reason: path,
+        );
+      }
+      expect(await server.stop(), 0, reason: '${server.output}');
+    }, timeout: _slow);
+
     test('answers the metrics of every isolate, by route pattern, to the '
         'bearer of METRICS_TOKEN only', () async {
       final server = await _start({

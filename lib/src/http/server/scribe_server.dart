@@ -603,11 +603,17 @@ final class _EngineTable {
         ? withAlchemy(notFound, api: alchemyApi)
         : notFound;
     final reserved = <(engine.EngineRoute, Handler)>[
-      (_reserved(const ['GET'], livePath), health),
-      (_reserved(const ['GET'], readyPath), health),
-      (_reserved(_everyMethod, healthPath), health),
-      (_reserved(_everyMethod, '$healthPath/<rest|.*>'), health),
-      (_reserved(_everyMethod, metricsPath), withMetrics(notFound)),
+      (_reserved(const ['GET'], livePath, bodiless: true), health),
+      (_reserved(const ['GET'], readyPath, bodiless: true), health),
+      (_reserved(_everyMethod, healthPath, bodiless: true), health),
+      (
+        _reserved(_everyMethod, '$healthPath/<rest|.*>', bodiless: true),
+        health,
+      ),
+      (
+        _reserved(_everyMethod, metricsPath, bodiless: true),
+        withMetrics(notFound),
+      ),
       (_reserved(_everyMethod, alchemyPath), alchemy),
       (_reserved(_everyMethod, '$alchemyPath/<rest|.*>'), alchemy),
     ];
@@ -637,14 +643,25 @@ final class _EngineTable {
   final EngineDispatch dispatch;
 
   /// A reserved route on [pattern] for [methods], out of CORS and without
-  /// the security headers.
-  static engine.EngineRoute _reserved(List<String> methods, String pattern) =>
-      engine.EngineRoute(
-        methods,
-        pattern,
-        cors: false,
-        securityHeaders: false,
-      );
+  /// the security headers, taking no body at all when [bodiless].
+  ///
+  /// A probe and a scrape read no body, yet the engine reads a small one
+  /// before the request reaches Dart: with the default bound, a client
+  /// that announces a body and sends one byte of it held the connection
+  /// for the whole body deadline, thirty seconds, on a path anyone may
+  /// reach without a token. A bound of zero bytes answers such a request
+  /// 413 at once.
+  static engine.EngineRoute _reserved(
+    List<String> methods,
+    String pattern, {
+    bool bodiless = false,
+  }) => engine.EngineRoute(
+    methods,
+    pattern,
+    cors: false,
+    securityHeaders: false,
+    maxBodyBytes: bodiless ? 0 : null,
+  );
 
   /// Every method scribe routes, which alchemy and its API may receive.
   static final _everyMethod = [
