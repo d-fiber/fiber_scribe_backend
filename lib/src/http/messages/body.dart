@@ -146,9 +146,12 @@ final class _Body {
   }
 
   /// Whether [bytes], the UTF-8 encoding of [text], is plain ASCII: as many
-  /// bytes as code units, none with its high bit set.
-  static bool _isPlainAscii(List<int> bytes, String text) {
-    if (bytes.length != text.length) return false;
-    return bytes.every((byte) => byte & 0x80 == 0);
-  }
+  /// bytes as code units.
+  ///
+  /// UTF-8 writes a code unit under 0x80 in one byte and any other in two
+  /// or three, a lone surrogate included, so the two counts are equal only
+  /// when every code unit is ASCII; reading each byte again cost a quarter
+  /// of the encoding of a text body.
+  static bool _isPlainAscii(List<int> bytes, String text) =>
+      bytes.length == text.length;
 }
