@@ -43,14 +43,16 @@ import 'package:scribe/src/types/errors/refusal.dart';
 /// where its boundary is, how a name is decoded, where a part ends. A
 /// multipart body is fed to the kit chunk by chunk, and each part is bound
 /// there: its head to 16 KiB, a text field to 1 MiB, and a form to 1000
-/// parts. The bytes of a file are kept as the chunks that carried them
-/// until the handler reads them, within the bound of the route.
+/// parts; a URL-encoded form holds 1000 names at most. The bytes of a file
+/// are kept as the chunks that carried them until the handler reads them,
+/// within the bound of the route.
 ///
 /// Throws a [StateError] naming the content type when it is neither
 /// `application/x-www-form-urlencoded` nor `multipart/form-data`; a
 /// [FormatException] when a multipart body has no boundary, a part has no
 /// name, or the body does not follow the format; a [Refusal.tooLarge] when
-/// a part or the form is over a bound of the kit; and, for a URL-encoded
+/// a part or the form is over a bound of the kit, the names of a
+/// URL-encoded form included; and, for a URL-encoded
 /// body, an [ArgumentError] for an escape that does not read and a
 /// [FormatException] for bytes that are not UTF-8.
 ///
@@ -101,8 +103,10 @@ const _multipart = 'multipart/form-data';
 ///
 /// Throws an [ArgumentError] for a character beyond ASCII, a truncated
 /// escape or an escape that is not hexadecimal, with the messages of
-/// `Uri.splitQueryString`, and a [FormatException] for bytes that are not
-/// UTF-8.
+/// `Uri.splitQueryString`, a [FormatException] for bytes that are not
+/// UTF-8, and a [Refusal.tooLarge], a 413, for a form of more than 1000
+/// names, whose map would otherwise take as long to fill as a client that
+/// picks colliding names wants.
 Map<String, String> _urlEncodedFields(String text) {
   switch (kit.readUrlEncoded(text)) {
     case kit.ReadUrlEncoded(:final fields):
@@ -115,6 +119,8 @@ Map<String, String> _urlEncodedFields(String text) {
       throw ArgumentError('Invalid URL encoding');
     case kit.RefusedUrlEncoded(reason: kit.UrlEncodedRefusal.notUtf8):
       throw const FormatException('The form holds bytes that are not UTF-8.');
+    case kit.RefusedUrlEncoded(reason: kit.UrlEncodedRefusal.tooManyFields):
+      throw const Refusal.tooLarge('The form holds more than 1000 names.');
   }
 }
 

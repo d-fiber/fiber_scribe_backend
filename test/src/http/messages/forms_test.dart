@@ -168,6 +168,31 @@ ${'x' * (1024 * 1024 + 1)}
       }
     });
 
+    test('refuses a URL-encoded form of more than 1000 names with a 413, and '
+        'reads one of 1000', () async {
+      Request form(int names) => Request.post(
+        _uri,
+        headers: {'content-type': 'application/x-www-form-urlencoded'},
+        body: [for (var index = 0; index < names; index++) 'k$index=0'].join(
+          '&',
+        ),
+      );
+
+      await expectLater(
+        form(1001).formData(),
+        throwsA(
+          isA<Refusal>()
+              .having((refusal) => refusal.kind, 'kind', RefusalKind.tooLarge)
+              .having(
+                (refusal) => refusal.message,
+                'message',
+                'The form holds more than 1000 names.',
+              ),
+        ),
+      );
+      expect((await form(1000).formData()).fields, hasLength(1000));
+    });
+
     test('an empty URL-encoded body is an empty form', () async {
       final form = await Request.post(
         _uri,
