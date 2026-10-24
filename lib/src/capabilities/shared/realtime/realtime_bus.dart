@@ -255,13 +255,16 @@ final class RealtimeBus {
   /// They are not when the family keeps no event, when [after] is older
   /// than what the family keeps, by its time or its count, when a gap was
   /// marked since, when more than [replayLimit] wait, and when Valkey does
-  /// not answer: the client then reads the state again.
+  /// not answer: the client then reads the state again. A place whose
+  /// millisecond does not fit in 64 bits, which a client forged since no
+  /// stream writes one, is missed too.
   Future<KeptEvents> replay(String family, String after) async {
     const missed = (events: <RealtimeEvent>[], complete: false);
     final keep = _keeps[family];
     if (keep == null || !RealtimeEvent.isId(after)) return missed;
-    final kept = int.parse(after.split('-').first);
-    if (DateTime.now().millisecondsSinceEpoch - kept > keep.inMilliseconds) {
+    final kept = int.tryParse(after.split('-').first);
+    if (kept == null ||
+        DateTime.now().millisecondsSinceEpoch - kept > keep.inMilliseconds) {
       return missed;
     }
     try {

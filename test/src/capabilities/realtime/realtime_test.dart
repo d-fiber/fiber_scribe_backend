@@ -513,6 +513,25 @@ void main() {
       });
 
       test(
+        'sends a gap, then the new events, for a place past 64 bits',
+        () async {
+          RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
+          final (_, frames) = await _connect(
+            server,
+            '/kept/live?since=kept-live:99999999999999999999-0',
+          );
+
+          expect(await _next(frames), {'type': 'gap', 'family': 'kept-live'});
+          await hub.publish(Topic('kept-live'), 5);
+          expect(
+            ((await _next(frames))! as Map<String, Object?>)['data'],
+            5,
+            reason: 'the events after a forged place still reach the socket',
+          );
+        },
+      );
+
+      test(
         'lists who is on the topic, then tells each arrival and departure',
         () async {
           final (_, ana) = await _connect(server, '/room?who=ana');
