@@ -471,6 +471,34 @@ void main() {
       }
     });
 
+    test('names in the log every header the engine refuses, a DEL, an empty '
+        'name or a framing header included', () async {
+      addTearDown(Logger.reset);
+      final refused = <(Map<String, Object>, String)>[
+        ({'x-v': 'a\u007fb'}, 'x-v'),
+        ({'': 'x'}, 'an invalid name'),
+        ({'Transfer-Encoding': 'chunked'}, 'Transfer-Encoding'),
+        ({'connection': 'close'}, 'connection'),
+        ({'keep-alive': 'timeout=5'}, 'keep-alive'),
+      ];
+      for (final (headers, named) in refused) {
+        final log = LogRecorder();
+        Logger.configure(sink: log.call);
+        final reply = await send(
+          (context) => Response(body: 'hidden', headers: headers),
+          'GET',
+          '/',
+        ).timeout(const Duration(seconds: 5));
+
+        expect(reply.status, 500, reason: '$headers');
+        expect(
+          log.entries.map((entry) => entry['header']),
+          contains(named),
+          reason: '$headers',
+        );
+      }
+    });
+
     test('sends a header with a tab and visible ASCII as it is', () async {
       final reply = await send(
         (context) => Response(headers: {'x-v': 'a\tb ~!'}),
