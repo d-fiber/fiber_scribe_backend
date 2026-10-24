@@ -32,6 +32,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:scribe/scribe.dart';
+import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
 
 import '../../support/clients.dart';
@@ -303,5 +304,29 @@ void main() {
     expect(chunk, 'first');
     expect(again.headers['idempotent-replayed'], isNull);
     expect(route.runs, 2);
+  });
+
+  test('runs and replays a write of a TestRequestContext', () async {
+    final route = _Orders();
+    final key = _newKey();
+    Future<Response> order() => Endpoints([route]).call(
+      TestRequestContext(
+        path: '/',
+        method: HttpMethod.post,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'idempotency-key': key,
+        },
+        body: 'milk',
+      ).context,
+    );
+
+    final first = await order();
+    final again = await order();
+
+    expect(first.statusCode, 201);
+    expect(again.headers['idempotent-replayed'], 'true');
+    expect(await again.body(), 'order 1 of milk');
+    expect(route.runs, 1);
   });
 }

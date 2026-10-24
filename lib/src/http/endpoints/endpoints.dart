@@ -129,7 +129,7 @@ final class Endpoints {
         );
         if (ledger != null) {
           return await ledger.answer(
-            () async => _resultOf(endpoint, ledger.context),
+            () async => _resultOf(endpoint, context),
           );
         }
       }

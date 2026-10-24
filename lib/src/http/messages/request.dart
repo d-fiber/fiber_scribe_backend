@@ -177,8 +177,9 @@ class Request with _MessageBody {
   /// The [url] of this request, kept once read.
   Uri? _url;
 
-  /// What this request reads of the message the client sent.
-  final _RequestSource _source;
+  /// What this request reads of the message the client sent, or the body
+  /// [_holdBody] gave back once it was read whole.
+  _RequestSource _source;
 
   /// The text [body] read and keeps, null before the first read.
   ///
@@ -334,17 +335,15 @@ class Request with _MessageBody {
     return path.substring(handlerPath.length - 1);
   }
 
-  /// This request with [bytes], its body read whole, as a body to read
-  /// again, within the bound and the deadline the endpoint set on this
-  /// one.
+  /// Makes [bytes], the body of this request read whole, the body the
+  /// route reads.
   ///
   /// A reader that had to gather the body before the route, to hash it
-  /// say, hands the route this copy, since the body of this one can be
-  /// read only once.
-  Request _withBody(List<int> bytes) =>
-      Request._(_source.changed(body: bytes), _params, _handlerPath)
-        .._maxBodyBytes = _maxBodyBytes
-        .._bodyTimeout = _bodyTimeout;
+  /// say, gives it back here, since the body the client sent can be read
+  /// only once. The request itself holds it rather than a copy, so every
+  /// context that hands out this request, one a test built included,
+  /// reads it.
+  void _holdBody(List<int> bytes) => _source = _source.changed(body: bytes);
 
   /// This request with the [params] of a route, still under the mounts
   /// above it, with the text [body] kept.

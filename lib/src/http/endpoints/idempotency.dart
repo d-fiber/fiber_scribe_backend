@@ -37,7 +37,8 @@ part of '../runtime.dart';
 /// create a second order. With the same `Idempotency-Key` header, the
 /// second send gets the answer of the first, marked `Idempotent-Replayed:
 /// true`, and the route does not run again. A key is the caller's own: it
-/// is stored under the account the request proved, or its address, so one
+/// is stored under the account the request proved, or its address, the
+/// loopback for a request no server received, built by a test, so one
 /// client never reads the answer of another, and under the method and the
 /// path, so a key reused on another route runs it. The Valkey key starts
 /// with the `prefix` of `VALKEY_URL`, so two deployments that share a
@@ -53,19 +54,18 @@ part of '../runtime.dart';
 /// send runs it. A second send while the
 /// first runs gets a 409, and so does a key reused with another body,
 /// whatever its type: the body is read whole, within the bound of the
-/// route, and hashed as it came, then handed to the route, which runs in
-/// [context]. Without Valkey, the header is not read, and every send runs
+/// route, and hashed as it came, then held by the request for the route
+/// to read. Without Valkey, the header is not read, and every send runs
 /// the route.
 ///
 /// ```dart
 /// final ledger = await _IdempotencyLedger.of(context, 'POST');
 /// if (ledger == null) return endpoint._run(context);
-/// return ledger.answer(() => _resultOf(endpoint, ledger.context));
+/// return ledger.answer(() => _resultOf(endpoint, context));
 /// ```
 final class _IdempotencyLedger {
-  /// The entry [key] of a write whose body hashes to [fingerprint], whose
-  /// route runs in [context].
-  _IdempotencyLedger._(this.key, this.fingerprint, this.context);
+  /// The entry [key] of a write whose body hashes to [fingerprint].
+  _IdempotencyLedger._(this.key, this.fingerprint);
 
   /// The largest answer remembered, 1 MiB; a larger one runs again.
   static const maxStoredBytes = 1024 * 1024;
@@ -78,10 +78,6 @@ final class _IdempotencyLedger {
 
   /// The SHA-256 of the body of the request, as the client sent it.
   final String fingerprint;
-
-  /// The context the route runs in: the one the ledger was made for, with
-  /// the body it read whole handed on to the route.
-  final RequestContext context;
 
   /// The answers kept in Valkey, through the services.
   static IdempotencyKeys get _keys => IdempotencyKeys(Valkey.client);
@@ -117,39 +113,37 @@ final class _IdempotencyLedger {
       prefix: Valkey.client.url.prefix,
       account: account,
       address:
-          scope?.ip ?? context.request.connectionInfo.remoteAddress.address,
+          scope?.ip ??
+          context.request._source.connectionInfo?.remoteAddress.address ??
+          InternetAddress.loopbackIPv4.address,
       method: method,
       target: '${uri.path}?${uri.query}',
       presented: presented,
     );
-    final (fingerprint, routed) = await _fingerprintOf(context);
-    return _IdempotencyLedger._(key, fingerprint, routed);
+    return _IdempotencyLedger._(key, await _fingerprintOf(context.request));
   }
 
-  /// The SHA-256 of the body of the request of [context], and the context
-  /// the route then runs in.
+  /// The SHA-256 of the body of [request].
   ///
   /// The bytes are hashed as they came, whatever the content type: a key
   /// sent again with another file is a 409 like one sent with another
   /// JSON. They are read whole within the [Endpoint.maxBodyBytes] and the
   /// [Endpoint.bodyTimeout] of the route, a 413 or a 400 past them, so a
   /// send with this header holds its body in memory, up to that bound,
-  /// before the route runs; the route reads it from a copy of the request
-  /// ([Request._withBody]). A body a middleware already read as text is
+  /// before the route runs, and [request] holds the bytes for the route
+  /// to read ([Request._holdBody]), so a context a test built, which
+  /// cannot be copied, works the same. A body a middleware already read as text is
   /// hashed as that text in UTF-8, and one it read as a stream, which the
   /// route cannot read either, as an empty body.
   ///
   /// Throws a [Refusal.tooLarge] for a body over the bound of the route,
   /// and a [Refusal.invalid] for one that does not arrive in time.
-  static Future<(String, RequestContext)> _fingerprintOf(
-    RequestContext context,
-  ) async {
-    final request = context.request;
+  static Future<String> _fingerprintOf(Request request) async {
     if (request._keptText case final kept?) {
-      return ('${sha256.convert(utf8.encode(await kept.future))}', context);
+      return '${sha256.convert(utf8.encode(await kept.future))}';
     }
     if (!request._source.carriesBody || request._source.bodyTaken) {
-      return ('${sha256.convert(const [])}', context);
+      return '${sha256.convert(const [])}';
     }
     final maxBytes = request._maxBodyBytes ?? Request.defaultMaxBodyBytes;
     if (request._declaredOver(maxBytes)) throw _tooLarge(maxBytes);
@@ -158,10 +152,8 @@ final class _IdempotencyLedger {
       maxBytes,
       request._bodyTimeout ?? Request.defaultBodyTimeout,
     );
-    return (
-      '${sha256.convert(bytes)}',
-      RequestContext._sharing(request._withBody(bytes), context._state),
-    );
+    request._holdBody(bytes);
+    return '${sha256.convert(bytes)}';
   }
 
   /// The answer of the write, running [run] when this is its first send.
