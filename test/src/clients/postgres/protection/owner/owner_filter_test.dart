@@ -33,6 +33,7 @@ import 'dart:convert';
 import 'package:engine/services.dart';
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
+import 'package:scribe/src/clients/postgres/retention/expiry_purge.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
 
@@ -660,6 +661,33 @@ void main() {
       );
       expect(await orderTable.history(order.id, testSystem), isEmpty);
     });
+
+    test(
+      'removes the history of one table through its index on the table and '
+      'the time',
+      () async {
+        final plan = await Postgres.transaction(() async {
+          await Postgres.unscopedSql(
+            testSystem,
+            'SET LOCAL enable_seqscan = off',
+          );
+          return Postgres.unscopedSql(
+            testSystem,
+            'EXPLAIN $historyPurgeSql',
+            [86400, 1000, 'orders'],
+          );
+        });
+        final text = [
+          for (final row in plan) row.get(const Column<String>('QUERY PLAN')),
+        ].join('\n');
+        expect(text, contains('__audit_table_at__'), reason: text);
+        expect(
+          text,
+          isNot(contains('__audit___pkey on __audit__ __audit___1')),
+          reason: text,
+        );
+      },
+    );
 
     test('verify names an audited table whose trigger is missing', () async {
       await Postgres.unscopedSql(

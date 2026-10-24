@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/postgres/database/database.dart';
 import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
 import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
@@ -61,9 +62,7 @@ Future<Map<String, int>> purgeExpiredRows(int batchSize) async {
     }
     if (schema.auditKeep case final keep?) {
       removed['__audit__:${schema.name}'] = await _removeInBatches(
-        'DELETE FROM __audit__ WHERE id = ANY(ARRAY(SELECT id FROM __audit__ '
-        r"WHERE table_name = $3 AND at < now() - $1 * interval '1 second' "
-        r'ORDER BY id LIMIT $2))',
+        historyPurgeSql,
         [keep.inSeconds, batchSize, schema.name],
         batchSize,
       );
@@ -71,6 +70,20 @@ Future<Map<String, int>> purgeExpiredRows(int batchSize) async {
   }
   return removed;
 }
+
+/// The statement that removes at most `$2` changes of the history of the
+/// table `$3` older than `$1` seconds, by the clock of Postgres.
+///
+/// It reads them through the index of `__audit__` on the table and the
+/// time, `__audit_table_at__`, and in no order: a batch removes whichever
+/// changes past the `keep` it finds first. Ordered by `id`, Postgres walks
+/// the key of every change of every table to find the first old ones of
+/// one table, and a batch costs what the whole history weighs.
+@internal
+const String historyPurgeSql =
+    'DELETE FROM __audit__ WHERE id = ANY(ARRAY(SELECT id FROM __audit__ '
+    r"WHERE table_name = $3 AND at < now() - $1 * interval '1 second' "
+    r'LIMIT $2))';
 
 /// Runs [sql] with [parameters], which remove at most [batchSize] rows,
 /// until it removes fewer, and answers how many it removed in all.
