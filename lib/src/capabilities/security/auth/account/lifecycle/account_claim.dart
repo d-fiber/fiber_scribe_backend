@@ -43,8 +43,12 @@ import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
 /// thing known of the person, so its sessions close, and its credentials,
 /// passwords and providers alike, its passkeys, its app and recovery codes,
 /// its trusted devices and its pending tokens are removed; the flow that
-/// proved the address then sets the new password, or opens the session of
-/// the code. The link of `AuthCapability.requestEmailVerification`, the
+/// proved the address then writes the proof, closes the sessions once
+/// more, and sets the new password or opens the session of the code. A
+/// sign-in of the maker under way meanwhile reads the account again once
+/// its session is written (`completeSession`): it sees the proof and
+/// closes its session, or its session was written before that last
+/// closing. The link of `AuthCapability.requestEmailVerification`, the
 /// step a password sign-up takes next, proves the address for the account
 /// as it is and removes nothing.
 ///

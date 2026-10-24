@@ -31,6 +31,7 @@ import 'dart:convert';
 
 import 'package:scribe/src/capabilities/security/auth/account/admission.dart';
 import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_bans.dart';
+import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_claim.dart';
 import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
 import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
 import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
@@ -166,12 +167,17 @@ Future<SignInResult?> secondFactorGate(
 /// device is handled as [check] says, then the session opens, with the
 /// [recoveryCodes] of an app the sign-in just confirmed.
 ///
-/// The ban is read again once the session is written, and a ban found then
-/// closes it and answers [SignInRefusal.banned]. A ban writes its row and
-/// then closes the sessions of the account, so a ban written while this
-/// sign-in was under way either is seen here, or closes this session
-/// after it: without the second reading, a sign-in that passed [refusalOf]
-/// just before the ban kept a session the ban never saw.
+/// The ban and the account are read again once the session is written. A
+/// ban found then closes the session and answers [SignInRefusal.banned];
+/// an account gone, moved to another role, or whose email or phone, or
+/// their proof, changed since the sign-in read it closes the session and
+/// answers [SignInRefusal.invalidCredentials]. Each of those writes its
+/// row and then closes the sessions of the account, a ban as much as the
+/// owner who proves an address and takes back an account someone else
+/// made with it ([claimAccount]), so a change written while this sign-in
+/// was under way either is seen here, or closes this session after it:
+/// without the second reading, a sign-in that passed its checks just
+/// before kept a session the change never saw.
 ///
 /// An unknown device is challenged only when the role asks for it, the
 /// mail can send the code, and the account has an email; five codes an
@@ -228,9 +234,17 @@ Future<SignInResult> completeSession(
     deviceId: trusted.id,
     deviceToken: token,
   );
-  if (await banReasonOf(account) case final reason?) {
+  final (current, ban) = await (
+    accountTable.find(account.id),
+    banReasonOf(account),
+  ).wait;
+  if (ban != null) {
     await runtime.sessions.revoke(session.sessionId);
-    return SignInRefused(SignInRefusal.banned, detail: reason);
+    return SignInRefused(SignInRefusal.banned, detail: ban);
+  }
+  if (current == null || !_sameHolding(account, current)) {
+    await runtime.sessions.revoke(session.sessionId);
+    return const SignInRefused(SignInRefusal.invalidCredentials);
   }
   if (!known) {
     await runtime.messages.notify(role, account, AuthNoticeKind.newDevice);
@@ -239,3 +253,13 @@ Future<SignInResult> completeSession(
   await callbacks.tell(callbacks.signedIn, account.id, role.name, method);
   return SignedIn(session, recoveryCodes: recoveryCodes);
 }
+
+/// Whether [now], the account as read once its session was written, holds
+/// what [before], the account the sign-in proved, held: the same role, the
+/// same email and phone, proven at the same instants.
+bool _sameHolding(Account before, Account now) =>
+    before.role == now.role &&
+    before.email == now.email &&
+    before.emailVerifiedAt == now.emailVerifiedAt &&
+    before.phone == now.phone &&
+    before.phoneVerifiedAt == now.phoneVerifiedAt;

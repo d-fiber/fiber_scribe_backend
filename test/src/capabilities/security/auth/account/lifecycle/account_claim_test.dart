@@ -159,4 +159,54 @@ void main() {
     expect(await resetByOwner(email), isA<Changed>());
     expect(await user.mfa.enabled(session.accountId), isTrue);
   });
+
+  test(
+    'leaves no session to a sign-in of the maker under way while the owner proves the address',
+    () async {
+      Future<void> Function()? duringAdmission;
+      final open = AuthClientBuilder('open')
+        ..trustNewDevices()
+        ..admits((account) async {
+          final claim = duringAdmission;
+          duringAdmission = null;
+          await claim?.call();
+          return const Admitted();
+        });
+      await closeAuth();
+      await openAuth([open]);
+      final email = freshEmail();
+      final made =
+          (await asRequest(
+                    () => open.signUp.password(
+                      email: email,
+                      password: _makerPassword,
+                      device: freshDevice(),
+                    ),
+                  )
+                  as SignedIn)
+              .session;
+      await asRequest(() => open.passwords.requestReset(email));
+      final link = await lastResetLink();
+      duringAdmission = () async {
+        expect(
+          await open.passwords.reset(link, _ownerPassword),
+          isA<Changed>(),
+        );
+      };
+      final result = await asRequest(
+        () => open.signIn.password(
+          email: email,
+          password: _makerPassword,
+          device: freshDevice(),
+        ),
+      );
+      expect(duringAdmission, isNull, reason: 'the owner reset meanwhile');
+      expect(result, isA<SignInRefused>());
+      expect(
+        await open.sessions.of(made.accountId),
+        isEmpty,
+        reason: 'the maker must not keep a session in the claimed account',
+      );
+    },
+  );
 }

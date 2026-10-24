@@ -182,14 +182,19 @@ const Set<TokenPurpose> _codes = {
 /// An address proven here for the first time hands the account to the
 /// person who proved it, and removes what it gained before, its password
 /// included ([claimAccount]): its owner sets a new one through
-/// `passwords.set` if they want one.
+/// `passwords.set` if they want one. The sessions close once more after
+/// the proof is written, so that a sign-in of whoever made the account,
+/// under way meanwhile, keeps none: it either sees the proof once its
+/// session is written, or loses its session here.
 Future<Account> _proven(Account account, Contact contact) async {
   if (contact.provenAt(account) != null) return account;
   await claimAccount(account.id);
-  return switch (await contact.markProven(account, Clock.now())) {
+  final proven = switch (await contact.markProven(account, Clock.now())) {
     Written(value: [final row, ...]) => row,
     _ => account,
   };
+  await AuthCapability.runtime.sessions.revokeAll(account.id);
+  return proven;
 }
 
 /// Creates the account of the sign-up [token] of [contact] whose code was
