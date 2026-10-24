@@ -391,4 +391,30 @@ void main() {
       });
     },
   );
+
+  test('answers an error to a message nested too deep or too wide, and '
+      'keeps the socket open', () async {
+    final socket = await _open(server, '/echo');
+    final frames = StreamIterator(socket);
+    Future<String> next() async {
+      expect(
+        await frames.moveNext().timeout(const Duration(seconds: 5)),
+        isTrue,
+      );
+      return frames.current as String;
+    }
+
+    expect(await next(), '{"type":"open"}');
+    socket.add('${'[' * 129}${']' * 129}');
+    final deep = await next();
+    socket.add(jsonEncode({for (var i = 0; i < 1001; i++) 'k$i': i}));
+    final wide = await next();
+    socket.add('"still here"');
+    final echoed = await next();
+
+    expect(deep, allOf(contains('invalid'), contains('nests deeper')));
+    expect(wide, allOf(contains('invalid'), contains('1000')));
+    expect(echoed, contains('still here'));
+    expect(socket.closeCode, isNull);
+  });
 }

@@ -203,8 +203,9 @@ abstract class Upload<T> extends Endpoint<T> {
   /// and an `Idempotency-Key` never keeps nor replays it.
   ///
   /// Throws a [Refusal.invalid] for a body that is not an object with a
-  /// `name` and a `size`, or whose `data` is not a [T], and a
-  /// [Refusal.tooLarge] for a body over 1 MiB.
+  /// `name` and a `size`, whose `data` is not a [T], or that nests deeper
+  /// than 128 levels or holds an object of more than 1000 members
+  /// ([_checkJsonShape]), and a [Refusal.tooLarge] for a body over 1 MiB.
   Future<Result> _start(RequestContext context) async {
     final text = await context.request.body();
     if (utf8.encode(text).length > _maxStartBytes) {
@@ -212,6 +213,7 @@ abstract class Upload<T> extends Endpoint<T> {
         'The start of an upload holds at most 1 MiB.',
       );
     }
+    _checkJsonShape(text);
     final Object? json;
     try {
       json = jsonDecode(text);

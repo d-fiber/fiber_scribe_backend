@@ -426,13 +426,20 @@ final class _RealtimeSession {
   }
 
   /// Answers one [frame] of the client.
+  ///
+  /// A frame is read within the bounds of a JSON body a client sends, 128
+  /// levels and 1000 members to an object ([_checkJsonShape]): one past
+  /// them gets an `invalid` error frame and the socket stays open.
   Future<void> _answer(Object? frame) async {
     if (frame is! String) {
       return _error(const Refusal.invalid('Expected a JSON text message.'));
     }
     final Object? message;
     try {
+      _checkJsonShape(frame);
       message = jsonDecode(frame);
+    } on Refusal catch (refusal) {
+      return _error(refusal);
     } on FormatException {
       return _error(const Refusal.invalid('Expected a JSON text message.'));
     }

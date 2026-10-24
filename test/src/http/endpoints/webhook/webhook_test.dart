@@ -335,6 +335,18 @@ void main() {
       },
     );
 
+    test('answers 400 to a signed body nested too deep or too wide', () async {
+      final deep = await _deliver(_Events(), '{"a":${'[' * 128}${']' * 128}}');
+      final wide = await _deliver(
+        _Events(),
+        jsonEncode({for (var i = 0; i < 1001; i++) 'k$i': i}),
+      );
+
+      expect((deep.status, wide.status), (400, 400));
+      expect(deep.body, contains('nests deeper'));
+      expect(wide.body, contains('1000'));
+    });
+
     test('answers POST only, as a webhook caller only', () async {
       expect((await send(_serving(), 'GET', '/hooks')).status, 405);
       expect(_Events().caller, AllowedCaller.webhook);
@@ -350,6 +362,23 @@ void main() {
     });
 
     tearDownAll(Valkey.close);
+
+    test(
+      'answers 400 to a delivery nested too deep, without its route',
+      () async {
+        final route = _Counted();
+
+        final reply = await _deliver(
+          route,
+          '{"a":${'[' * 128}${']' * 128}}',
+          delivery: 'deep-${DateTime.now().microsecondsSinceEpoch}',
+        );
+
+        expect(reply.status, 400);
+        expect(reply.body, contains('nests deeper'));
+        expect(route.calls, 0);
+      },
+    );
 
     test('handles a delivery once, and answers 200 to its retry', () async {
       final route = _Counted();

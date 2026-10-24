@@ -283,6 +283,35 @@ void main() {
     },
   );
 
+  test(
+    'refuses a start nested too deep or too wide before decoding it',
+    () async {
+      final deep = await server.post(
+        '/clips',
+        body: utf8.encode(
+          '{"name":"a.bin","size":1,"data":${'[' * 128}${']' * 128}}',
+        ),
+      );
+      final wide = await server.begin('/clips', {
+        'name': 'a.bin',
+        'size': 1,
+        'data': {for (var i = 0; i < 1001; i++) 'k$i': i},
+      });
+
+      expect(deep.$1, 400);
+      expect(
+        (deep.$2! as Map)['error'],
+        containsPair('message', contains('nests deeper')),
+      );
+      expect(wide.$1, 400);
+      expect(
+        (wide.$2! as Map)['error'],
+        containsPair('message', contains('1000')),
+      );
+      expect(await pendingRows(), 0);
+    },
+  );
+
   test('refuses a start the kit or the route turns down', () async {
     final large = await server.begin('/clips', {
       'name': 'a.bin',
