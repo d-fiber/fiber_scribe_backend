@@ -161,6 +161,28 @@ void main() {
     );
   });
 
+  test(
+    'refuses the certificate Mailpit draws itself unless told to accept any',
+    () async {
+      final subject = 'Untrusted ${Identifier.next()}';
+      final mailer = SmtpMailer(
+        MailUrl.parse(smtpTestUrl()),
+        timeout: const Duration(seconds: 5),
+      );
+      addTearDown(mailer.close);
+      await expectLater(
+        mailer.send(_email(subject)),
+        throwsA(
+          isA<MailUnavailable>().having(
+            (failure) => failure.message,
+            'message',
+            allOf(contains('failed TLS'), contains('certificate')),
+          ),
+        ),
+      );
+    },
+  );
+
   test('reports a server it cannot reach as unavailable', () {
     expect(
       () => _mailer('smtp://127.0.0.1:1?tls=none').send(_email('Nowhere')),
