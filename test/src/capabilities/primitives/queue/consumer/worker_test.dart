@@ -67,6 +67,55 @@ final class _Secret extends JsonModel {
       _newerSeal.sealJson({'text': text}, 'secrets');
 }
 
+final class _Unprintable implements Exception {
+  const _Unprintable();
+
+  @override
+  String toString() => throw StateError('no text for this error');
+}
+
+final class _ImpatientBroker implements Broker {
+  _ImpatientBroker(this.inner);
+
+  final MemoryBroker inner;
+
+  @override
+  Future<List<ReceivedMessage>> receive(
+    String queue, {
+    required int max,
+    required Duration visibility,
+    required Duration wait,
+  }) => inner.receive(
+    queue,
+    max: max,
+    visibility: visibility,
+    wait: Duration.zero,
+  );
+
+  @override
+  Future<void> declare(String queue) => inner.declare(queue);
+
+  @override
+  Future<void> publish(String queue, String body) => inner.publish(queue, body);
+
+  @override
+  Future<void> extend(
+    String queue,
+    ReceivedMessage message,
+    Duration visibility,
+  ) => inner.extend(queue, message, visibility);
+
+  @override
+  Future<void> acknowledge(String queue, ReceivedMessage message) =>
+      inner.acknowledge(queue, message);
+
+  @override
+  Future<int?> waiting(String queue) => inner.waiting(queue);
+
+  @override
+  Future<void> close() => inner.close();
+}
+
 final class _AckLosingBroker implements Broker {
   _AckLosingBroker(this.inner);
 
@@ -398,8 +447,8 @@ void main() {
       Logger.configure(sink: log.call);
       addTearDown(Logger.reset);
       final queue = QueueClientBuilder<Note>('faulty-settles')
-        ..handle((message) async => throw StateError('always'))
-        ..backoff(const Duration(days: 100), max: const Duration(days: 200));
+        ..handle((message) async => throw const _Unprintable())
+        ..retries(0);
       await open([queue]);
       await queue.push(const Note('stuck'));
       expect(await QueueCapability.drain(), 1);
@@ -498,18 +547,20 @@ void main() {
   test(
     'leaves a job still running at the end of the stop to come back',
     () async {
-      const lease = Duration(milliseconds: 300);
+      const lease = Duration(milliseconds: 1500);
+      final impatient = _ImpatientBroker(broker);
       final release = Completer<void>();
       final runs = <int>[];
       final queue = textQueue('stopped-jobs', (message) async {
         runs.add(message.attempt);
         if (runs.length == 1) await release.future;
       }, processingTimeout: const Duration(minutes: 1));
-      await open([queue]);
+      await QueueCapability.openWith(impatient, queues: [queue]);
+      await Postgres.migrate();
       final worker = Worker<Note>(
         queue,
-        broker,
-        ValkeyDelayedJobs(Valkey.client, broker, _keys),
+        impatient,
+        ValkeyDelayedJobs(Valkey.client, impatient, _keys),
         lease: lease,
       )..start();
       await queue.push(const Note('export'));
@@ -523,8 +574,8 @@ void main() {
       await Future<void>.delayed(lease * 2);
       final next = Worker<Note>(
         queue,
-        broker,
-        ValkeyDelayedJobs(Valkey.client, broker, _keys),
+        impatient,
+        ValkeyDelayedJobs(Valkey.client, impatient, _keys),
         lease: lease,
       );
       expect(await next.turn(wait: Duration.zero), 1);
