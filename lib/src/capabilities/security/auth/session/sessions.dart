@@ -302,10 +302,20 @@ final class Sessions {
     }).delete();
   }
 
-  /// Removes the sessions opened on [deviceId].
-  Future<void> revokeDevice(DeviceId deviceId) async {
+  /// Removes the sessions of [accountId] opened on [deviceId].
+  ///
+  /// Only the sessions of [accountId] go: a device identifier sent by a
+  /// client, which names another account's device, closes nothing of that
+  /// account. Identifiers that are not ones scribe writes remove nothing,
+  /// without a query.
+  Future<void> revokeDevice(AccountId accountId, DeviceId deviceId) async {
+    if (!Identifier.isValid(accountId) || !Identifier.isValid(deviceId)) {
+      return;
+    }
     _alive.clear();
-    await sessionTable.where((o) => o.deviceId.eq(deviceId)).delete();
+    await sessionTable
+        .where((o) => o.accountId.eq(accountId)..deviceId.eq(deviceId))
+        .delete();
   }
 
   /// The access token [text] proves, when one of [keys] signed it and it

@@ -189,4 +189,14 @@ void main() {
     authenticator.signCount = 1;
     expect(await signIn(authenticator, freshDevice()), isA<SignInRefused>());
   });
+
+  test('answers malformed identifiers as no account and no passkey', () async {
+    final (caller, _) = await registered();
+    expect(await user.passkeys.of(const AccountId('not an id')), isEmpty);
+    final removed = await asRequest(
+      () => user.passkeys.remove(caller, const PasskeyId('0199')),
+    );
+    expect((removed as ChangeRefused).reason, ChangeRefusal.invalidInput);
+    expect(await user.passkeys.of(AccountId(caller.id)), hasLength(1));
+  });
 }

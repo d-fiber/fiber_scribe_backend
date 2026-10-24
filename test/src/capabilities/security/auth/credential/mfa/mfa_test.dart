@@ -298,4 +298,12 @@ void main() {
     final forged = await asRequest(() => user.mfa.newRecoveryCodes(stranger));
     expect((forged as ChangeRefused).reason, ChangeRefusal.invalidCredentials);
   });
+
+  test(
+    'answers a malformed account identifier as an account without app',
+    () async {
+      expect(await user.mfa.enabled(const AccountId('0199')), isFalse);
+      expect(await user.mfa.recoveryCodesLeft(const AccountId('0199')), 0);
+    },
+  );
 }

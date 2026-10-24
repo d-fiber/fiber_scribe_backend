@@ -41,6 +41,7 @@ import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
 import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
 import 'package:scribe/src/http/rate_limit/rate_decision.dart';
 import 'package:scribe/src/types/scope/caller.dart';
+import 'package:scribe/src/types/values/identifier.dart';
 
 /// The passkeys of the accounts of one role, which their owners add from a
 /// session, list and remove.
@@ -185,8 +186,10 @@ final class RolePasskeys {
   }
 
   /// The passkeys of [accountId], the most recently made first; none when
-  /// the account is not of this role.
+  /// the account is not of this role, or [accountId] is not an identifier
+  /// scribe writes, such as a path segment a route passes as it came.
   Future<List<Passkey>> of(AccountId accountId) async {
+    if (!Identifier.isValid(accountId)) return const [];
     final account = await accountTable.find(accountId);
     if (account?.role != role.name) return const [];
     return AuthCapability.runtime.passkeys.of(accountId);
@@ -194,8 +197,9 @@ final class RolePasskeys {
 
   /// Removes the passkey [passkeyId] of the account of [caller].
   ///
-  /// A passkey of another account answers [ChangeRefusal.invalidInput]. The
-  /// owner receives the notice [AuthNoticeKind.passkeyRemoved].
+  /// A passkey of another account, or an identifier that is not one scribe
+  /// writes, answers [ChangeRefusal.invalidInput]. The owner receives the
+  /// notice [AuthNoticeKind.passkeyRemoved].
   Future<AccountChange> remove(
     AuthenticatedCaller caller,
     PasskeyId passkeyId,
@@ -209,7 +213,8 @@ final class RolePasskeys {
     if (!await runtime.sessions.isRecent(session, account.id)) {
       return const ChangeRefused(ChangeRefusal.reauthenticationRequired);
     }
-    if (!await runtime.passkeys.remove(account.id, passkeyId)) {
+    if (!Identifier.isValid(passkeyId) ||
+        !await runtime.passkeys.remove(account.id, passkeyId)) {
       return const ChangeRefused(ChangeRefusal.invalidInput);
     }
     await runtime.messages.notify(role, account, AuthNoticeKind.passkeyRemoved);

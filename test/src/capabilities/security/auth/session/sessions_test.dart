@@ -155,6 +155,42 @@ void main() {
   });
 
   test(
+    'leaves the sessions on the device of another account open when asked to remove it',
+    () async {
+      final mine = await session();
+      final theirs = await session();
+      final theirDevice = (await user.devices.of(theirs.accountId)).single;
+      expect(
+        await user.devices.remove(mine.accountId, theirDevice.id),
+        isFalse,
+      );
+      expect(
+        await AuthCapability.refresh(theirs.refreshToken),
+        isNotNull,
+        reason: 'a device of another account keeps its sessions',
+      );
+      expect(await user.devices.of(theirs.accountId), hasLength(1));
+    },
+  );
+
+  test('answers a malformed device identifier as no device', () async {
+    final tokens = await session();
+    expect(
+      await user.devices.remove(tokens.accountId, const DeviceId('0199')),
+      isFalse,
+    );
+    expect(
+      await user.devices.remove(
+        const AccountId('0199'),
+        (await user.devices.of(tokens.accountId)).single.id,
+      ),
+      isFalse,
+    );
+    expect(await user.devices.of(const AccountId('not an id')), isEmpty);
+    expect(await AuthCapability.refresh(tokens.refreshToken), isNotNull);
+  });
+
+  test(
     'revokes the session when a secret several turns old comes back',
     () async {
       final first = await session();

@@ -30,6 +30,7 @@
 import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
 import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
 import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
+import 'package:scribe/src/types/values/identifier.dart';
 
 /// The devices of the accounts of one role.
 ///
@@ -55,15 +56,25 @@ final class RoleDevices {
       : const [];
 
   /// Removes the device [deviceId] of [accountId] and closes the sessions
-  /// opened on it, and answers whether it existed.
+  /// of [accountId] opened on it, and answers whether it existed.
+  ///
+  /// A device of another account is left as it is, with its sessions, so a
+  /// route that passes the identifier its caller sent cannot sign anyone
+  /// else out; an identifier that is not one scribe writes answers false.
   Future<bool> remove(AccountId accountId, DeviceId deviceId) async {
-    if (!await _ofRole(accountId)) return false;
+    if (!Identifier.isValid(deviceId) || !await _ofRole(accountId)) {
+      return false;
+    }
     final runtime = AuthCapability.runtime;
-    await runtime.sessions.revokeDevice(deviceId);
+    await runtime.sessions.revokeDevice(accountId, deviceId);
     return runtime.devices.remove(accountId, deviceId);
   }
 
   /// Whether [accountId] names an account of this role.
+  ///
+  /// An [accountId] that is not an identifier scribe writes, such as a path
+  /// segment a route passes as it came, names none, without a query.
   Future<bool> _ofRole(AccountId accountId) async =>
+      Identifier.isValid(accountId) &&
       (await accountTable.find(accountId))?.role == role.name;
 }
