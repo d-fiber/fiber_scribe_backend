@@ -220,6 +220,12 @@ final class ValkeyRateLimiter implements RateLimitDriver {
   /// The verdict [ask] gets from Valkey, or `null` when Valkey is paused
   /// after an outage or fails now.
   ///
+  /// Valkey is asked always while it answers, and after an outage only once
+  /// [outagePause] is over, by a single call at a time, the probe. Only the
+  /// probe ends the probing: a call sent before the outage that ends while
+  /// the probe waits leaves it alone, or a second probe would start beside
+  /// the first once the pause it renews is over.
+  ///
   /// Any failure counts as an outage, a [ValkeyException] as much as a reply
   /// the services cannot read, so that a call is always answered and the
   /// probe after an outage always ends: a probe left open would keep every
@@ -227,7 +233,12 @@ final class ValkeyRateLimiter implements RateLimitDriver {
   Future<ValkeyRateVerdict?> _ask(
     Future<ValkeyRateVerdict> Function() ask,
   ) async {
-    if (!_mayAsk()) return null;
+    final pausedUntil = _pausedUntil;
+    final probe = pausedUntil != null;
+    if (probe && (_probing || _clock.elapsedMicroseconds < pausedUntil)) {
+      return null;
+    }
+    if (probe) _probing = true;
     try {
       final verdict = await ask();
       _recovered();
@@ -236,17 +247,8 @@ final class ValkeyRateLimiter implements RateLimitDriver {
       _failed(error);
       return null;
     } finally {
-      _probing = false;
+      if (probe) _probing = false;
     }
-  }
-
-  /// Whether Valkey may be asked now: always while it answers, and after an
-  /// outage only once [outagePause] is over, by a single call at a time.
-  bool _mayAsk() {
-    final pausedUntil = _pausedUntil;
-    if (pausedUntil == null) return true;
-    if (_probing || _clock.elapsedMicroseconds < pausedUntil) return false;
-    return _probing = true;
   }
 
   /// Pauses Valkey for [outagePause], because of [error], saying so once

@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:scribe/scribe.dart';
@@ -526,4 +528,68 @@ void main() {
       });
     }
   });
+
+  test(
+    'keeps a single probe while a call sent before the outage ends',
+    () async {
+      final received = <String>[];
+      final connections = <Socket>[];
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((connection) {
+        connections.add(connection);
+        connection.listen((bytes) {
+          final text = latin1.decode(bytes);
+          final bucket = [
+            'slow',
+            'fails',
+            'probe',
+            'late',
+          ].firstWhere(text.contains, orElse: () => 'other');
+          received.add(bucket);
+          if (bucket == 'slow') {
+            Timer(
+              const Duration(milliseconds: 1600),
+              () => connection.write('-ERR slow\r\n'),
+            );
+          } else if (bucket == 'fails') {
+            connection.write('-ERR fails\r\n');
+          }
+        });
+      });
+      final client = ValkeyClient(
+        ValkeyUrl.parse(
+          'valkey://127.0.0.1:${server.port}?pool=16&timeout_ms=5000',
+        ),
+      );
+      addTearDown(() async {
+        for (final connection in connections) {
+          connection.destroy();
+        }
+        await server.close();
+      });
+      final limiter = ValkeyRateLimiter(client);
+      final limit = _limit(limit: 100);
+
+      final slow = limiter.hit(limit, 'slow');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await limiter.hit(limit, 'fails');
+      await _waitOutOfPause();
+      final probe = limiter.hit(limit, 'probe');
+      await slow;
+      await _waitOutOfPause();
+      final late = [
+        for (var call = 0; call < 5; call++) limiter.hit(limit, 'late'),
+      ];
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final sent = [...received];
+      await client.close();
+      await Future.wait([probe, ...late]);
+
+      expect(
+        sent,
+        ['slow', 'fails', 'probe'],
+        reason: 'a call that is not the probe ended it, and another probe left',
+      );
+    },
+  );
 }
