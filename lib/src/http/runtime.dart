@@ -122,6 +122,7 @@ part 'endpoints/webhook/delivery_ledger.dart';
 part 'endpoints/webhook/webhook.dart';
 part 'messages/body.dart';
 part 'messages/headers.dart';
+part 'messages/json_shape.dart';
 part 'messages/message.dart';
 part 'messages/request.dart';
 part 'messages/request_source.dart';

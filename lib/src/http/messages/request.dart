@@ -272,6 +272,25 @@ class Request with _MessageBody {
   /// The body of [_source], which then knows it was handed out.
   Stream<List<int>> _takeBody() => _source.read();
 
+  /// The body of this request decoded as JSON, as [Response.json] reads
+  /// its own, once the text is within the bounds of a JSON body a client
+  /// sends.
+  ///
+  /// Throws a [Refusal.invalid], a 400, for a body that nests deeper than
+  /// 128 levels or holds an object of more than 1000 members
+  /// ([_checkJsonShape]), and a [FormatException] for a body that is not
+  /// JSON, an empty body included.
+  ///
+  /// ```dart
+  /// final payload = await context.request.json(); // {name: pen}
+  /// ```
+  @override
+  Future<dynamic> json() async {
+    final text = await body();
+    _checkJsonShape(text);
+    return jsonDecode(text);
+  }
+
   @override
   void _keepBody(Completer<String> body) => _keptText = body;
 

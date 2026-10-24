@@ -117,6 +117,15 @@ final class _Body<T> extends Post<T> {
   Result call(RequestContext<T> context) => Ok({'got': context.body});
 }
 
+final class _ReadsJson extends Post<void> {
+  @override
+  Future<Result> call(RequestContext<void> context) async =>
+      Ok({'got': await context.request.json()});
+}
+
+String _members(int count) =>
+    '{${[for (var index = 0; index < count; index++) '"k$index":0'].join(',')}}';
+
 final class _ProvidedBody extends Post<String> {
   @override
   Result call(RequestContext<String> context) {
@@ -318,6 +327,68 @@ void main() {
         'kind': 'invalid',
         'message': 'The JSON object is not a valid _User.',
       });
+    });
+
+    test('is refused with a 400 when it nests deeper than 128 levels, and '
+        'read at 128', () async {
+      final deep = await _post<List<Object?>>('${'[' * 129}${']' * 129}');
+      final deepObject = await _post<Map<String, Object?>>(
+        '${'{"a":' * 129}0${'}' * 129}',
+      );
+      final held = await _post<List<Object?>>('${'[' * 128}${']' * 128}');
+
+      expect(deep.status, 400);
+      expect((jsonDecode(deep.body) as Map)['error'], {
+        'kind': 'invalid',
+        'message': 'The JSON body nests deeper than 128 levels.',
+      });
+      expect(deepObject.status, 400);
+      expect(held.status, 200);
+    });
+
+    test('is refused with a 400 when one object holds more than 1000 '
+        'members, and read at 1000', () async {
+      final crowded = await _post<Map<String, Object?>>(_members(1001));
+      final nested = await _post<List<Object?>>('[1,{"a":${_members(1001)}}]');
+      final held = await _post<Map<String, Object?>>(_members(1000));
+      final spread = await _post<List<Object?>>(
+        '[${List.filled(3, _members(1000)).join(',')}]',
+      );
+
+      expect(crowded.status, 400);
+      expect((jsonDecode(crowded.body) as Map)['error'], {
+        'kind': 'invalid',
+        'message': 'An object of the JSON body holds more than 1000 members.',
+      });
+      expect(nested.status, 400);
+      expect(held.status, 200);
+      expect(spread.status, 200);
+    });
+
+    test('counts no bracket, colon or escaped quote inside a string', () async {
+      final text = '["${'[{:' * 200}\\\\\\"${'{' * 200}"]';
+      final reply = await _post<List<Object?>>(text);
+
+      expect(reply.status, 200);
+      expect(_got(reply), ['${'[{:' * 200}\\"${'{' * 200}']);
+    });
+
+    test('read by request.json() is held to the same bounds', () async {
+      final router = Router()..all('/json', Endpoints([_ReadsJson()]).call);
+
+      final deep = await send(
+        router.call,
+        'POST',
+        '/json',
+        body: '${'[' * 129}${']' * 129}',
+      );
+      final held = await send(router.call, 'POST', '/json', body: '[[1]]');
+
+      expect(deep.status, 400);
+      expect(held.status, 200);
+      expect(_got(held), [
+        [1],
+      ]);
     });
 
     test('fails with a 500 for a model no one registered', () async {

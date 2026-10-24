@@ -45,9 +45,11 @@ part of '../runtime.dart';
 /// so a body sent to it costs nothing until the route reads it itself.
 ///
 /// Throws a [Refusal.invalid] for a missing, non-JSON or mismatched body,
-/// or one that is not text in its charset, which answers 400 before the
-/// endpoint runs, a [Refusal.tooLarge] for a body over the bound, a 413,
-/// and an [UnregisteredModelError] for a type no reader was registered for.
+/// one that nests too deep or holds an object of too many members
+/// ([_checkJsonShape]), or one that is not text in its charset, which
+/// answers 400 before the endpoint runs, a [Refusal.tooLarge] for a body
+/// over the bound, a 413, and an [UnregisteredModelError] for a type no
+/// reader was registered for.
 Future<T> _decodeBody<T>(Request request) async {
   if (T == _typeOf<void>()) return null as T;
   final text = await request.body();
@@ -56,6 +58,7 @@ Future<T> _decodeBody<T>(Request request) async {
     throw const Refusal.invalid('Expected a body.');
   }
   if (T == String || T == _typeOf<String?>()) return text as T;
+  _checkJsonShape(text);
   final Object? json;
   try {
     json = jsonDecode(text);
