@@ -228,4 +228,24 @@ void main() {
       throwsA(isA<CloudUnavailable>()),
     );
   });
+
+  test(
+    'answers out of reach again within the minute after the keys failed to come',
+    () async {
+      final lost = IdTokenVerifier(
+        IdentityProvider.openId('lost', '${provider.realIssuer}-gone'),
+        audiences: const {'back-office'},
+      );
+      addTearDown(lost.close);
+      await expectLater(
+        lost.verify(signEs256Token(claims()), nonce: _nonce),
+        throwsA(isA<CloudUnavailable>()),
+      );
+      await expectLater(
+        lost.verify(signEs256Token(claims()), nonce: _nonce),
+        throwsA(isA<CloudUnavailable>()),
+        reason: 'a provider out of reach is not a wrong token',
+      );
+    },
+  );
 }

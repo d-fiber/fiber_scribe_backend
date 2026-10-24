@@ -93,6 +93,11 @@ final class ProviderKeySet {
   /// unknown key by a minute.
   DateTime _lastFetch = DateTime.utc(0);
 
+  /// Whether the last fetch failed, so that a token that needs the keys
+  /// within the minute after it is answered as a provider out of reach
+  /// rather than as a token that proves nothing.
+  bool _lastFetchFailed = false;
+
   /// The fetch of the keys in progress, which the requests that need them
   /// at the same moment wait for, or null.
   Future<ProviderKeys>? _fetching;
@@ -113,17 +118,32 @@ final class ProviderKeySet {
   ///
   /// Calls at the same moment share one fetch. Throws a [CloudUnavailable]
   /// when the keys cannot be fetched or the discovery document of an
-  /// OpenID Connect provider cannot be used.
+  /// OpenID Connect provider cannot be used, and again for every call in
+  /// the minute that follows such a failure: no fetch is tried then, and a
+  /// sign-in answered as a wrong token would tell its person to check a
+  /// password they never typed.
   Future<ProviderKeys?> refresh() async {
     final fetching = _fetching;
     if (fetching != null) return fetching;
     final now = Clock.now();
-    if (now.difference(_lastFetch) < const Duration(minutes: 1)) return null;
+    if (now.difference(_lastFetch) < const Duration(minutes: 1)) {
+      if (_lastFetchFailed) {
+        throw CloudUnavailable(
+          'the keys of ${provider.name} could not be fetched a moment ago',
+        );
+      }
+      return null;
+    }
     _lastFetch = now;
     final fetch = _fetch(now);
     _fetching = fetch;
     try {
-      return await fetch;
+      final keys = await fetch;
+      _lastFetchFailed = false;
+      return keys;
+    } on Object {
+      _lastFetchFailed = true;
+      rethrow;
     } finally {
       _fetching = null;
     }
