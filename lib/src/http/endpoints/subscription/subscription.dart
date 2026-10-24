@@ -292,7 +292,7 @@ abstract class Subscription extends Endpoint<void> {
   /// ```
   int get maxMessagesPerSecond => 20;
 
-  /// How many sockets one caller may hold open at once on this instance,
+  /// How many sockets one caller may hold open at once on this isolate,
   /// across every [Subscription] route, 100 unless a route overrides it;
   /// past it, an opening is refused with a 429 before the socket opens.
   ///
@@ -300,8 +300,9 @@ abstract class Subscription extends Endpoint<void> {
   /// caller that opens sockets without end would hold the server. A caller
   /// that proved an account counts on it wherever it connects from, any
   /// other on its address, an IPv6 address by its /64, like a rate limit.
-  /// The count lives in the memory of the instance, so with several
-  /// instances a caller may hold this many on each; a count shared through
+  /// The count lives in the memory of the isolate, so a caller may hold
+  /// this many on each isolate of each instance, a production server
+  /// serving on one isolate per core; a count shared through
   /// Valkey would cost a round trip at each opening and each closing, and
   /// leave counts behind when an instance stops. An office or a school
   /// behind one address may need more anonymous sockets.
