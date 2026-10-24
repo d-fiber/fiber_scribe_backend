@@ -172,7 +172,11 @@ Future<Reconciliation> reconcileSlice(
 /// since the step that reported it keeps its object. An upload whose
 /// bytes are written and whose row is not yet, at the very moment of the
 /// removal, loses its bytes, and the next walk reports its row as
-/// missing. Nothing is removed while the whole index is empty: a server
+/// missing. A key under [stagingPrefix] is never removed: it holds the
+/// file of an upload in parts whose route answered a 500, which its client
+/// finishes by sending the last part again, and `PendingUploads` removes
+/// it once the upload ends or expires. Nothing is removed while the whole
+/// index is empty: a server
 /// pointed at a fresh database, or at a database restored after the
 /// buckets, would otherwise remove every file it is given.
 Future<List<String>> removeOrphanKeys(
@@ -190,7 +194,7 @@ Future<List<String>> removeOrphanKeys(
   };
   final orphans = [
     for (final key in {...keys})
-      if (!indexed.contains(key)) key,
+      if (!indexed.contains(key) && !key.startsWith(stagingPrefix)) key,
   ];
   if (orphans.isEmpty) return const [];
   if (rows.isEmpty && (await firstObjectsUnder('', 1)).isEmpty) {

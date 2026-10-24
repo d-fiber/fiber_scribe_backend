@@ -152,6 +152,28 @@ void _reconciliation(
       expect(await _keysIn(Visibility.public), isEmpty);
     });
 
+    test('keeps the file an upload in parts left, even when it is given '
+        'as an orphan', () async {
+      await _contracts().upload(_pdf, ['kept'], filename: 'c.pdf');
+      await _putStray('.uploads/0123abcd', Visibility.private);
+
+      final removed = await BucketCapability.removeOrphans(
+        Visibility.private,
+        ['.uploads/0123abcd'],
+      );
+
+      final kept = await BucketCapability.store.get(
+        '.uploads/0123abcd',
+        Visibility.private,
+      );
+      await BucketCapability.store.remove([
+        '.uploads/0123abcd',
+      ], Visibility.private);
+
+      expect(removed, isEmpty);
+      expect(kept, isNotNull, reason: 'the file of the upload stays');
+    });
+
     test('removes no orphan while the whole index is empty', () async {
       await _putStray('contracts/stray', Visibility.private);
 
