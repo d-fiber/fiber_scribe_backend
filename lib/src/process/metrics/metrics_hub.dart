@@ -49,8 +49,12 @@ import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 /// starts, which [join]s it. [gather], in any isolate, asks the hub, which
 /// asks every isolate that joined for its [Metrics.snapshot], waits at most
 /// [deadline] for each, and answers their sum ([MetricsSnapshot.merge]).
-/// An isolate that never joined, such as the only isolate of a
-/// development server or of a test, gathers its own metrics alone.
+/// A member that does not answer in time fails the gathering with a
+/// [TimeoutException], so a scrape answers 503 rather than a part of the
+/// process read as the whole, and is asked again the next time; one that
+/// [close]s tells the hub, which stops asking it. An isolate that never
+/// joined, such as the only isolate of a development server or of a test,
+/// gathers its own metrics alone.
 ///
 /// ```dart
 /// final hub = MetricsHub.open(); // in the first isolate
@@ -59,8 +63,7 @@ import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 /// ```
 abstract final class MetricsHub {
   /// The longest the hub waits for an isolate to send its snapshot, one
-  /// second; an isolate that does not answer in time is left out of that
-  /// gathering and of the next ones.
+  /// second; an isolate that does not answer in time fails that gathering.
   static const Duration deadline = Duration(seconds: 1);
 
   /// The port of the hub, where [gather] sends its question; null when
@@ -107,9 +110,10 @@ abstract final class MetricsHub {
   /// The metrics of every isolate of the process, added up, or those of
   /// this isolate when it stands alone.
   ///
-  /// Throws a [TimeoutException] when the hub does not answer within twice
-  /// [deadline], so that a scrape fails rather than reads a part of the
-  /// process as if it were the whole.
+  /// Throws a [TimeoutException] when a member does not answer the hub
+  /// within [deadline], or the hub does not answer within twice [deadline],
+  /// so that a scrape fails rather than reads a part of the process as if
+  /// it were the whole.
   static Future<MetricsSnapshot> gather() async {
     final hub = _hub;
     if (hub == null) return _withAppended(Metrics.snapshot());
@@ -117,7 +121,10 @@ abstract final class MetricsHub {
     final reply = ReceivePort('metrics reply');
     try {
       hub.send((reply.sendPort,));
-      return await reply.first.timeout(deadline * 2) as MetricsSnapshot;
+      return switch (await reply.first.timeout(deadline * 2)) {
+        final MetricsSnapshot snapshot => snapshot,
+        _ => throw TimeoutException('a member of the hub did not answer'),
+      };
     } finally {
       reply.close();
     }
@@ -151,9 +158,11 @@ abstract final class MetricsHub {
 
   /// Closes the port of this isolate and forgets the hub and [appended],
   /// so the isolate can end and gathers its own metrics alone
-  /// from then on.
+  /// from then on; a member tells the hub it leaves, so that no gathering
+  /// waits on it any more.
   static void close() {
     appended = null;
+    if (!_isHub && _inbox != null) _hub?.send((_leaving, _inbox!.sendPort));
     _inbox?.close();
     _inbox = null;
     _hub = null;
@@ -161,15 +170,26 @@ abstract final class MetricsHub {
     _members.clear();
   }
 
-  /// Takes one message at the hub: the port of an isolate that joins, or
-  /// the question of [gather] from another isolate, a record holding the
-  /// port to answer on.
+  /// The word a member that [close]s sends the hub with its port.
+  static const _leaving = 'leaving';
+
+  /// Takes one message at the hub: the port of an isolate that joins, the
+  /// port of one that leaves, or the question of [gather] from another
+  /// isolate, a record holding the port to answer on, answered null when a
+  /// member did not answer in time.
   static void _receiveAtHub(Object? message) {
     switch (message) {
       case final SendPort member:
         _members.add(member);
+      case (_leaving, final SendPort member):
+        _members.remove(member);
       case (final SendPort reply,):
-        unawaited(_gatherAtHub().then(reply.send));
+        unawaited(
+          _gatherAtHub().then(
+            reply.send,
+            onError: (Object _) => reply.send(null),
+          ),
+        );
     }
   }
 
@@ -179,15 +199,16 @@ abstract final class MetricsHub {
     if (message is SendPort) message.send(Metrics.snapshot());
   }
 
-  /// The snapshot of this isolate and of each member that answers within
-  /// [deadline], added up; a member that does not answer is dropped.
+  /// The snapshot of this isolate and of every member, added up.
+  ///
+  /// Throws a [TimeoutException] when a member does not answer within
+  /// [deadline]: the sum without it would read as counters gone down.
   static Future<MetricsSnapshot> _gatherAtHub() async {
-    final members = List.of(_members);
     final answers = await Future.wait([
-      for (final member in members) _askMember(member),
+      for (final member in List.of(_members)) _askMember(member),
     ]);
-    for (var index = 0; index < members.length; index++) {
-      if (answers[index] == null) _members.remove(members[index]);
+    if (answers.contains(null)) {
+      throw TimeoutException('a member of the hub did not answer', deadline);
     }
     return _withAppended(
       MetricsSnapshot.merge([Metrics.snapshot(), ...answers.nonNulls]),

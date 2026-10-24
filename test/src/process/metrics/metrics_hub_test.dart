@@ -42,7 +42,11 @@ Future<void> _member((SendPort, SendPort) start) async {
   events.send(commands.sendPort);
   await for (final command in commands) {
     if (command == 'gather') {
-      events.send((await MetricsHub.gather()).render());
+      try {
+        events.send((await MetricsHub.gather()).render());
+      } on TimeoutException {
+        events.send('timeout');
+      }
     } else {
       break;
     }
@@ -94,6 +98,34 @@ void main() {
 
     expect(atHub, contains('app_total 3\n'));
     expect(atMember, contains('app_total 3\n'));
+  });
+
+  test('fails a gathering while a member does not answer in time, at the '
+      'hub and from a member, and keeps asking it', () async {
+    final hub = MetricsHub.open();
+    final silent = ReceivePort();
+    addTearDown(silent.close);
+    hub.send(silent.sendPort);
+    while (MetricsHub.members == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    final events = ReceivePort();
+    addTearDown(events.close);
+    final answers = StreamIterator(events);
+    await Isolate.spawn(_member, (hub, events.sendPort));
+    await answers.moveNext();
+    final commands = answers.current as SendPort;
+    while (MetricsHub.members < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+
+    await expectLater(MetricsHub.gather(), throwsA(isA<TimeoutException>()));
+    commands.send('gather');
+    final fromMember = await answers.moveNext().then((_) => answers.current);
+    commands.send('stop');
+
+    expect(fromMember, 'timeout');
+    expect(MetricsHub.members, greaterThanOrEqualTo(1));
   });
 
   test('leaves out a member that ended', () async {
