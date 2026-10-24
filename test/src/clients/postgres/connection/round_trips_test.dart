@@ -111,6 +111,49 @@ void main() {
     );
   });
 
+  test(
+    'a guarded read waits for one round trip outside a transaction, two '
+    'inside one',
+    () async {
+      const delay = Duration(milliseconds: 150);
+      final slow = await PostgresRelay.start(url.host, url.port, delay: delay);
+      await Postgres.close();
+      await Postgres.open(
+        '${url.replace(host: '127.0.0.1', port: slow.port)}'
+        '&schema=${TestDatabase.schema}',
+      );
+      addTearDown(() async {
+        await Postgres.close();
+        await Postgres.open(
+          '${url.replace(host: '127.0.0.1', port: relay.port)}'
+          '&schema=${TestDatabase.schema}',
+        );
+        await slow.close();
+      });
+      Future<Duration> timed(Future<void> Function() body) async {
+        final watch = Stopwatch()..start();
+        await asCaller(account(alice), body);
+        return watch.elapsed;
+      }
+
+      await timed(() => orderTable.all.get());
+      final alone = await timed(() => orderTable.all.get());
+      final inside = await timed(
+        () => Postgres.transaction(() => orderTable.all.get()),
+      );
+      expect(
+        alone,
+        lessThan(delay * 2),
+        reason: 'BEGIN with the scope, the read and COMMIT leave together',
+      );
+      expect(
+        inside,
+        lessThan(delay * 3),
+        reason: 'BEGIN with the scope leaves with the read, then COMMIT',
+      );
+    },
+  );
+
   test('a transaction that throws gives its connection back', () async {
     await Postgres.internalSql('SELECT 1');
     final opened = relay.accepted;

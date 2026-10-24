@@ -63,8 +63,10 @@ final class PostgresRelay {
     this._upstreamPort, {
     bool readOnly = false,
     SecurityContext? tls,
+    Duration delay = Duration.zero,
   }) : _readOnly = readOnly,
-       _tls = tls {
+       _tls = tls,
+       _delay = delay {
     _server.listen(_relay);
   }
 
@@ -73,16 +75,22 @@ final class PostgresRelay {
   ///
   /// With [readOnly], each session it relays refuses writes, as the
   /// session of a standby does, by the `options` of its startup message,
-  /// `-c default_transaction_read_only=on`.
+  /// `-c default_transaction_read_only=on`. With [delay], each piece a
+  /// client sends reaches the server [delay] after it arrived, in order,
+  /// as across a network where a round trip takes that long: a client
+  /// that waits for each answer before it sends the next statement pays
+  /// [delay] per statement, one that sends them together pays it once.
   static Future<PostgresRelay> start(
     String host,
     int port, {
     bool readOnly = false,
+    Duration delay = Duration.zero,
   }) async => PostgresRelay._(
     await ServerSocket.bind(InternetAddress.loopbackIPv4, 0),
     host,
     port,
     readOnly: readOnly,
+    delay: delay,
   );
 
   /// Starts a relay to the Postgres at [host] and [port], listening on the
@@ -138,6 +146,9 @@ final class PostgresRelay {
   /// or null when it relays the bytes as they come.
   final SecurityContext? _tls;
 
+  /// How long after it arrives a piece a client sends reaches the server.
+  final Duration _delay;
+
   /// The connections open through the relay, closed with it.
   final Set<Socket> _open = {};
 
@@ -190,8 +201,18 @@ final class PostgresRelay {
     _open.addAll([client, upstream]);
     final first = BytesBuilder(copy: false);
     var started = false;
+    var sent = Future<void>.value();
     client.listen(
       (bytes) {
+        if (started && _delay > Duration.zero) {
+          final due = DateTime.now().add(_delay);
+          sent = sent.then((_) async {
+            final wait = due.difference(DateTime.now());
+            if (wait > Duration.zero) await Future<void>.delayed(wait);
+            upstream.add(bytes);
+          });
+          return;
+        }
         if (started) return upstream.add(bytes);
         first.add(bytes);
         final buffered = first.toBytes();

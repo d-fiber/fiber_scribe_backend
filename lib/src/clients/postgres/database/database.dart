@@ -259,9 +259,9 @@ abstract final class Postgres {
   /// The scope is set for the transaction only, `set_config(..., true)`, so
   /// that it never outlives the statement on a connection the pool hands to
   /// the next request. Outside a transaction one is opened for the two, from
-  /// the replica when [fromReplica] and one is open: its `BEGIN` leaves with
-  /// the scope, so the statement costs three round trips, `BEGIN` and the
-  /// scope, the statement, then `COMMIT`.
+  /// the replica when [fromReplica] and one is open: `BEGIN` and the scope
+  /// leave just before the statement and `COMMIT` just after it, all in one
+  /// round trip ([ZoneTransaction.once]).
   /// Inside the transaction of the current zone, [sql] runs right after its
   /// scope is set, never after the scope of a statement started at the same
   /// time, and the scope is sent only when the statement before ran under
@@ -295,17 +295,27 @@ abstract final class Postgres {
       );
     }
     final read = _requirePools().forRead(fromReplica: fromReplica);
-    return ZoneTransaction.open(
-      read.pool,
-      () => execute(
-        sql,
-        parameters,
-        scope: scope,
-        types: types,
-        trusted: trusted,
-      ),
-      settings: read.settings,
-    );
+    return ZoneTransaction.once(
+          read.pool,
+          [...read.settings, ...scope.settings],
+          (session) => session.execute(
+            sql,
+            parameters: parameters,
+            types: types,
+            describe: !trusted,
+          ),
+        ) ??
+        ZoneTransaction.open(
+          read.pool,
+          () => execute(
+            sql,
+            parameters,
+            scope: scope,
+            types: types,
+            trusted: trusted,
+          ),
+          settings: read.settings,
+        );
   }
 
   /// Runs [sql] with [parameters] on a table that belongs to no one, from
@@ -335,11 +345,17 @@ abstract final class Postgres {
     if (read.settings.isEmpty) {
       return read.pool.execute(sql, parameters: parameters, types: types);
     }
-    return ZoneTransaction.open(
-      read.pool,
-      () => plain(sql, parameters, types: types),
-      settings: read.settings,
-    );
+    return ZoneTransaction.once(
+          read.pool,
+          read.settings,
+          (session) =>
+              session.execute(sql, parameters: parameters, types: types),
+        ) ??
+        ZoneTransaction.open(
+          read.pool,
+          () => plain(sql, parameters, types: types),
+          settings: read.settings,
+        );
   }
 
   /// Starts delivering the reactions to the changes of the tables, which

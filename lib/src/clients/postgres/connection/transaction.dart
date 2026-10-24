@@ -146,6 +146,61 @@ final class ZoneTransaction {
     return value;
   }
 
+  /// Runs [run], a single statement, in a transaction of its own on a
+  /// connection of [pool], with [settings] set for it, in one round trip,
+  /// and answers what [run] answers.
+  ///
+  /// A statement on a table under row-level security needs its settings
+  /// in a transaction, and [open] would send its `BEGIN` and the settings
+  /// with the statement, then wait for its answer to send `COMMIT`: two
+  /// round trips. Here `BEGIN` and the settings leave just before the
+  /// statement and `COMMIT` just after it, without waiting
+  /// ([PostgresLease.execute]). A statement that fails ends its
+  /// transaction as `COMMIT` turns into `ROLLBACK`, so the connection goes
+  /// back to the pool out of any transaction; one whose state is not
+  /// known, a lost socket or a timeout, is closed.
+  ///
+  /// Answers null, sending nothing, when a value of [settings] holds a
+  /// character [setLocalSql] does not write into the text, so that the
+  /// caller goes through [open].
+  ///
+  /// ```dart
+  /// await ZoneTransaction.once(pool, scope.settings, (session) => session.execute(sql));
+  /// ```
+  static Future<R>? once<R>(
+    DatabasePool pool,
+    List<(String, String)> settings,
+    Future<R> Function(DatabaseSession session) run,
+  ) {
+    if (settings.isEmpty) return null;
+    final literal = setLocalSql(settings);
+    if (literal == null) return null;
+    return _once(pool, literal, run);
+  }
+
+  /// Runs [run] as [once] says, with [literal] the `SELECT` of its
+  /// settings.
+  static Future<R> _once<R>(
+    DatabasePool pool,
+    String literal,
+    Future<R> Function(DatabaseSession session) run,
+  ) async {
+    final lease = await pool.lease();
+    var discard = false;
+    try {
+      return await run(
+        _LeaseSession(lease, before: 'BEGIN; $literal', after: 'COMMIT'),
+      );
+    } on PostgresServerError {
+      rethrow;
+    } on Object {
+      discard = true;
+      rethrow;
+    } finally {
+      await lease.release(discard: discard);
+    }
+  }
+
   /// Runs [callback] once the outermost transaction this one belongs to
   /// has committed, and never when it rolls back; a [callback] registered
   /// twice runs once.
@@ -407,15 +462,23 @@ final class _Line {
       }
     }
     if (refuses != null) _pending.add(_Step('SAVEPOINT $_write'));
-    await _flush();
-    if (applied != null) _settings = applied;
+    final steps = List.of(_pending);
+    _pending.clear();
+    if (steps.isNotEmpty) _begun = true;
+    final session = _LeaseSession(
+      connection,
+      before: steps.isEmpty ? null : steps.map((step) => step.sql).join('; '),
+    );
     try {
-      final result = await run(_LeaseSession(connection));
+      final result = await run(session);
+      _sent(steps);
+      if (applied != null) _settings = applied;
       if (refuses != null) {
         _pending.add(_Step('RELEASE SAVEPOINT $_write'));
       }
       return result;
     } on PostgresServerError catch (error) {
+      _sent(steps);
       if (refuses != null && refuses(error)) {
         await _quietly(
           'ROLLBACK TO SAVEPOINT $_write; RELEASE SAVEPOINT $_write',
@@ -504,6 +567,19 @@ final class _Line {
     }
     if (commit) Error.throwWithStackTrace(error!, StackTrace.current);
   });
+
+  /// Marks [steps] sent, once Postgres answered the statement they left
+  /// with.
+  ///
+  /// They left before the statement in the same round trip, so an answer
+  /// of Postgres, an error included, says they reached it: a savepoint
+  /// among them is rolled back to or released, never taken out of the next
+  /// exchange.
+  void _sent(List<_Step> steps) {
+    for (final step in steps) {
+      step.sent = true;
+    }
+  }
 
   /// Sends the statements of [_pending] in one exchange, and marks them
   /// sent once Postgres ran them; does nothing when there is none.
@@ -608,12 +684,26 @@ final class _FrameSession implements DatabaseSession {
 }
 
 /// The connection a transaction holds, seen as a session.
+///
+/// The statements without values that wait for the next exchange, the
+/// `BEGIN`, the settings and the savepoints of the transaction, leave with
+/// its first statement in the same round trip ([PostgresLease.execute]),
+/// rather than in one round trip of their own before it.
 final class _LeaseSession implements DatabaseSession {
-  /// The session of [_lease].
-  _LeaseSession(this._lease);
+  /// The session of [_lease], whose first statement sends [before] just
+  /// before it and [after] just after it.
+  _LeaseSession(this._lease, {String? before, String? after})
+    : _before = before,
+      _after = after;
 
   /// The connection lent to the transaction.
   final PostgresLease _lease;
+
+  /// The statements sent just before the next statement, none once sent.
+  String? _before;
+
+  /// The statements sent just after the next statement, none once sent.
+  String? _after;
 
   @override
   Future<PostgresAnswer> execute(
@@ -623,12 +713,18 @@ final class _LeaseSession implements DatabaseSession {
     bool simple = false,
     bool describe = false,
     Duration? timeout,
-  }) => _lease.execute(
-    sql,
-    parameters: parameters,
-    types: types,
-    simple: simple,
-    describe: describe,
-    timeout: timeout,
-  );
+  }) {
+    final (before, after) = (_before, _after);
+    _before = _after = null;
+    return _lease.execute(
+      sql,
+      parameters: parameters,
+      types: types,
+      simple: simple,
+      describe: describe,
+      before: before,
+      after: after,
+      timeout: timeout,
+    );
+  }
 }
