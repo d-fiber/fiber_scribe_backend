@@ -29,7 +29,6 @@
 
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
@@ -215,6 +214,11 @@ bool _notForwarded(String name) {
 
 /// The answer the API of `scribe_cli` on [port] of the loopback address
 /// gives to [request], or 503 when there is no such API.
+///
+/// The body passes on as it comes, so `GET watch`, the stream of the
+/// changes of the project, reaches the site event by event; an API that
+/// leaves in the middle ends the body rather than failing the route. The
+/// client is closed at once, which lets the open answer finish.
 Future<Response> _forward(Request request, int? port) async {
   if (port == null) {
     return Response(
@@ -233,14 +237,15 @@ Future<Response> _forward(Request request, int? port) async {
     }
     await forwarded.addStream(request.bytes());
     final answer = await forwarded.close();
-    final body = BytesBuilder(copy: false);
-    await answer.forEach(body.add);
-    return Response.bytes(
+    return Response.stream(
       statusCode: answer.statusCode,
-      body: body.takeBytes(),
+      body: answer.handleError((Object _) {}),
       headers: {
         if (answer.headers.contentType case final type?)
           HttpHeaders.contentTypeHeader: '$type',
+        if (answer.headers.value(HttpHeaders.cacheControlHeader)
+            case final cache?)
+          HttpHeaders.cacheControlHeader: cache,
       },
     );
   } on SocketException {

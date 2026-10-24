@@ -301,6 +301,41 @@ void main() {
       });
     });
 
+    test('passes a stream of the API on as it comes', () async {
+      final api = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => api.close(force: true));
+      api.listen((request) async {
+        request.response
+          ..bufferOutput = false
+          ..headers.contentType = ContentType('text', 'event-stream')
+          ..write(': watching\n\n');
+        await request.response.flush();
+      });
+      final server = await serve(
+        withAlchemy((context) => Response(body: 'project'), api: api.port),
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => server.close(force: true));
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+
+      final request = await client.get(
+        'localhost',
+        server.port,
+        '/_alchemy/api/watch',
+      );
+      request.headers.set('x-scribe-alchemy', '1');
+      final response = await request.close();
+      final first = await utf8.decoder
+          .bind(response)
+          .first
+          .timeout(const Duration(seconds: 5));
+
+      expect(response.headers.contentType?.mimeType, 'text/event-stream');
+      expect(first, ': watching\n\n', reason: 'the stream is still open');
+    });
+
     test('answers 502 when the API does not answer', () async {
       final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final port = closed.port;
