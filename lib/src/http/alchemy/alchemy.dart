@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
@@ -52,9 +51,10 @@ const alchemyPath = '/_alchemy';
 /// the machine that runs the server only.
 ///
 /// Alchemy is the development tool of scribe, a Flutter web site whose
-/// sources live in `alchemy` of the scribe repository and whose
-/// compiled files ship inside this package, in `site/` next to this
-/// library. Serving it from the server of the project puts it on the
+/// sources live in `alchemy` of the scribe repository and whose compiled
+/// files live beside them, in `alchemy/web/site/`, which `scribe dev`
+/// gives as [site]; the runtimes of Dart and of TypeScript serve that one
+/// folder, and this package carries no copy. Serving it from the server of the project puts it on the
 /// same origin as the routes it looks at, so it calls them without any
 /// cross-origin header. Only the development server mounts it, so a
 /// deployed server never answers under [alchemyPath].
@@ -74,11 +74,10 @@ const alchemyPath = '/_alchemy';
 /// that answers 404, so such a request for [alchemyPath] reaches no route.
 ///
 /// Every request alchemy accepts whose path is [alchemyPath] or below it
-/// gets the file of `site/` at the rest of the path, `index.html` for the
+/// gets the file of [site] at the rest of the path, `index.html` for the
 /// path itself ([_siteFiles]); a path with no file there goes on to
-/// [project]. When the files of this
-/// package cannot be found, as in a compiled executable that carries no
-/// package configuration, [project] is returned as it is.
+/// [project]. Without [site], or when it is no folder, [project] is
+/// returned as it is.
 ///
 /// The site reads and writes the variables of the project through the API
 /// of `scribe_cli`, which knows the project on the disk; `scribe dev`
@@ -89,33 +88,33 @@ const alchemyPath = '/_alchemy';
 /// the site says to run `scribe alchemy`.
 ///
 /// ```dart
-/// final handler = withAlchemy(server.handler, api: 49152);
+/// final handler = withAlchemy(
+///   server.handler,
+///   api: 49152,
+///   site: '/scribe/alchemy/web/site',
+/// );
 /// // GET http://localhost:8080/_alchemy/ answers the page of alchemy
 /// // GET http://192.168.1.20:8080/_alchemy/ goes to the project
 /// ```
-Handler withAlchemy(Handler project, {int? api}) {
-  final site = Isolate.resolvePackageUriSync(_site);
-  if (site == null) return project;
+Handler withAlchemy(Handler project, {int? api, String? site}) {
+  if (site == null || !Directory(site).existsSync()) return project;
   final router = Router()
     ..mount(
       '$alchemyPath/api',
       (RequestContext context) => _forward(context.request, api),
     )
-    ..mount(alchemyPath, _siteFiles(site.toFilePath()));
+    ..mount(alchemyPath, _siteFiles(site));
   final withSite = Cascade().add(router.call).add(project).handler;
   return (context) =>
       _fromThisMachine(context.request) ? withSite(context) : project(context);
 }
 
-/// The folder of the compiled files of alchemy, as a package URI.
-final _site = Uri.parse('package:scribe/src/http/alchemy/site/');
-
 /// A handler that answers a `GET` or a `HEAD` with the file of [root] at
 /// the path of the request below its mount, `index.html` for a folder
 /// that holds one, with its type, and 404 for any other request.
 ///
-/// The files are the compiled site this package ships, which does not
-/// change while the server runs, so they are listed once, here: a request
+/// The files are the compiled site, which does not change while the
+/// server runs, so they are listed once, here: a request
 /// names a file only when it is one of the list, so `..`, an encoded
 /// slash or a NUL never reach the disk, and a path outside the folder
 /// cannot be asked for.

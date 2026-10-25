@@ -434,8 +434,8 @@ abstract base class ScribeServer {
   }
 
   /// Starts serving on [address] and [port], in development, which reads
-  /// `public/` on every request and serves alchemy with its API on
-  /// [alchemyApi], or in production.
+  /// `public/` on every request and serves alchemy from [alchemySite] with
+  /// its API on [alchemyApi], or in production.
   ///
   /// The engine starts on the table of [_EngineTable], with settings read
   /// from the environment: `MAX_CONCURRENT_REQUESTS`, a cap per isolate
@@ -455,11 +455,13 @@ abstract base class ScribeServer {
     required bool development,
     int isolates = 1,
     int? alchemyApi,
+    String? alchemySite,
   }) async {
     final table = _EngineTable.of(
       this,
       development: development,
       alchemyApi: alchemyApi,
+      alchemySite: alchemySite,
     );
     final server = startEngine(
       settings: _engineSettings(
@@ -492,12 +494,14 @@ abstract base class ScribeServer {
     InternetAddress address,
     int port, {
     int? alchemyApi,
+    String? alchemySite,
   }) async {
     if (running is EngineHttpServer) {
       final table = _EngineTable.of(
         this,
         development: true,
         alchemyApi: alchemyApi,
+        alchemySite: alchemySite,
       );
       if (running.swapHandlers(
         settings: _engineSettings(address, port, table, development: true),
@@ -508,7 +512,13 @@ abstract base class ScribeServer {
       }
     }
     await running?.close(force: true);
-    return _start(address, port, development: true, alchemyApi: alchemyApi);
+    return _start(
+      address,
+      port,
+      development: true,
+      alchemyApi: alchemyApi,
+      alchemySite: alchemySite,
+    );
   }
 
   /// The settings the engine starts with to serve [table] on [address] and
@@ -590,17 +600,18 @@ final class _EngineTable {
   /// The table of [routes] answered by [dispatch].
   const _EngineTable(this.routes, this.dispatch);
 
-  /// The table of [server], in development with the API of alchemy on
-  /// [alchemyApi], or in production.
+  /// The table of [server], in development with alchemy served from
+  /// [alchemySite] and its API on [alchemyApi], or in production.
   factory _EngineTable.of(
     ScribeServer server, {
     required bool development,
     int? alchemyApi,
+    String? alchemySite,
   }) {
     Response notFound(RequestContext context) => Router.routeNotFound;
     final health = withHealth(notFound);
     final alchemy = development
-        ? withAlchemy(notFound, api: alchemyApi)
+        ? withAlchemy(notFound, api: alchemyApi, site: alchemySite)
         : notFound;
     final reserved = <(engine.EngineRoute, Handler)>[
       (_reserved(const ['GET'], livePath, bodiless: true), health),
@@ -725,8 +736,14 @@ final class DevelopmentMode extends ServerMode {
   ///
   /// [alchemyApi] is the port of the loopback address where `scribe dev`
   /// serves the API of alchemy, which the server passes `/_alchemy/api/`
-  /// on to ([withAlchemy]).
-  const DevelopmentMode({required this.port, this.host = '', this.alchemyApi});
+  /// on to, and [alchemySite] the folder of the compiled site of alchemy,
+  /// `alchemy/web/site/` of the scribe repository ([withAlchemy]).
+  const DevelopmentMode({
+    required this.port,
+    this.host = '',
+    this.alchemyApi,
+    this.alchemySite,
+  });
 
   /// The address `scribe dev --hostname` gave, empty for every address.
   final String host;
@@ -737,6 +754,10 @@ final class DevelopmentMode extends ServerMode {
   /// The port of the API of alchemy that `scribe dev` serves, or null when
   /// nothing serves it, so `/_alchemy/api/` answers 503.
   final int? alchemyApi;
+
+  /// The folder of the compiled site of alchemy that `scribe dev` gives,
+  /// or null when it gives none, so the server serves no alchemy.
+  final String? alchemySite;
 
   @override
   InternetAddress get address =>
@@ -759,7 +780,13 @@ final class DevelopmentMode extends ServerMode {
       server
         .._openEnvironment()
         ..registerModels();
-      return server._reload(running, address, port, alchemyApi: alchemyApi);
+      return server._reload(
+        running,
+        address,
+        port,
+        alchemyApi: alchemyApi,
+        alchemySite: alchemySite,
+      );
     });
   }
 }

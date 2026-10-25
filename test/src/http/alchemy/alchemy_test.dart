@@ -30,11 +30,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/http/alchemy/alchemy.dart';
 import 'package:test/test.dart';
 
 import '../../support/serving.dart';
+
+final _site = p.normalize(
+  p.join(Directory.current.path, '..', '..', '..', 'alchemy', 'web', 'site'),
+);
 
 Future<String> _getFromNetwork(Handler handler, String path) async {
   final interfaces = await NetworkInterface.list(
@@ -60,7 +65,10 @@ Future<String> _getFromNetwork(Handler handler, String path) async {
 }
 
 void main() {
-  final handler = withAlchemy((context) => Response(body: 'project'));
+  final handler = withAlchemy(
+    (context) => Response(body: 'project'),
+    site: _site,
+  );
 
   group('withAlchemy', () {
     test('answers the page of alchemy at its path', () async {
@@ -108,6 +116,25 @@ void main() {
       expect(reply.headers['content-type'], 'application/wasm');
     });
 
+    test(
+      'is the project alone without a site, or with a missing one',
+      () async {
+        for (final site in [null, p.join(_site, 'missing')]) {
+          final alone = withAlchemy(
+            (context) => Response(body: 'project'),
+            api: 49152,
+            site: site,
+          );
+
+          expect(
+            (await send(alone, 'GET', '/_alchemy/')).body,
+            'project',
+            reason: '$site',
+          );
+        }
+      },
+    );
+
     test('leaves every other path to the project', () async {
       for (final path in ['/', '/todos', '/_alchemyx', '/index.html']) {
         expect((await send(handler, 'GET', path)).body, 'project');
@@ -119,9 +146,9 @@ void main() {
     });
 
     test('never serves a file outside its folder', () async {
-      final reply = await send(handler, 'GET', '/_alchemy/../alchemy.dart');
+      final reply = await send(handler, 'GET', '/_alchemy/../pubspec.yaml');
 
-      expect(reply.body, isNot(contains('withAlchemy')));
+      expect(reply.body, 'project');
     });
 
     test('answers every local name of the machine', () async {
@@ -227,7 +254,10 @@ void main() {
   });
 
   group('the reserve of the development server', () {
-    final handler = withAlchemy((context) => Router.routeNotFound);
+    final handler = withAlchemy(
+      (context) => Router.routeNotFound,
+      site: _site,
+    );
 
     test('answers the page of alchemy to this machine', () async {
       final reply = await send(handler, 'GET', '/_alchemy/');
@@ -280,6 +310,7 @@ void main() {
       final forwarding = withAlchemy(
         (context) => Response(body: 'project'),
         api: api.port,
+        site: _site,
       );
 
       final reply = await send(
@@ -312,7 +343,11 @@ void main() {
         await request.response.flush();
       });
       final server = await serve(
-        withAlchemy((context) => Response(body: 'project'), api: api.port),
+        withAlchemy(
+          (context) => Response(body: 'project'),
+          api: api.port,
+          site: _site,
+        ),
         InternetAddress.loopbackIPv4,
         0,
       );
@@ -343,6 +378,7 @@ void main() {
       final forwarding = withAlchemy(
         (context) => Response(body: 'project'),
         api: port,
+        site: _site,
       );
 
       final reply = await send(forwarding, 'GET', '/_alchemy/api/variables');
