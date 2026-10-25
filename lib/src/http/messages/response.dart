@@ -253,8 +253,8 @@ final class _FixedResponse extends Response {
   _FixedResponse(
     int statusCode,
     String message, {
+    required super.routeNotFound,
     String? contentType,
-    super.routeNotFound,
   }) : _text = message,
        _textBytes = utf8.encode(message),
        super._(

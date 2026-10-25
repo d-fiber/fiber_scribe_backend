@@ -135,7 +135,7 @@ final class Endpoints {
       }
       final result = await endpoint._run(context);
       if (endpoint.method == HttpMethod.get && result is Ok) {
-        return _conditional(context, result.toResponse());
+        return await _conditional(context, result.toResponse());
       }
       return result.toResponse();
     } on Refusal catch (refusal) {

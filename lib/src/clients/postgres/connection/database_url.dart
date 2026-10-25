@@ -280,7 +280,10 @@ final class DatabaseUrl {
   /// with its port, `db1:5432, db2:5432`; no password is in it.
   String get hosts => [
     for (final endpoint in endpoints)
-      endpoint.socket ? endpoint.host : '${endpoint.host}:${endpoint.port}',
+      if (endpoint.socket)
+        endpoint.host
+      else
+        '${endpoint.host}:${endpoint.port}',
   ].join(', ');
 
   /// The schema every connection works in, or `null` for the default.

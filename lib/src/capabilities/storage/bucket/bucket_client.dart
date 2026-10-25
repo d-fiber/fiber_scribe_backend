@@ -733,7 +733,7 @@ final class _StreamedUpload {
           }
       }
       written = true;
-      return _client._index(
+      return await _client._index(
         _path,
         previous,
         _type,

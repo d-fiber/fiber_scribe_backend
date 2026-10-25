@@ -169,10 +169,9 @@ final class OpenIdProvider extends IdentityProvider {
     String openIdName,
     this.issuer, {
     this.clientIds = const {},
-    Uri? keys,
+    super.keys,
   }) : super._(
          '${IdentityProvider.openIdPrefix}$openIdName',
-         keys: keys,
          issuers: {issuer},
          algorithms: const {'RS256', 'ES256'},
        );

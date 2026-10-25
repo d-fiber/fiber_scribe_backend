@@ -375,7 +375,8 @@ void main() {
         ]),
       );
       expect(seen, [
-        for (var round = 0; round < 20; round++) round.isEven ? alice : bob,
+        for (var round = 0; round < 20; round++)
+          if (round.isEven) alice else bob,
       ], reason: 'each statement runs right after the settings of its scope');
     });
 

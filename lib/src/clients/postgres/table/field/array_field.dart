@@ -62,7 +62,8 @@ base mixin _ArrayConditions<W extends Where<W>, E> on _Column<W> {
   Condition _condition(ArrayOperator operator, Iterable<E> values) {
     final encode = _encodeItem;
     final list = _bounded([
-      for (final value in values) encode == null ? value : encode(value),
+      for (final value in values)
+        if (encode == null) value else encode(value),
     ]);
     return ArrayComparison(name, operator, list);
   }
