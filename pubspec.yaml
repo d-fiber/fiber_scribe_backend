@@ -1,6 +1,6 @@
 name: scribe
 description: The runtime of scribe, a backend framework for Dart where each file of routes/ answers one path.
-version: 0.1.0
+version: 1.0.0
 publish_to: none
 
 environment:
