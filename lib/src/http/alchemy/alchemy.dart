@@ -34,6 +34,8 @@ import 'package:path/path.dart' as p;
 import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
+import 'package:scribe/src/http/web_socket/route_socket.dart';
+import 'package:scribe/src/http/web_socket/upgrade.dart';
 
 /// The path under which `scribe dev` serves alchemy, `/_alchemy`, which
 /// no route of a project answers, in development as in production.
@@ -84,8 +86,10 @@ const alchemyPath = '/_alchemy';
 /// serves that API on [api], a port of the loopback address, and each
 /// request under `/_alchemy/api/` is passed to it as it came, without its
 /// `Host` and the headers of a proxy ([_notForwarded]), its answer sent
-/// back as it left. Without [api], those requests answer 503, and
-/// the site says to run `scribe alchemy`.
+/// back as it left. A WebSocket upgrade under it, such as `GET watch`, the
+/// changes of the project, opens a socket to the API and passes each
+/// message both ways ([_relaySocket]). Without [api], those requests
+/// answer 503, and the site says to run `scribe alchemy`.
 ///
 /// ```dart
 /// final handler = withAlchemy(
@@ -101,7 +105,9 @@ Handler withAlchemy(Handler project, {int? api, String? site}) {
   final router = Router()
     ..mount(
       '$alchemyPath/api',
-      (RequestContext context) => _forward(context.request, api),
+      (RequestContext context) => _isUpgrade(context.request)
+          ? _relaySocket(context, api)
+          : _forward(context.request, api),
     )
     ..mount(alchemyPath, _siteFiles(site));
   final withSite = Cascade().add(router.call).add(project).handler;
@@ -210,6 +216,71 @@ bool _notForwarded(String name) {
       lower == 'forwarded' ||
       lower.startsWith('x-forwarded-');
 }
+
+/// Whether [request] asks to open a WebSocket, `Upgrade: websocket`.
+bool _isUpgrade(Request request) =>
+    request.headers['upgrade']?.toLowerCase() == 'websocket';
+
+/// The WebSocket of [context] relayed to the same path of the API of
+/// `scribe_cli` on [port] of the loopback address, or 503 when there is no
+/// such API.
+///
+/// The socket of the page opens as any socket of the server, from a page
+/// of its own origin ([webSocketHandler]), after [_fromThisMachine]; the
+/// relay then opens one to the API with the header of the API,
+/// `x-scribe-alchemy: 1`, which the page could not send itself, since a
+/// browser opens a WebSocket without a header of its own. Each message
+/// passes on as it comes, both ways, and either side that closes closes
+/// the other with its code: the API closing with 4500, a route that
+/// failed, reaches the page as 4500. An API that does not answer closes
+/// the socket of the page with 1011.
+Future<Response> _relaySocket(RequestContext context, int? port) async {
+  if (port == null) {
+    return Response(
+      statusCode: HttpStatus.serviceUnavailable,
+      body: 'Run `scribe alchemy` to edit the project.',
+    );
+  }
+  final target = context.request.uri.replace(
+    scheme: 'ws',
+    host: '127.0.0.1',
+    port: port,
+  );
+  return webSocketHandler((page) => _relay(page, target))(context);
+}
+
+/// Passes each message of [page] to a socket opened on [target], the API,
+/// and each of its messages back, until either side closes.
+Future<void> _relay(RouteSocket page, Uri target) async {
+  final WebSocket api;
+  try {
+    api = await WebSocket.connect(
+      '$target',
+      headers: {'x-scribe-alchemy': '1'},
+    );
+  } on Object {
+    await page.close(1011, 'The alchemy API of scribe dev did not answer.');
+    return;
+  }
+  final fromApi = api.listen(
+    (message) => page.send(message as Object),
+    onDone: () => page.close(_sendable(api.closeCode), api.closeReason ?? ''),
+    onError: (Object _) => page.close(1011),
+  );
+  await for (final message in page.messages) {
+    api.add(message);
+  }
+  await api.close(1000);
+  await fromApi.cancel();
+}
+
+/// The close [code] of the API as a code a socket may send: 1000 for none,
+/// or for 1005 and 1006, which say that a socket closed without one and
+/// that no peer may send.
+int _sendable(int? code) => switch (code) {
+  null || 1005 || 1006 => 1000,
+  final code => code,
+};
 
 /// The answer the API of `scribe_cli` on [port] of the loopback address
 /// gives to [request], or 503 when there is no such API.

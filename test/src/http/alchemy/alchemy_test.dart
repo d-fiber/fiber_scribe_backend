@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -370,6 +371,60 @@ void main() {
       expect(response.headers.contentType?.mimeType, 'text/event-stream');
       expect(first, ': watching\n\n', reason: 'the stream is still open');
     });
+
+    test(
+      'passes a WebSocket of the API on, with the header of the API',
+      () async {
+        final api = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => api.close(force: true));
+        api.listen((request) async {
+          final header = request.headers.value('x-scribe-alchemy');
+          final socket = await WebSocketTransformer.upgrade(request);
+          socket.add('header $header');
+          await for (final message in socket) {
+            if (message == 'close') {
+              await socket.close(4500, 'failed');
+            } else {
+              socket.add('echo $message');
+            }
+          }
+        });
+        final server = await serve(
+          withAlchemy(
+            (context) => Response(body: 'project'),
+            api: api.port,
+            site: _site,
+          ),
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() => server.close(force: true));
+
+        final page = await WebSocket.connect(
+          'ws://localhost:${server.port}/_alchemy/api/watch',
+          headers: {'origin': 'http://localhost:${server.port}'},
+        );
+        final messages = StreamIterator(page);
+        Future<Object?> next() async {
+          expect(
+            await messages.moveNext().timeout(const Duration(seconds: 5)),
+            isTrue,
+          );
+          return messages.current;
+        }
+
+        expect(await next(), 'header 1', reason: 'the relay names the API');
+        page.add('hi');
+        expect(await next(), 'echo hi');
+        page.add('close');
+        expect(await messages.moveNext(), isFalse);
+        expect(
+          page.closeCode,
+          4500,
+          reason: 'the code of the API reaches the page',
+        );
+      },
+    );
 
     test('answers 502 when the API does not answer', () async {
       final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
