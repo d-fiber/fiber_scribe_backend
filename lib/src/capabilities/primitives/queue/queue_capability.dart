@@ -60,7 +60,7 @@ import 'package:scribe/src/types/models/json_model.dart';
 /// they had not started.
 ///
 /// A project writes none of the opening: the generated server gives [open]
-/// every [QueueClient] the project declares with `@queue`, on `QUEUE_URL`,
+/// every [QueueClient] the project declares, on `QUEUE_URL`,
 /// once Valkey and Postgres are open, calls [start] once the migrations
 /// ran, and `closeOnSignal` calls [close] on `SIGTERM`. A route reaches
 /// [status] through the class `Queue` of the project's `lib/gen/capabilities/queue.dart`,

@@ -63,13 +63,12 @@ const Logger _log = Logger('sms');
 /// A project writes none of the opening: when `SMS_URL` is set, the
 /// generated server opens it, gives [queue] to `QueueCapability.open`,
 /// which then requires `QUEUE_URL`, and `closeOnSignal` calls [close].
-/// A project sends its messages through the templates it declares with
-/// `@sms`, each an `SmsClient` that pushes here; `auth` sends its codes
+/// A project sends its messages through the templates it declares,
+/// each an `SmsClient` that pushes here; `auth` sends its codes
 /// through [send], which no project calls.
 ///
 /// ```dart
-/// @sms
-/// SmsClient<Order> orderShipped(SmsClientBuilder<Order> s) => s
+/// final orderShipped = SmsClientBuilder<Order>('order-shipped')
 ///   ..to((order) => order.phone)
 ///   ..text((order) => 'Your order ${order.reference} left the shop.');
 ///

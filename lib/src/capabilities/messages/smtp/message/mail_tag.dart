@@ -46,8 +46,7 @@ import 'package:meta/meta.dart';
 /// ```dart
 /// enum AppTag implements MailTag { onboarding, security, billing }
 ///
-/// @smtp
-/// SmtpClient<Account> welcome(SmtpClientBuilder<Account> m) => m
+/// final welcome = SmtpClientBuilder<Account>('welcome')
 ///   ..subject((account) => 'Welcome')
 ///   ..text((account) => 'Your account is ready.')
 ///   ..tag(AppTag.onboarding);

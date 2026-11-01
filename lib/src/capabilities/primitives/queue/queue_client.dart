@@ -73,17 +73,14 @@ import 'package:scribe/src/types/values/identifier.dart';
 /// caller: the job carries the account it acts for, and writes to the database
 /// say `unscoped()`.
 ///
-/// A project declares it as a top-level function annotated `@queue`, whose
-/// name, in kebab case, names the queue, and which configures a
-/// [QueueClientBuilder] by cascade: the generator of `scribe_cli` writes
-/// `Queue.welcomeEmails` in `lib/gen/capabilities/queue.dart`, typed by the
-/// return of the function, and the generated server opens and consumes it.
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the queue: the generator of `scribe_cli` writes
+/// `Queue.welcomeEmails` in `lib/gen/capabilities/queue.dart`, a
+/// [QueueClientBuilder] given its settings by cascade and typed as this
+/// class, and the generated server opens and consumes it.
 ///
 /// ```dart
-/// @queue
-/// QueueClient<WelcomeEmail> welcomeEmails(
-///   QueueClientBuilder<WelcomeEmail> q,
-/// ) => q
+/// final welcomeEmails = QueueClientBuilder<WelcomeEmail>('welcome-emails')
 ///   ..handle((message) => sendWelcome(message.data))
 ///   ..retries(3)
 ///   ..timeout(const Duration(minutes: 2));
@@ -348,20 +345,17 @@ final class QueueClient<T extends JsonModel> {
 /// where the queue is named, not to the route that pushes a job: a route
 /// that gave the queue a second handler, or changed its retries, would
 /// change them for the whole fleet, or be ignored once the consumer runs.
-/// The declaring function receives this builder and returns it as the
-/// [QueueClient] it is, so the member the generator writes, typed by that
-/// return, pushes and cancels jobs and offers none of the settings.
+/// The generated member gives this builder its settings and is typed as
+/// the [QueueClient] it is, so it pushes and cancels jobs and offers none
+/// of the settings.
 ///
-/// The generated code builds it with the name only; the function gives a
+/// The generated code builds it with the name only; its settings give a
 /// handler with [handle] or [handleBatch], required, then any setting,
 /// each at most once. A setting given twice, or once
 /// `QueueCapability.open` has read the queue, is refused.
 ///
 /// ```dart
-/// @queue
-/// QueueClient<WelcomeEmail> welcomeEmails(
-///   QueueClientBuilder<WelcomeEmail> q,
-/// ) => q
+/// final welcomeEmails = QueueClientBuilder<WelcomeEmail>('welcome-emails')
 ///   ..handle((message) => sendWelcome(message.data))
 ///   ..retries(3)
 ///   ..timeout(const Duration(minutes: 2));

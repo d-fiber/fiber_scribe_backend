@@ -28,7 +28,7 @@
 // in legal action.
 
 /// The vocabulary every family of scribe shares: the refusals and the
-/// programming errors, the values (`Clock`, `Identifier`, `Backoff`), the
+/// programming errors, the values (`Clock`, `Identifier`, `Size`), the
 /// pagination, the caller of a request (`Caller`, `RequestScope`, `System`),
 /// and the models that travel as JSON (`JsonModel`, `Models`, `GenModel`).
 ///

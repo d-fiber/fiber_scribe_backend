@@ -60,21 +60,19 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// [CronClientBuilder.catchUp]; work that must never be missed is a queue job,
 /// pushed by a cron and recorded in the database.
 ///
-/// A project declares it as a top-level function annotated `@cron`, whose
-/// name, in kebab case, names the cron, and which configures a
-/// [CronClientBuilder] by cascade: the generator of `scribe_cli` writes
-/// `Cron.dailyDigest` in `lib/gen/capabilities/cron.dart`, typed by the
-/// return of the function, and the generated server gives it to
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the cron: the generator of `scribe_cli` writes
+/// `Cron.dailyDigest` in `lib/gen/capabilities/cron.dart`, a
+/// [CronClientBuilder] given its settings by cascade and typed as this
+/// class, and the generated server gives it to
 /// `CronCapability.open`.
 ///
 /// ```dart
-/// @cron
-/// CronClient cleanupExpiredTokens(CronClientBuilder c) => c
+/// final cleanupExpiredTokens = CronClientBuilder('cleanup-expired-tokens')
 ///   ..schedule(Schedule.every(const Duration(minutes: 30)))
 ///   ..run((run) => Database.tokens.unscoped(run.system).where((o) => o.expiresAt.lt(Clock.now())).delete());
 ///
-/// @cron
-/// CronClient dailyDigest(CronClientBuilder c) => c
+/// final dailyDigest = CronClientBuilder('daily-digest')
 ///   ..schedule(Schedule.weekdays(const TimeOfDay(8), zone: TimeZone.europeParis))
 ///   ..run(sendDigest)
 ///   ..timeout(const Duration(minutes: 30))
@@ -208,9 +206,9 @@ final class CronClient {
 /// When a task runs and what it does belong to its declaration, written
 /// once where the cron is named, not to the route that triggers it or reads
 /// its state: a schedule changed at run time would not reach the loop that
-/// already read it, nor the other instances. The declaring function
-/// receives this builder and returns it as the [CronClient] it is, so the
-/// member the generator writes, typed by that return, is what
+/// already read it, nor the other instances. The generated member
+/// gives this builder its settings and is typed as the [CronClient] it is,
+/// so it is what
 /// `CronCapability.pause`, `CronCapability.resume` and
 /// `CronCapability.trigger` take, and offers
 /// none of the settings.
@@ -227,8 +225,7 @@ final class CronClient {
 /// | [onFailure] | none | reacts when an occurrence fails for good |
 ///
 /// ```dart
-/// @cron
-/// CronClient dailyDigest(CronClientBuilder c) => c
+/// final dailyDigest = CronClientBuilder('daily-digest')
 ///   ..schedule(Schedule.weekdays(const TimeOfDay(8), zone: TimeZone.europeParis))
 ///   ..run(sendDigest)
 ///   ..timeout(const Duration(minutes: 30))

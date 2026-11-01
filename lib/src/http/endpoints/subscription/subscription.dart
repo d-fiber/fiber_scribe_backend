@@ -104,7 +104,7 @@ part of '../../runtime.dart';
 /// [slowReaderCode].
 ///
 /// ```dart
-/// // lib/live.dart: @realtime RealtimeClient<ChatMessage> chat(RealtimeClientBuilder<ChatMessage> r) => r;
+/// // the database `scribe` declares the family `chat`, of `ChatMessage`
 /// // routes/chat/[room].dart
 /// class ChatLive extends Subscription {
 ///   @override

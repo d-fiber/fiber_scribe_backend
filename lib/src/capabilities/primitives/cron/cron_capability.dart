@@ -55,7 +55,7 @@ const Logger _log = Logger('cron');
 /// methods act on the crons of the fleet, through the store of their state.
 ///
 /// A project writes none of the first three: the generated server gives
-/// [open] every cron the project declares with `@cron`, once Valkey and the
+/// [open] every cron the project declares, once Valkey and the
 /// cache are open, since the locks live in the store of the cache, starts
 /// the loop once the migrations ran, and `closeOnSignal` stops it on
 /// `SIGTERM`:

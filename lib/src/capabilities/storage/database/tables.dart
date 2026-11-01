@@ -32,7 +32,7 @@
 /// table declared with `realtime` builds, and the surface of the client of
 /// Postgres, such as `TableClient`, `Where`, `Updates`, `WriteResult`,
 /// `Migration`, `OnChange` and the codecs. The tables themselves are
-/// declared in `scribe.yaml`, under `capabilities.database.tables`.
+/// declared in the database `scribe`.
 ///
 /// The client itself, its pools and its sessions, stays inside scribe; this
 /// library is the one door a project has to it, and `capabilities.dart`

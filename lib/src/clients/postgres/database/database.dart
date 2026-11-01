@@ -166,8 +166,7 @@ abstract final class Postgres {
   /// A cron of the project runs it every hour:
   ///
   /// ```dart
-  /// @cron
-  /// CronClient databaseRetention(CronClientBuilder c) => c
+  /// final databaseRetention = CronClientBuilder('database-retention')
   ///   ..schedule(Schedule.every(const Duration(hours: 1)))
   ///   ..run((run) => DatabaseCapability.purgeExpired(run.system));
   /// ```

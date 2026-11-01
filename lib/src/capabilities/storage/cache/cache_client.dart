@@ -87,17 +87,16 @@ final RegExp _namespaceShape = RegExp(r'^[a-z0-9][a-z0-9:_-]{0,99}$');
 /// is kept in a model that wraps it. An entry its model can no longer read,
 /// written before a deploy that changed the model, is a miss.
 ///
-/// A project declares it as a top-level function annotated `@cache`, whose
-/// name, in kebab case, names the namespace, and which configures a
-/// [CacheClientBuilder] by cascade: the generator of `scribe_cli` writes
-/// `Cache.profiles` in `lib/gen/capabilities/cache.dart`, typed by the
-/// return of the function, so a route reads and writes entries and cannot
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the namespace: the generator of `scribe_cli` writes
+/// `Cache.profiles` in `lib/gen/capabilities/cache.dart`, a
+/// [CacheClientBuilder] given its settings by cascade and typed as this
+/// class, so a route reads and writes entries and cannot
 /// change the lifetime. Declaring a cache opens nothing; the store is read
 /// at each call, and `CacheCapability.open` makes Valkey that store.
 ///
 /// ```dart
-/// @cache
-/// CacheClient<Profile> profiles(CacheClientBuilder<Profile> c) => c
+/// final profiles = CacheClientBuilder<Profile>('profiles')
 ///   ..lifetime(const Duration(minutes: 5));
 ///
 /// final profile = await Cache.profiles.upsert(id, () => loadProfile(id));
@@ -403,17 +402,16 @@ final class CacheClient<T extends JsonModel> {
 /// A lifetime belongs to the declaration of a cache, written once where the
 /// namespace is named, not to the route that reads an entry: a route that
 /// changed it would change it for every instance and every other route. The
-/// declaring function receives this builder and returns it as the
-/// [CacheClient] it is, so the member the generator writes, typed by that
-/// return, offers the reads and the writes and none of the settings.
+/// generated member gives this builder its settings and is typed as the
+/// [CacheClient] it is, so it offers the reads and the writes and none of
+/// the settings.
 ///
-/// The generated code builds it with the namespace only, and the function
-/// calls [lifetime] and [earlyRefresh], each at most once. A setting given
+/// The generated code builds it with the namespace only, and its settings
+/// call [lifetime] and [earlyRefresh], each at most once. A setting given
 /// twice, or once the cache served a call, is refused.
 ///
 /// ```dart
-/// @cache
-/// CacheClient<Profile> profiles(CacheClientBuilder<Profile> c) => c
+/// final profiles = CacheClientBuilder<Profile>('profiles')
 ///   ..lifetime(const Duration(minutes: 5))
 ///   ..earlyRefresh(2);
 /// ```

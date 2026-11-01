@@ -35,10 +35,9 @@ part of 'auth_client.dart';
 /// What a role writes at sign-up and whom it lets in belong to its
 /// declaration, written once where the role is named, not to the route that
 /// signs someone in: a condition changed at run time would hold on one
-/// instance and not on the others. The declaring function receives this
-/// builder and returns it as the [AuthClient] it is, so the member the
-/// generator writes, typed by that return, signs in and offers none of the
-/// settings.
+/// instance and not on the others. The generated member gives this
+/// builder its settings and is typed as the [AuthClient] it is, so it
+/// signs in and offers none of the settings.
 ///
 /// | Setting | Default | Does |
 /// | --- | --- | --- |
@@ -61,8 +60,7 @@ part of 'auth_client.dart';
 /// at most once, and refused once `AuthCapability.open` has read the role.
 ///
 /// ```dart
-/// @auth
-/// AuthClient admin(AuthClientBuilder a) => a
+/// final admin = AuthClientBuilder('admin')
 ///   ..admits((account) async => account.email!.endsWith('@example.com')
 ///       ? const Admitted()
 ///       : const NotAdmitted('not_staff'))
@@ -154,7 +152,7 @@ final class AuthClientBuilder extends AuthClient {
   /// [reauthenticationCode], and the code that proves a new address with
   /// [emailChangeCode], each in place of scribe's when given.
   ///
-  /// A template is a `@smtp` declaration of the project typed by
+  /// A template is an email the project declares with the model
   /// [AuthMail], so the words, the language and the address of the links
   /// are the project's.
   ///
@@ -257,7 +255,7 @@ final class AuthClientBuilder extends AuthClient {
   /// on a new device with [newDevice], and of a password replaced with
   /// [passwordChanged], each in place of scribe's when given.
   ///
-  /// A template is a `@smtp` declaration of the project typed by
+  /// A template is an email the project declares with the model
   /// [AuthNotice].
   ///
   /// ```dart
@@ -355,8 +353,7 @@ final class AuthClientBuilder extends AuthClient {
   /// `signIn.nonce`, as for Google.
   ///
   /// ```dart
-  /// @auth
-  /// AuthClient staff(AuthClientBuilder a) => a..openId('keycloak');
+  /// final staff = AuthClientBuilder('staff')..openId('keycloak');
   ///
   /// // OPENID_KEYCLOAK_ISSUER=https://sso.example.com/realms/staff
   /// // OPENID_KEYCLOAK_CLIENT_IDS=back-office

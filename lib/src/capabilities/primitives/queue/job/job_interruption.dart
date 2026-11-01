@@ -45,8 +45,7 @@ import 'package:meta/meta.dart';
 /// A handler throws one to end its job this way.
 ///
 /// ```dart
-/// @queue
-/// QueueClient<Charge> charges(QueueClientBuilder<Charge> q) => q
+/// final charges = QueueClientBuilder<Charge>('charges')
 ///   ..handle((message) async {
 ///     final response = await bank.charge(message.data);
 ///     if (response.declined) throw const JobDiscarded('card declined');

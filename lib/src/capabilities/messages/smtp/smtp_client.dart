@@ -53,16 +53,15 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// through `htmlEscape` of `dart:convert` before it enters the HTML, or it
 /// could add markup to the message.
 ///
-/// A project declares it as a top-level function annotated `@smtp`, whose
-/// name, in kebab case, names the template, and which configures a
-/// [SmtpClientBuilder] by cascade: the generator of `scribe_cli` writes
-/// `Smtp.welcome` in `lib/gen/capabilities/smtp.dart`, typed by the return
-/// of the function, and [send] queues an email from anywhere once the mail
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the template: the generator of `scribe_cli` writes
+/// `Smtp.welcome` in `lib/gen/capabilities/smtp.dart`, a
+/// [SmtpClientBuilder] given its settings by cascade and typed as this
+/// class, and [send] queues an email from anywhere once the mail
 /// is open.
 ///
 /// ```dart
-/// @smtp
-/// SmtpClient<Account> welcome(SmtpClientBuilder<Account> m) => m
+/// final welcome = SmtpClientBuilder<Account>('welcome')
 ///   ..subject((account) => 'Welcome ${account.name}')
 ///   ..text((account) => 'Your account is ready.')
 ///   ..html((account) => '<p>Your account is ready.</p>');
@@ -284,17 +283,16 @@ final class SmtpClient<T> {
 /// What an email says belongs to its declaration, written once where the
 /// template is named, not to the route that sends it: a route that changed
 /// a subject would change it for every other sender, and only on its own
-/// instance. The declaring function receives this builder and returns it as
-/// the [SmtpClient] it is, so the member the generator writes, typed by
-/// that return, sends and previews and offers none of the settings.
+/// instance. The generated member gives this builder its settings and is
+/// typed as the [SmtpClient] it is, so it sends and previews and offers
+/// none of the settings.
 ///
 /// The generated code builds it with the name only. Each setting is given
 /// once, except [attach], which adds a file each time, and a setting given
 /// once the template has sent an email is refused.
 ///
 /// ```dart
-/// @smtp
-/// SmtpClient<Account> welcome(SmtpClientBuilder<Account> m) => m
+/// final welcome = SmtpClientBuilder<Account>('welcome')
 ///   ..subject((account) => 'Welcome ${account.name}')
 ///   ..text((account) => 'Your account is ready.')
 ///   ..html((account) => '<p>Your account is ready.</p>')

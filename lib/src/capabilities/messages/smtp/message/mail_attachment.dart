@@ -56,8 +56,7 @@ part 'attachment/stored_attachment.dart';
 /// totals and finds the stored files in the index of the storage.
 ///
 /// ```dart
-/// @smtp
-/// SmtpClient<Order> receipt(SmtpClientBuilder<Order> m) => m
+/// final receipt = SmtpClientBuilder<Order>('receipt')
 ///   ..subject((order) => 'Your receipt')
 ///   ..text((order) => 'Your receipt is attached.')
 ///   ..attach((order) => MailAttachment(

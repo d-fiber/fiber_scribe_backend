@@ -49,15 +49,13 @@ import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
 /// [T] is encoded with `jsonEncode`, so a model with `toJson` goes out as
 /// itself.
 ///
-/// A project declares it as a top-level function annotated `@realtime`,
-/// whose name, in kebab case, names the family, and which receives a
-/// [RealtimeClientBuilder]: the generator of `scribe_cli` writes
-/// `Realtime.todo` in `lib/gen/capabilities/realtime.dart`, typed by the
-/// return of the function.
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the family: the generator of `scribe_cli` writes
+/// `Realtime.todo` in `lib/gen/capabilities/realtime.dart`, a
+/// [RealtimeClientBuilder] typed as this class.
 ///
 /// ```dart
-/// @realtime
-/// RealtimeClient<Todo> todo(RealtimeClientBuilder<Todo> r) => r;
+/// final todo = RealtimeClientBuilder<Todo>('todo');
 ///
 /// // in a route, after a change
 /// await Realtime.todo.publish(changed, key: changed.id);
@@ -111,17 +109,15 @@ final class RealtimeClient<T> {
 /// name and the type of its events, and keeps them for a [replay] when it
 /// says so.
 ///
-/// Every capability is declared the same way, a function that receives the
-/// builder of its capability and returns its client, so that the generator
-/// reads one shape and a project writes one.
+/// Every capability is declared the same way, a member of the database
+/// `scribe` that the generated code builds with the builder of its
+/// capability, typed as its client.
 ///
 /// ```dart
-/// @realtime
-/// RealtimeClient<Todo> todos(RealtimeClientBuilder<Todo> r) => r;
+/// final todos = RealtimeClientBuilder<Todo>('todos');
 ///
-/// @realtime
-/// RealtimeClient<Typing> typing(RealtimeClientBuilder<Typing> r) =>
-///     r..replay(const Duration(minutes: 5));
+/// final typing = RealtimeClientBuilder<Typing>('typing')
+///   ..replay(const Duration(minutes: 5));
 /// ```
 final class RealtimeClientBuilder<T> extends RealtimeClient<T> {
   /// The family [name], which the generated code passes: lower-case

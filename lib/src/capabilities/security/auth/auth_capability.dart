@@ -67,8 +67,8 @@ const Logger _log = Logger('auth');
 /// with a dump of the database, which an identity service running beside
 /// the server would not allow.
 ///
-/// The ways in hang on each role, an `AuthClient` the project declares with
-/// `@auth`; this class keeps what the roles share: opening, refreshing and
+/// The ways in hang on each role, an `AuthClient` the project declares;
+/// this class keeps what the roles share: opening, refreshing and
 /// closing sessions, bans, the proof of an email, the [authentication] that
 /// proves the caller of each request, the [sweep] of expired rows, and the
 /// callbacks that hear what happened to an account.
@@ -82,8 +82,7 @@ const Logger _log = Logger('auth');
 /// the variables of `auth`.
 ///
 /// ```dart
-/// @auth
-/// AuthClient user(AuthClientBuilder a) => a;
+/// final user = AuthClientBuilder('user');
 ///
 /// // in a route
 /// final result = await Auth.user.signIn.password(email: email, password: password, device: device);

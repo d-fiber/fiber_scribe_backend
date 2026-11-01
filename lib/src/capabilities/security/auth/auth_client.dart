@@ -70,16 +70,15 @@ part 'auth_client_builder.dart';
 /// [account], [mfa] and [passkeys], and the project decides where they
 /// answer.
 ///
-/// A project declares it as a top-level function annotated `@auth`, whose
-/// name, in kebab case, names the role, and which configures an
-/// [AuthClientBuilder] by cascade: the generator of `scribe_cli` writes
-/// `Auth.user` in `lib/gen/capabilities/auth.dart`, typed by the return of
-/// the function, and the generated server gives every role to
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the role: the generator of `scribe_cli` writes
+/// `Auth.user` in `lib/gen/capabilities/auth.dart`, an
+/// [AuthClientBuilder] given its settings by cascade and typed as this
+/// class, and the generated server gives every role to
 /// `AuthCapability.open`, which turns `auth` on.
 ///
 /// ```dart
-/// @auth
-/// AuthClient user(AuthClientBuilder a) => a
+/// final user = AuthClientBuilder('user')
 ///   ..onSignUp((account, fields) async {
 ///     await Database.profiles.insert(ProfileDraft(firstName: fields['first_name']! as String));
 ///   });

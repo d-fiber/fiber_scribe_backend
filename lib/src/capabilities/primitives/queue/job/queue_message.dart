@@ -45,8 +45,7 @@ import 'package:scribe/src/types/scope/system.dart';
 /// A handler takes it as its argument.
 ///
 /// ```dart
-/// @queue
-/// QueueClient<Invoice> invoices(QueueClientBuilder<Invoice> q) => q
+/// final invoices = QueueClientBuilder<Invoice>('invoices')
 ///   ..handle((message) async {
 ///     final sent = await Database.sentInvoices
 ///         .unscoped(message.system)

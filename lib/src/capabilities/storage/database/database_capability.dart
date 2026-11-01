@@ -46,7 +46,7 @@ import 'package:scribe/src/types/scope/system.dart';
 ///
 /// A project rarely names it. The generator of `scribe_cli` writes, in its
 /// `lib/gen/capabilities/database.dart`, a class `Database` that holds one static member
-/// per table the project declares in `scribe.yaml`, and forwards here the
+/// per table the project declares, and forwards here the
 /// members a route or a job calls, [transaction] first. The members that
 /// open, migrate and close the connection are called by the generated
 /// server, in `.scribe/`, and by the setup of a test. A member that reaches

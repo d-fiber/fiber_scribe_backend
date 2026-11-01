@@ -103,7 +103,7 @@ final class SmsMessage implements JsonModel {
   /// never written to a log.
   final String text;
 
-  /// The name of the `@sms` template that wrote it, or null for a code of
+  /// The name of the template that wrote it, or null for a code of
   /// `auth`, which writes its own words.
   final String? template;
 

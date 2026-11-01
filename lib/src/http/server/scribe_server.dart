@@ -181,7 +181,7 @@ abstract base class ScribeServer {
   /// The crons of `lib/`, whose loop starts last, once the server is ready.
   List<CronClient> get crons => const [];
 
-  /// The roles of the accounts of `lib/`, declared with `@auth`.
+  /// The roles of the accounts of `lib/`.
   ///
   /// A project that declares one turns `auth` on: [run] opens it with the
   /// secrets of the environment (`SESSION_SECRET`, `TOKEN_SECRET`, and

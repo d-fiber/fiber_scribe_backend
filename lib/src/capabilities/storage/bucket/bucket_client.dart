@@ -73,16 +73,14 @@ const Logger _log = Logger('bucket');
 /// caller may touch a file, and passes the arguments it trusts. The
 /// arguments fill the parameters of the template in order.
 ///
-/// A project declares it as a top-level function annotated `@storage`,
-/// which configures a [BucketClientBuilder] by cascade: the generator of
+/// A project declares it in its database `scribe`: the generator of
 /// `scribe_cli` writes `Bucket.avatars` in
-/// `lib/gen/capabilities/bucket.dart`, typed by the return of the
-/// function. No two declarations start with the same first segment, so
-/// that no key of one can be the key of another.
+/// `lib/gen/capabilities/bucket.dart`, a [BucketClientBuilder] given its
+/// settings by cascade and typed as this class. No two declarations start with
+/// the same first segment, so that no key of one can be the key of another.
 ///
 /// ```dart
-/// @storage
-/// BucketClient avatars(BucketClientBuilder f) => f
+/// final avatars = BucketClientBuilder('avatars')
 ///   ..public('avatars/{userId}')
 ///   ..accept(const [FileType.png, FileType.jpeg], maxSize: Size.megabytes(5));
 ///
@@ -530,17 +528,15 @@ final class BucketClient {
 /// Where a file goes and what it may be belong to its declaration, written
 /// once where the kind of file is named, not to the route that uploads one:
 /// a route that widened the accepted types would let in files every other
-/// route trusts to be checked. The declaring function receives this builder
-/// and returns it as the [BucketClient] it is, so the member the generator
-/// writes, typed by that return, uploads, reads and removes files and
-/// offers none of the settings.
+/// route trusts to be checked. The generated member gives this builder its
+/// settings and is typed as the [BucketClient] it is, so it uploads, reads
+/// and removes files and offers none of the settings.
 ///
 /// The generated code builds it with the name only. Each setting is given
 /// once, and refused once the declaration served a call.
 ///
 /// ```dart
-/// @storage
-/// BucketClient contracts(BucketClientBuilder f) => f
+/// final contracts = BucketClientBuilder('contracts')
 ///   ..private('contracts/{userId}/{documentId}')
 ///   ..accept(const [FileType.pdf], maxSize: Size.megabytes(20));
 /// ```

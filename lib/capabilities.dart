@@ -31,7 +31,7 @@
 /// the shared cache, the stored files, the realtime families and the
 /// accounts.
 ///
-/// A project declares what it uses in its `scribe.yaml`, which alchemy
+/// A project declares what it uses in its database `scribe`, which alchemy
 /// edits: a table, an email, an SMS, a queue, a cron, a cache, a folder of
 /// files, a realtime family or a role of the accounts, each with its
 /// settings, the functions of `lib/` that hold code naming them. The
@@ -55,15 +55,6 @@
 /// `CloudUnavailable` when the provider cannot serve now, which the SMS queue
 /// tries again, and a `CloudRefusal` when it refused the call itself, which
 /// the SMS queue logs and drops.
-///
-/// ```yaml
-/// # scribe.yaml
-/// capabilities:
-///   queue:
-///     enabled: true
-///     welcomeEmails: { model: WelcomeEmail, handle: sendWelcome }
-///   auth: { enabled: true, roles: { user: {} } }
-/// ```
 ///
 /// ```dart
 /// await Queue.welcomeEmails.push(WelcomeEmail(accountId: id));

@@ -44,8 +44,7 @@ import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
 /// `Referer` headers; the page reads it and calls the route that spends it.
 ///
 /// ```dart
-/// @smtp
-/// SmtpClient<AuthMail> passwordReset(SmtpClientBuilder<AuthMail> m) => m
+/// final passwordReset = SmtpClientBuilder<AuthMail>('password-reset')
 ///   ..subject((mail) => 'Choisis un nouveau mot de passe')
 ///   ..text((mail) => 'Ouvre ce lien : ${mail.link}');
 /// ```

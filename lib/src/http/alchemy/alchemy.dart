@@ -285,10 +285,10 @@ int _sendable(int? code) => switch (code) {
 /// The answer the API of `scribe_cli` on [port] of the loopback address
 /// gives to [request], or 503 when there is no such API.
 ///
-/// The body passes on as it comes, so `GET watch`, the stream of the
-/// changes of the project, reaches the site event by event; an API that
-/// leaves in the middle ends the body rather than failing the route. The
-/// client is closed at once, which lets the open answer finish.
+/// The body passes on as it comes, without being held whole; an API that
+/// leaves in the middle ends the body rather than failing the route. A
+/// WebSocket such as `GET watch` never comes here: [_relaySocket] takes
+/// it. The client is closed at once, which lets the open answer finish.
 Future<Response> _forward(Request request, int? port) async {
   if (port == null) {
     return Response(

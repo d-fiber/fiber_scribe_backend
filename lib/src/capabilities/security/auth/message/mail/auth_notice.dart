@@ -81,12 +81,11 @@ enum AuthNoticeKind {
 /// A sign-up that must not say whether an address is in use answers the
 /// same in both cases, and the owner of a taken address learns of the
 /// attempt from this notice instead. A role rewords the notices with
-/// `AuthClientBuilder.notices`, with `@smtp` declarations typed by this
-/// class.
+/// `AuthClientBuilder.notices`, with emails declared with this class as
+/// their model.
 ///
 /// ```dart
-/// @smtp
-/// SmtpClient<AuthNotice> accountExists(SmtpClientBuilder<AuthNotice> m) => m
+/// final accountExists = SmtpClientBuilder<AuthNotice>('account-exists')
 ///   ..subject((notice) => 'Tu as déjà un compte')
 ///   ..text((notice) => 'Connecte-toi, ou choisis un nouveau mot de passe.');
 /// ```

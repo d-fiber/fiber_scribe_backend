@@ -38,8 +38,7 @@
 /// account is admitted.
 ///
 /// ```dart
-/// @auth
-/// AuthClient user(AuthClientBuilder a) => a
+/// final user = AuthClientBuilder('user')
 ///   ..admits((account) async => account.email!.endsWith('@example.com')
 ///       ? const Admitted()
 ///       : const NotAdmitted('domain_not_served'));

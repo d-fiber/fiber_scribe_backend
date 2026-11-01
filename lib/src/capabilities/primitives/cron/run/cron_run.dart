@@ -48,8 +48,7 @@ import 'package:scribe/src/types/scope/system.dart';
 /// The work receives it and reads what it needs.
 ///
 /// ```dart
-/// @cron
-/// CronClient nightlySweep(CronClientBuilder c) => c
+/// final nightlySweep = CronClientBuilder('nightly-sweep')
 ///   ..schedule(Schedule.daily(const [TimeOfDay.midnight]))
 ///   ..run((run) async {
 ///     for (final batch in await orphans.batches()) {

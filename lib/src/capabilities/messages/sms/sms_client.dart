@@ -48,16 +48,15 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// [SmsClientBuilder] was given by cascade: where the number is read in
 /// the data, and the text computed from it.
 ///
-/// A project declares it as a top-level function annotated `@sms`, whose
-/// name, in kebab case, names the template, and which configures an
-/// [SmsClientBuilder] by cascade: the generator of `scribe_cli` writes
-/// `Sms.loginAlert` in `lib/gen/capabilities/sms.dart`, typed by the
-/// return of the function, and [send] queues the message from anywhere
+/// A project declares it in its database `scribe`, under a name whose
+/// kebab case names the template: the generator of `scribe_cli` writes
+/// `Sms.loginAlert` in `lib/gen/capabilities/sms.dart`, an
+/// [SmsClientBuilder] given its settings by cascade and typed as this
+/// class, and [send] queues the message from anywhere
 /// once `SMS_URL` is set.
 ///
 /// ```dart
-/// @sms
-/// SmsClient<Account> loginAlert(SmsClientBuilder<Account> s) => s
+/// final loginAlert = SmsClientBuilder<Account>('login-alert')
 ///   ..to((account) => account.phone)
 ///   ..text((account) => 'New sign-in on your account.');
 ///
@@ -151,18 +150,16 @@ final class SmsClient<T> {
 /// What an SMS says and whom it reaches belong to its declaration, written
 /// once where the template is named, not to the route that sends it: a
 /// route that wrote a number by hand could text a stranger, and one that
-/// changed a text would change it for no other sender. The declaring
-/// function receives this builder and returns it as the [SmsClient] it is,
-/// so the member the generator writes, typed by that return, sends and
-/// offers none of the settings.
+/// changed a text would change it for no other sender. The
+/// generated member gives this builder its settings and is typed as the
+/// [SmsClient] it is, so it sends and offers none of the settings.
 ///
 /// The generated code builds it with the name only. Each setting is given
 /// once, and a setting given once the template has sent a message is
 /// refused.
 ///
 /// ```dart
-/// @sms
-/// SmsClient<Account> loginAlert(SmsClientBuilder<Account> s) => s
+/// final loginAlert = SmsClientBuilder<Account>('login-alert')
 ///   ..to((account) => account.phone)
 ///   ..text((account) => 'New sign-in on your account.');
 /// ```
