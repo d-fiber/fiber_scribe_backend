@@ -116,26 +116,32 @@ final class PendingUploads {
   /// The store the parts go to.
   final ResumableObjectStore _store;
 
+  /// Checks the [name] and the [size] of an upload, so that a route's own
+  /// check only ever sees a name that is one file and a size it can take.
+  ///
+  /// Throws a [Refusal] when the kit refuses them: `invalid` for an empty
+  /// file or a name that is not one file, `tooLarge` past [maxFileBytes].
+  void checkStart(String name, int size, {required int maxFileBytes}) {
+    if (uploadStartRefusal(name, size, maxFileBytes: maxFileBytes)
+        case final refusal?) {
+      throw _refusalOf(refusal);
+    }
+  }
+
   /// Opens an upload of [size] bytes named [name], for the request path
   /// [path] and the [account] that sends it, null for an anonymous caller,
   /// with [data], the JSON the client sent beside the file, and answers the
   /// token that resumes it.
   ///
-  /// Throws a [Refusal] when the kit refuses [name] or [size]: `invalid`
-  /// for an empty file or a name that is not one file, `tooLarge` past
-  /// [maxFileBytes]. It sweeps the expired uploads first, a few at a time.
+  /// The caller checks [name] and [size] first, by [checkStart]. It sweeps
+  /// the expired uploads first, a few at a time.
   Future<StartedUpload> start({
     required String path,
     required String? account,
     required String name,
     required int size,
     required String? data,
-    required int maxFileBytes,
   }) async {
-    if (uploadStartRefusal(name, size, maxFileBytes: maxFileBytes)
-        case final refusal?) {
-      throw _refusalOf(refusal);
-    }
     await _sweep();
     final token = base64Url
         .encode([for (var i = 0; i < 32; i++) _random.nextInt(256)])

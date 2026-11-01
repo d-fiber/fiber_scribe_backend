@@ -115,8 +115,8 @@ abstract class Upload<T> extends Endpoint<T> {
   int get maxFileBytes => 1 << 30;
 
   /// Checks the start of an upload before any part is sent, and throws a
-  /// [Refusal] to turn it down; it accepts every start unless a route
-  /// overrides it.
+  /// [Refusal] to turn it down, once the kit accepted its name and its
+  /// size; it accepts every start unless a route overrides it.
   ///
   /// The file is not there yet: [UploadStartContext] gives its name, its
   /// size and the data. A route refuses here what it would refuse once the
@@ -238,16 +238,17 @@ abstract class Upload<T> extends Endpoint<T> {
       ),
     };
     final data = json['data'];
+    final uploads = PendingUploads.current
+      ..checkStart(name, size, maxFileBytes: maxFileBytes);
     await start(
       UploadStartContext(context, _dataOf(data), name: name, size: size),
     );
-    final started = await PendingUploads.current.start(
+    final started = await uploads.start(
       path: context.path,
       account: context.account?.id,
       name: name,
       size: size,
       data: data == null ? null : jsonEncode(data),
-      maxFileBytes: maxFileBytes,
     );
     return Ok(
       {

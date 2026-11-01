@@ -57,12 +57,14 @@ final class _Note implements JsonModel {
 final class _Clip extends Upload<_Note?> {
   int calls = 0;
   bool failOnce = false;
+  final List<String> startsSeen = [];
 
   @override
   int get maxFileBytes => 2 * _part;
 
   @override
   void start(UploadStartContext<_Note?> context) {
+    startsSeen.add(context.name);
     if (context.name.endsWith('.exe')) {
       throw const Refusal.invalid('No programs.', field: 'name');
     }
@@ -311,6 +313,24 @@ void main() {
       expect(await pendingRows(), 0);
     },
   );
+
+  test('hands a route only a name and a size the kit accepts', () async {
+    final tooLarge = await server.begin('/clips', {
+      'name': 'large.bin',
+      'size': 2 * _part + 1,
+    });
+    final empty = await server.begin('/clips', {
+      'name': 'empty.bin',
+      'size': 0,
+    });
+    final traversal = await server.begin('/clips', {
+      'name': '../outside.bin',
+      'size': 1,
+    });
+
+    expect([tooLarge.$1, empty.$1, traversal.$1], [413, 400, 400]);
+    expect(clip.startsSeen, isEmpty, reason: 'the route saw a refused start');
+  });
 
   test('refuses a start the kit or the route turns down', () async {
     final large = await server.begin('/clips', {
