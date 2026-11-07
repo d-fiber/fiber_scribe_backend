@@ -99,6 +99,18 @@ final class ConfigurationError extends ProgrammingError {
   ConfigurationError.invalid(String variable, String expected)
     : super('The environment variable $variable must be $expected.');
 
+  /// The error of a sealed value of [variable] for [environment] that the
+  /// key of that environment does not open: sealed with another key, for
+  /// another variable or environment, or altered. The value is never
+  /// quoted, only where it was meant to go.
+  ConfigurationError.unsealed(String variable, String environment)
+    : super(
+        'The sealed value of $variable for the environment $environment '
+        'does not open with ${privateKeyVariable(environment)}: it was '
+        'sealed with another key, for another variable or environment, or '
+        'altered.',
+      );
+
   /// An error for an address in [variable] whose scheme no driver reads,
   /// where [accepted] lists the schemes that would be read.
   ///
@@ -115,4 +127,9 @@ final class ConfigurationError extends ProgrammingError {
         'The scheme it starts with is not quoted, since an address that '
         'lost its scheme starts with its credentials.',
       );
+
+  /// The variable that holds the private key of [environment], such as
+  /// `SCRIBE_PRIVATE_KEY_PRODUCTION`.
+  static String privateKeyVariable(String environment) =>
+      'SCRIBE_PRIVATE_KEY_${environment.toUpperCase()}';
 }

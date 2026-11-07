@@ -61,6 +61,7 @@ import 'package:scribe/src/http/server/live_reload.dart';
 import 'package:scribe/src/http/server/server_migrations.dart';
 import 'package:scribe/src/http/server/shutdown.dart';
 import 'package:scribe/src/process/config/environment.dart';
+import 'package:scribe/src/process/config/sealed_environment.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 import 'package:scribe/src/process/metrics/metrics_hub.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
@@ -298,9 +299,20 @@ abstract base class ScribeServer {
   }
 
   /// Sets [Environment.current] to [fileVariables] under the variables of
-  /// the process, and returns it.
+  /// the process, both over the sealed values of `environment.sealed.json`
+  /// opened with the key of the environment ([sealedVariables]), and
+  /// returns it.
+  ///
+  /// The key is read from the process, then from [fileVariables].
   Environment _openEnvironment() {
-    return Environment.current = Environment.withFile(fileVariables);
+    final sealed = sealedVariables({
+      ...fileVariables,
+      ...Platform.environment,
+    });
+    return Environment.current = Environment.withFile(
+      fileVariables,
+      sealed: sealed,
+    );
   }
 
   /// Opens the mail when `MAIL_URL` is set, sending as `MAIL_FROM`, and on

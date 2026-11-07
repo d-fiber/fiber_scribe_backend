@@ -67,9 +67,21 @@ final class Environment {
   factory Environment.fromPlatform() => Environment(Platform.environment);
 
   /// The environment of [file], the variables of an environment file, with
-  /// those of the process over them.
-  factory Environment.withFile(Map<String, String> file) =>
-      Environment({...file, ...Platform.environment});
+  /// those of the process over them, and the [sealed] values the project
+  /// keeps for the environment under both.
+  ///
+  /// [sealed] are the values `sealedVariables` opened from the sealed file
+  /// `scribe build` writes: a value of `.env` or of the process wins over
+  /// one of them, so a host overrides a sealed value without rebuilding.
+  ///
+  /// ```dart
+  /// Environment.withFile({'PORT': '8080'}, sealed: {'PORT': '9090'})
+  ///     .get<int>('PORT'); // 8080
+  /// ```
+  factory Environment.withFile(
+    Map<String, String> file, {
+    Map<String, String> sealed = const {},
+  }) => Environment({...sealed, ...file, ...Platform.environment});
 
   /// The environment the generated server opened, or null before.
   static Environment? _current;
