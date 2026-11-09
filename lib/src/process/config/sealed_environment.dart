@@ -40,7 +40,7 @@ const String sealedFileName = 'environment.sealed.json';
 /// the server runs in, opened with its private key; none when there is no
 /// file, no key, or a file of another environment.
 ///
-/// A project keeps in its database `scribe` the value of each variable per
+/// A project keeps in its `scribe.xml` the value of each variable per
 /// environment, sealed with the public key of that environment
 /// (`.claude/scribe/scribe_cli/sealed_values.md`); `scribe build` writes
 /// those of one environment into `environment.sealed.json`, and the server

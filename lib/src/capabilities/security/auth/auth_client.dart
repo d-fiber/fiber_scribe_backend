@@ -70,7 +70,7 @@ part 'auth_client_builder.dart';
 /// [account], [mfa] and [passkeys], and the project decides where they
 /// answer.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the role: the generator of `scribe_cli` writes
 /// `Auth.user` in `lib/gen/capabilities/auth.dart`, an
 /// [AuthClientBuilder] given its settings by cascade and typed as this

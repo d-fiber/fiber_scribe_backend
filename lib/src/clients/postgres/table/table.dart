@@ -83,7 +83,7 @@ import 'package:scribe/src/types/scope/system.dart';
 /// Declaring a table opens nothing; the connection is used when a query
 /// runs.
 ///
-/// The table is declared in the database `scribe`, the generator of
+/// The table is declared in `scribe.xml`, the generator of
 /// `scribe_cli` writes `orderTable` and `Database.orders` from it, and the code
 /// queries and writes through that table:
 ///

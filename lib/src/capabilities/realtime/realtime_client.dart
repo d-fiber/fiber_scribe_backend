@@ -49,7 +49,7 @@ import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
 /// [T] is encoded with `jsonEncode`, so a model with `toJson` goes out as
 /// itself.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the family: the generator of `scribe_cli` writes
 /// `Realtime.todo` in `lib/gen/capabilities/realtime.dart`, a
 /// [RealtimeClientBuilder] typed as this class.

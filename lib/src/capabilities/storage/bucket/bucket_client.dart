@@ -73,7 +73,7 @@ const Logger _log = Logger('bucket');
 /// caller may touch a file, and passes the arguments it trusts. The
 /// arguments fill the parameters of the template in order.
 ///
-/// A project declares it in its database `scribe`: the generator of
+/// A project declares it in its `scribe.xml`: the generator of
 /// `scribe_cli` writes `Bucket.avatars` in
 /// `lib/gen/capabilities/bucket.dart`, a [BucketClientBuilder] given its
 /// settings by cascade and typed as this class. No two declarations start with

@@ -60,7 +60,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// [CronClientBuilder.catchUp]; work that must never be missed is a queue job,
 /// pushed by a cron and recorded in the database.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the cron: the generator of `scribe_cli` writes
 /// `Cron.dailyDigest` in `lib/gen/capabilities/cron.dart`, a
 /// [CronClientBuilder] given its settings by cascade and typed as this

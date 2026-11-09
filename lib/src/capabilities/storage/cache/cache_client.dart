@@ -87,7 +87,7 @@ final RegExp _namespaceShape = RegExp(r'^[a-z0-9][a-z0-9:_-]{0,99}$');
 /// is kept in a model that wraps it. An entry its model can no longer read,
 /// written before a deploy that changed the model, is a miss.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the namespace: the generator of `scribe_cli` writes
 /// `Cache.profiles` in `lib/gen/capabilities/cache.dart`, a
 /// [CacheClientBuilder] given its settings by cascade and typed as this

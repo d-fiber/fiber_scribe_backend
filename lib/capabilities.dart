@@ -31,7 +31,7 @@
 /// the shared cache, the stored files, the realtime families and the
 /// accounts.
 ///
-/// A project declares what it uses in its database `scribe`, which alchemy
+/// A project declares what it uses in its `scribe.xml`, which alchemy
 /// edits: a table, an email, an SMS, a queue, a cron, a cache, a folder of
 /// files, a realtime family or a role of the accounts, each with its
 /// settings, the functions of `lib/` that hold code naming them. The

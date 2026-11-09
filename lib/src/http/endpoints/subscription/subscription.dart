@@ -104,7 +104,7 @@ part of '../../runtime.dart';
 /// [slowReaderCode].
 ///
 /// ```dart
-/// // the database `scribe` declares the family `chat`, of `ChatMessage`
+/// // `scribe.xml` declares the family `chat`, of `ChatMessage`
 /// // routes/chat/[room].dart
 /// class ChatLive extends Subscription {
 ///   @override

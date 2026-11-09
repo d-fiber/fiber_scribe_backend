@@ -48,7 +48,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// [SmsClientBuilder] was given by cascade: where the number is read in
 /// the data, and the text computed from it.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the template: the generator of `scribe_cli` writes
 /// `Sms.loginAlert` in `lib/gen/capabilities/sms.dart`, an
 /// [SmsClientBuilder] given its settings by cascade and typed as this

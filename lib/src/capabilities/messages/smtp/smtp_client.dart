@@ -53,7 +53,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// through `htmlEscape` of `dart:convert` before it enters the HTML, or it
 /// could add markup to the message.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the template: the generator of `scribe_cli` writes
 /// `Smtp.welcome` in `lib/gen/capabilities/smtp.dart`, a
 /// [SmtpClientBuilder] given its settings by cascade and typed as this

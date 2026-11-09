@@ -73,7 +73,7 @@ import 'package:scribe/src/types/values/identifier.dart';
 /// caller: the job carries the account it acts for, and writes to the database
 /// say `unscoped()`.
 ///
-/// A project declares it in its database `scribe`, under a name whose
+/// A project declares it in its `scribe.xml`, under a name whose
 /// kebab case names the queue: the generator of `scribe_cli` writes
 /// `Queue.welcomeEmails` in `lib/gen/capabilities/queue.dart`, a
 /// [QueueClientBuilder] given its settings by cascade and typed as this
