@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+
 part of 'reactions.dart';
 
 /// The tables some client of this instance follows, and the lease that

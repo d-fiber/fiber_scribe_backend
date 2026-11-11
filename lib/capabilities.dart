@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+
 /// What a scribe server can do beyond answering a request, one capability
 /// each: the tables of Postgres, the mail, the SMS, the queues, the crons,
 /// the shared cache, the stored files, the realtime families and the

@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+
 import 'package:meta/meta.dart';
 
 /// The identifier of a job of type [T], answered by `QueueClient.push` and kept

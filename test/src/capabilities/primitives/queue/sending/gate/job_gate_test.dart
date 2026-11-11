@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
 import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';

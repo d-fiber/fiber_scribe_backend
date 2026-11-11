@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+
 import 'package:scribe/src/capabilities/primitives/queue/job/queue_message.dart';
 
 /// The code that runs the jobs of a queue, one by one or in batches.

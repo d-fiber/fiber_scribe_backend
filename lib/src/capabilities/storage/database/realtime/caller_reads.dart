@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
+
 /// The reads of changed rows under the rights of the callers that follow
 /// them, gathered into one transaction.
 library;
