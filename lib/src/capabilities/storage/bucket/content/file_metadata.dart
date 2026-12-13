@@ -102,8 +102,7 @@ bool carriesMetadata(FileType type) =>
     type != FileType.text && type != FileType.csv;
 
 /// The work of [withoutMetadata], on the calling isolate, done by the kit
-/// of `scribe/core` (`stripFileMetadata`), so that a TypeScript server keeps
-/// the same bytes of the same upload.
+/// of `scribe/core` (`stripFileMetadata`).
 ///
 /// The file is copied once into the kit and the cleaned file once out of
 /// it; a type that carries no metadata comes back as it came, without a

@@ -40,8 +40,7 @@ import 'package:engine/kit.dart' as kit;
 /// `name: value` as in a header or a printed map, or `"name": "value"` as
 /// in JSON.
 ///
-/// The rules live in the kit of `scribe/core`, which a TypeScript project
-/// reaches too, so that both mask the same text the same way. A call costs
+/// The rules live in the kit of `scribe/core`. A call costs
 /// a few hundred nanoseconds more than the scan itself for a short text
 /// with nothing to mask, and less than a scan in Dart for a long one.
 ///

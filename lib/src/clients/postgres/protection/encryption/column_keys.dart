@@ -45,8 +45,8 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// a new one first and keeping the old one until no value it encrypted
 /// remains. Each stored value names its key, so a rotation needs no
 /// migration. The keys are parsed and kept by the kit of `scribe/core`, the
-/// same code a TypeScript project encrypts with, so a value written by one
-/// reads on the other.
+/// same code for every instance, so a value written by one reads on any
+/// other.
 ///
 /// The variable is set on the server, and `Postgres.open` hands it to
 /// [use]:

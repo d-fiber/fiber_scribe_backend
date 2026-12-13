@@ -48,7 +48,7 @@ import 'package:engine/kit.dart' show CronKeyNames;
 ///
 /// The locks of the scheduler and the state store build their keys here,
 /// and the names come from the kit of `scribe/core` (`CronKeyNames`), the
-/// same for a TypeScript instance of the fleet.
+/// same for every instance of the fleet.
 ///
 /// ```dart
 /// const keys = CronKeys('daily-digest');

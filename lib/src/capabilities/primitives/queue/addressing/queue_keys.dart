@@ -83,7 +83,7 @@ final class QueueKeys {
   String stream(String queue) => _names.stream(queue);
 
   /// The names as the services of `scribe/core` write them, the same for
-  /// every language, so that a TypeScript instance reaches the keys this
-  /// one writes.
+  /// every binding, so that every instance reaches the keys this one
+  /// writes.
   ValkeyQueueKeys get _names => ValkeyQueueKeys(prefix);
 }

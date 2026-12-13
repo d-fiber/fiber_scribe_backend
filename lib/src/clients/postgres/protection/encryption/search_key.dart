@@ -42,8 +42,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// writing every searchable column again.
 ///
 /// There is one key of 32 bytes, or none, and [pgBlindIndex] throws without
-/// it. The kit of `scribe/core` keeps it and computes the index, as it does
-/// for a TypeScript project.
+/// it. The kit of `scribe/core` keeps it and computes the index.
 ///
 /// The variable is set on the server, and `Postgres.open` hands it to
 /// [use]:

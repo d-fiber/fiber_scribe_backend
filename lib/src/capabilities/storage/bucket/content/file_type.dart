@@ -210,8 +210,8 @@ enum FileType {
 
   /// Whether [bytes] start the way this type does.
   ///
-  /// The check is the one of the kit of `scribe/core` (`fileMatches`), so a
-  /// TypeScript server accepts the same files: only the first 12 bytes are
+  /// The check is the one of the kit of `scribe/core` (`fileMatches`): only
+  /// the first 12 bytes are
   /// read, except for [text] and [csv], whose every byte must be UTF-8
   /// without a NUL byte. An [mp4] is any ISO media file whose brand no
   /// other type claims, an office document any ZIP, [mkv] the EBML file it

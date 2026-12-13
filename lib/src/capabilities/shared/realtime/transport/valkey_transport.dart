@@ -55,8 +55,8 @@ import 'package:scribe/src/types/errors/refusal.dart';
 /// databases or on one database with two prefixes as their keys do, never
 /// receive each other's events. A cluster has only database 0, so there
 /// the prefix alone keeps them apart. The services name the channels, the
-/// streams and the hashes the same for every language, so an instance in
-/// TypeScript hears and replays what this one publishes.
+/// streams and the hashes the same for every binding, so every instance of
+/// the fleet hears and replays what this one publishes.
 ///
 /// `RealtimeBus.over` builds one.
 ///

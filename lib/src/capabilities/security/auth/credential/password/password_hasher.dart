@@ -38,7 +38,7 @@ import 'package:scribe/src/types/errors/refusal.dart';
 ///
 /// The parameters are the minimum OWASP gives for Argon2id, 19 MiB of
 /// memory, two passes and one lane. The kit of `scribe/core` hashes, in
-/// Rust, so a TypeScript project checks the same stored passwords. Each
+/// Rust, with the `argon2` crate. Each
 /// hash runs in a short-lived isolate, so
 /// that the requests sharing the event loop do not wait for it, and at most
 /// [concurrency] run at once, which bounds the memory a burst of sign-ins

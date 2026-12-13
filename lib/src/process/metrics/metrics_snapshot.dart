@@ -96,8 +96,7 @@ final class MetricsSnapshot {
   /// [appended].
   ///
   /// The page is written by `renderPrometheus`, in the kit of
-  /// `scribe/core`, so that a TypeScript server writes the same page for
-  /// the same numbers, its escaping and its numbers included.
+  /// `scribe/core`, its escaping and its numbers included.
   ///
   /// ```dart
   /// snapshot.render();

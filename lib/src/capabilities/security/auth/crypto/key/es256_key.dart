@@ -43,7 +43,7 @@ import 'package:engine/kit.dart';
 /// it, and signs deterministically (RFC 6979), so that no random source is
 /// trusted with the key. A signature is the 64 bytes of `r` then `s`, the
 /// form JSON Web Signatures carry, not DER. The kit of `scribe/core` holds
-/// the key and signs, as it does for a TypeScript project.
+/// the key and signs, with the `p256` crate.
 ///
 /// ```dart
 /// final key = Es256PrivateKey.fromPem(File('AuthKey_ABC123DEFG.p8').readAsStringSync());

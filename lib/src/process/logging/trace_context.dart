@@ -49,7 +49,7 @@ import 'package:meta/meta.dart';
 /// line of the request, and code that calls another service sends
 /// [traceparent], with [tracestate] when there is one, so that the trace
 /// goes on there. Outside a request [current] is null. The header is read
-/// and written by the kit of `scribe/core`, as for a TypeScript project.
+/// and written by the kit of `scribe/core`.
 ///
 /// ```dart
 /// final trace = TraceContext.current;

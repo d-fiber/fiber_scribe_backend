@@ -38,9 +38,8 @@ import 'package:scribe/src/types/values/clock.dart';
 /// [email], whose sender is set, as the kit and the SMTP mailer of
 /// `scribe/core` take it, its `Date` saying [at], or now.
 ///
-/// The kit writes the text of the message, as it does for a TypeScript
-/// project, so that both send the same message for the same email. The
-/// bodies are UTF-8 in base64, cut in lines of 76 characters: no line is
+/// The kit writes the text of the message, so that the same email always
+/// gives the same message. The bodies are UTF-8 in base64, cut in lines of 76 characters: no line is
 /// ever too long, and none starts with a dot, whatever the text. A header
 /// holding anything but printable ASCII is encoded as RFC 2047 words. The
 /// message identifier is the identifier of the email at the domain of the

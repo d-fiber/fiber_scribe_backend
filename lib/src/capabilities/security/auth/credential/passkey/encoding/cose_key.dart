@@ -35,8 +35,7 @@ import 'package:engine/kit.dart' show coseKeyAlgorithm, verifyCoseSignature;
 /// Two algorithms are asked of a passkey, and so read here: ES256, ECDSA on
 /// P-256 with SHA-256, which every platform offers, and RS256, which
 /// Windows Hello still uses. The kit of the engine reads the key and checks
-/// its signatures, so that a passkey registered by a server in one language
-/// signs in on a server in another; it checks the point of an ES256 key to
+/// its signatures; it checks the point of an ES256 key to
 /// lie on the curve, since a point off the curve can leak a private key in
 /// some implementations and proves nothing in any, and refuses an RSA
 /// modulus shorter than 2048 bits.

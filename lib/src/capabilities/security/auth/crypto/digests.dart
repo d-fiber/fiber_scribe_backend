@@ -61,7 +61,7 @@ String hmacHex(String key, String text) =>
 /// purpose keeps them apart: a value made with one key is never accepted
 /// where the other is checked, and learning one derived key says nothing
 /// about the secret or the other keys. The kit of `scribe/core` derives it,
-/// so a TypeScript project derives the same key from the same secret.
+/// so every binding derives the same key from the same secret.
 ///
 /// ```dart
 /// deriveKey(sessionSecret, 'access-token v1').length; // 32

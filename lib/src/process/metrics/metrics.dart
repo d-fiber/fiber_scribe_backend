@@ -40,8 +40,7 @@ import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 /// format of Prometheus, Google Managed Prometheus, Amazon Managed
 /// Prometheus and a Prometheus of one's own alike, so a project that moves
 /// keeps its dashboards. A metric is a map of numbers; the page is written
-/// by the kit of `scribe/core`, so that a TypeScript server writes the same
-/// one.
+/// by the kit of `scribe/core`.
 ///
 /// A metric is declared once, by [counter], [gauge] or [histogram], with
 /// the names of its labels, and each call that records gives the values of

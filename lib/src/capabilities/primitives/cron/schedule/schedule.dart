@@ -193,7 +193,7 @@ sealed class Schedule {
   /// forward.
   ///
   /// The instants are computed by the kit of `package:engine`, the same
-  /// computation a TypeScript instance of the fleet reaches, so both name
+  /// computation every instance of the fleet reaches, so they all name
   /// the same occurrence.
   ///
   /// ```dart

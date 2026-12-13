@@ -44,7 +44,7 @@ part of '../runtime.dart';
 /// with the `prefix` of `VALKEY_URL`, so two deployments that share a
 /// database never replay each other's answers. The key, the entries and
 /// their reading are written by the services of `scribe/core`
-/// (`IdempotencyKeys`), the same for a TypeScript instance of the fleet,
+/// (`IdempotencyKeys`), the same for every instance of the fleet,
 /// and taking a key reads its entry in the same call.
 ///
 /// A write is under way while the route runs, for at most five minutes,

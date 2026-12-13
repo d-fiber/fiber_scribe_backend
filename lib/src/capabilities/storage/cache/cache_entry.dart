@@ -43,7 +43,7 @@ import 'package:meta/meta.dart';
 /// a miss too, which is how a clear of a whole namespace takes effect
 /// without touching its entries. The text of an entry and when it is
 /// served are written by the kit of `scribe/core` (`CacheText`,
-/// `cacheServedUntil`), the same for a TypeScript instance reading the same
+/// `cacheServedUntil`), the same for every instance reading the same
 /// store.
 @immutable
 final class CacheEntry {

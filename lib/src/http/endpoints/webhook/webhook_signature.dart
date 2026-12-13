@@ -49,8 +49,7 @@ import 'package:scribe/src/process/config/environment.dart';
 /// The signature covers the body as UTF-8, which is the bytes the sender
 /// sent for every JSON webhook; the comparison takes the same time
 /// whatever the signature presented. Both forms are checked by the kit of
-/// the engine (`verifyStandardWebhook`, `verifyHmacWebhook`), so a
-/// TypeScript project accepts the same requests.
+/// the engine (`verifyStandardWebhook`, `verifyHmacWebhook`).
 ///
 /// ```dart
 /// @override

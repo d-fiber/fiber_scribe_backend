@@ -36,8 +36,7 @@ import 'package:scribe/src/clients/cloud/aws/aws_credentials.dart';
 /// AWS refuses any call that does not carry this signature, and the SDKs
 /// that compute it are not available in Dart, so the brokers and the stores
 /// that talk to SQS or S3 sign their requests with this class. The
-/// signature is computed by the kit of the engine (`AwsRequestSigner`), so
-/// a TypeScript project signs each call the same way.
+/// signature is computed by the kit of the engine (`AwsRequestSigner`).
 ///
 /// [sign] gives the headers of a call sent now, [presign] an address that
 /// anyone can use until it expires. Every header passed to [sign] is signed,

@@ -129,9 +129,9 @@ final class Capture {
   String get createTrigger => _sql.createTrigger;
 
   /// The names and the statements of this capture, which the kit of
-  /// `scribe/core` writes the same for every language, so that a server in
-  /// another language reading the same database finds this capture its
-  /// own and leaves it in place.
+  /// `scribe/core` writes the same for every language, so that another
+  /// instance reading the same database finds this capture its own and
+  /// leaves it in place.
   late final CaptureSql _sql = CaptureSql(
     schema: schema,
     table: table,

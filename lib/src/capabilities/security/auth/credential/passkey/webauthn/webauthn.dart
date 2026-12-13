@@ -42,9 +42,7 @@ import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url
 /// page into what the passkey signs, and the authenticator the hash of the
 /// site it was made for: a page that imitates the site gets a signature
 /// that names the wrong origin, which the checks here refuse. The kit of
-/// the engine reads every value, bounded before it is decoded, so that a
-/// passkey registered by a server in one language signs in on a server in
-/// another.
+/// the engine reads every value, bounded before it is decoded.
 ///
 /// ```dart
 /// final webauthn = WebAuthn(rpId: 'example.com', origins: {'https://example.com'});

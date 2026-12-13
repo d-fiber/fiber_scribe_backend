@@ -42,8 +42,8 @@ import 'package:scribe/src/http/rate_limit/rate_limit.dart';
 /// still a limit where letting every call through would be none.
 ///
 /// The arithmetic and the buckets are those of [RateBuckets], in the kit of
-/// `scribe/core`, so that a TypeScript server makes the same decisions from
-/// the same calls; this class reads the clock and translates a [RateLimit]
+/// `scribe/core`, the arithmetic of the Valkey limiter too, so that a limit
+/// decides the same while Valkey is out of reach; this class reads the clock and translates a [RateLimit]
 /// and the verdicts.
 ///
 /// Each limit counts its buckets apart, as on Valkey: a caller who spends

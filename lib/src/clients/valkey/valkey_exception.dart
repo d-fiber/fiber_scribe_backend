@@ -30,9 +30,8 @@
 /// The failures of Valkey: `ValkeyException`, sealed, and its two cases,
 /// `ValkeyUnavailable` and `ValkeyCommandFailure`.
 ///
-/// They are those of the client in Rust that `package:engine` reaches, so
-/// a failure reads the same in a Dart server and a TypeScript one; scribe
-/// takes them as they are, and none quotes the command that failed.
+/// They are those of the client in Rust that `package:engine` reaches;
+/// scribe takes them as they are, and none quotes the command that failed.
 library;
 
 export 'package:engine/services.dart'

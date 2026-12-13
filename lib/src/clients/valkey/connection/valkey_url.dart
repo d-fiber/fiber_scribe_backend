@@ -43,8 +43,8 @@ export 'package:engine/services.dart' show ValkeyNode, ValkeyTopology;
 /// ```
 ///
 /// The address is read by the client in Rust of `package:engine`
-/// (`engine.ValkeyUrl`), so that a Dart server and a TypeScript server read
-/// it the same way: the schemes, the `+sentinel` and `+cluster` forms, the
+/// (`engine.ValkeyUrl`), the one that connects, so that the address is read
+/// the way it is used: the schemes, the `+sentinel` and `+cluster` forms, the
 /// parameters (`pool`, `timeout_ms`, `connect_timeout_ms`, `master`,
 /// `sentinel_user`, `sentinel_password`, `prefix`), the database in the
 /// path, and the rule that a password over `valkey://` goes only to a host

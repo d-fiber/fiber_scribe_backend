@@ -35,7 +35,7 @@ import 'package:engine/kit.dart' as kit;
 /// Its first character gives the number of components, from 1 to 9 on each
 /// axis, which fixes its length at `4 + 2 × x × y` characters, every one
 /// from the base 83 alphabet. The check is the one of the kit of
-/// `scribe/core` (`isValidBlurHash`), which a TypeScript server shares.
+/// `scribe/core` (`isValidBlurHash`).
 ///
 /// The server does not compute it: decoding a 12-megapixel JPEG in Dart
 /// takes about 0.8 s of processor and 50 MB of memory per upload, where the

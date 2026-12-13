@@ -62,9 +62,8 @@ const Logger _log = Logger('realtime');
 /// a minute at most and is told once.
 ///
 /// The field and the changes are written and read by `engine-kit`, the same
-/// for every language, so the instances of a fleet in Dart and in
-/// TypeScript see each other's presences; a state is handed on as the JSON
-/// it was written in.
+/// for every binding, so the instances of a fleet see each other's
+/// presences; a state is handed on as the JSON it was written in.
 ///
 /// The bus owns one, which `Subscription` reaches through it:
 ///

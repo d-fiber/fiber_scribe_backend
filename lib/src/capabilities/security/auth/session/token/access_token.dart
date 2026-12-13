@@ -41,7 +41,7 @@ import 'package:scribe/src/types/values/clock.dart';
 /// only the exact headers of the keys of this server are read: a token
 /// announcing another algorithm, `none` included, or another key, is
 /// refused before its signature is looked at. The kit of `scribe/core`
-/// writes and checks it, the same code a TypeScript instance runs.
+/// writes and checks it, the same code for every instance of the fleet.
 ///
 /// ```dart
 /// final text = token.sign(keys.signing);

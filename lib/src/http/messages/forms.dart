@@ -38,9 +38,9 @@ import 'package:scribe/src/types/errors/refusal.dart';
 ///
 /// [headers] are the headers of the message, [body] reads it as text and
 /// [bytes] as a stream; only the one the encoding calls for is used. The
-/// reading is the kit's, in `scribe/core`, so that a TypeScript server
-/// reads the same fields from the same body: which content type is a form,
-/// where its boundary is, how a name is decoded, where a part ends. A
+/// reading is the kit's, in `scribe/core`, which decides which content
+/// type is a form, where its boundary is, how a name is decoded, where a
+/// part ends. A
 /// multipart body is fed to the kit chunk by chunk, and each part is bound
 /// there: its head to 16 KiB, a text field to 1 MiB, and a form to 1000
 /// parts; a URL-encoded form holds 1000 names at most. The bytes of a file

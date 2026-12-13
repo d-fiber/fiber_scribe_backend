@@ -74,8 +74,8 @@ final class Jitter {
   /// The delay stays below both [max] and the time to [following], so that
   /// occurrences keep their order even when [max] is longer than the period.
   /// The delay is drawn by the kit of `package:engine`, from the 32-bit
-  /// FNV-1a hash of the UTF-16 code units of `<name>@<milliseconds>`, so a
-  /// TypeScript instance of the fleet draws the same.
+  /// FNV-1a hash of the UTF-16 code units of `<name>@<milliseconds>`, so
+  /// every instance of the fleet draws the same.
   ///
   /// ```dart
   /// final jitter = Jitter(const Duration(minutes: 10));
