@@ -54,7 +54,7 @@ const alchemyPath = '/_alchemy';
 ///
 /// Alchemy is the development tool of scribe, a Flutter web site whose
 /// sources live in `alchemy` of the scribe repository and whose compiled
-/// files live beside them, in `alchemy/web/site/`, which `scribe dev`
+/// files live beside them, in `alchemy/site/compiled/`, which `scribe dev`
 /// gives as [site]; the runtime serves that one folder, and this package
 /// carries no copy. Serving it from the server of the project puts it on the
 /// same origin as the routes it looks at, so it calls them without any
@@ -95,7 +95,7 @@ const alchemyPath = '/_alchemy';
 /// final handler = withAlchemy(
 ///   server.handler,
 ///   api: 49152,
-///   site: '/scribe/alchemy/web/site',
+///   site: '/scribe/alchemy/site/compiled',
 /// );
 /// // GET http://localhost:8080/_alchemy/ answers the page of alchemy
 /// // GET http://192.168.1.20:8080/_alchemy/ goes to the project

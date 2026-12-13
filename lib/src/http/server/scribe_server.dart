@@ -749,7 +749,7 @@ final class DevelopmentMode extends ServerMode {
   /// [alchemyApi] is the port of the loopback address where `scribe dev`
   /// serves the API of alchemy, which the server passes `/_alchemy/api/`
   /// on to, and [alchemySite] the folder of the compiled site of alchemy,
-  /// `alchemy/web/site/` of the scribe repository ([withAlchemy]).
+  /// `alchemy/site/compiled/` of the scribe repository ([withAlchemy]).
   const DevelopmentMode({
     required this.port,
     this.host = '',

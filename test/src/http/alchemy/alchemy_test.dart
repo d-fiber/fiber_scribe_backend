@@ -39,7 +39,15 @@ import 'package:test/test.dart';
 import '../../support/serving.dart';
 
 final _site = p.normalize(
-  p.join(Directory.current.path, '..', '..', '..', 'alchemy', 'web', 'site'),
+  p.join(
+    Directory.current.path,
+    '..',
+    '..',
+    '..',
+    'alchemy',
+    'site',
+    'compiled',
+  ),
 );
 
 Future<String> _getFromNetwork(Handler handler, String path) async {
