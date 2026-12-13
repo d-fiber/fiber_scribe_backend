@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' as kit;
 import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
 import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
 import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';

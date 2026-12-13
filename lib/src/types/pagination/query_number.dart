@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' as kit;
 import 'package:scribe/src/types/errors/refusal.dart';
 
 /// The whole number the query parameter [name] holds, or [fallback] when it
@@ -45,7 +46,7 @@ import 'package:scribe/src/types/errors/refusal.dart';
 int readQueryNumber(Map<String, String> query, String name, int fallback) {
   final raw = query[name];
   if (raw == null || raw.isEmpty) return fallback;
-  return int.tryParse(raw) ??
+  return kit.wholeNumber(raw) ??
       (throw Refusal.invalid('$name is not a number', field: name));
 }
 

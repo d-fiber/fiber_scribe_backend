@@ -27,9 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:math';
-import 'dart:typed_data';
-
+import 'package:engine/kit.dart' as kit;
 import 'package:scribe/src/types/values/clock.dart';
 
 /// The source of the identifiers of every row the backend writes.
@@ -40,11 +38,10 @@ import 'package:scribe/src/types/values/clock.dart';
 /// index on them compact.
 ///
 /// They are UUID version 7 (RFC 9562): 48 bits of Unix time in milliseconds,
-/// then 74 random bits from [Random.secure], written in lower case. The
-/// random bytes are drawn a hundred identifiers at a time and kept by the
-/// isolate until used; an identifier is unique and hard to guess, but it is
-/// not a secret, and a value that must stay secret, such as a session
-/// token, is drawn on its own.
+/// then 74 random bits, written in lower case, made by the engine. An
+/// identifier is unique and hard to guess, but it is not a secret, and a
+/// value that must stay secret, such as a session token, is drawn on its
+/// own.
 ///
 /// A model takes one for its key when it is created.
 ///
@@ -54,91 +51,20 @@ import 'package:scribe/src/types/values/clock.dart';
 /// Identifier.timeOf(id); // the instant Clock.now() answered when it was made
 /// ```
 abstract final class Identifier {
-  /// The secure source of the random bits.
-  static final Random _random = Random.secure();
-
-  /// How many random bytes each identifier takes from [_pool], of which
-  /// 74 bits survive the version and the variant.
-  static const int _randomBytes = 10;
-
-  /// How many identifiers one refill of [_pool] serves.
-  ///
-  /// [Random.secure] answers at most 32 bits a call, about 0.1 µs each, so
-  /// drawing the bytes of a hundred identifiers in one loop costs the
-  /// same calls as drawing them one identifier at a time, minus the
-  /// rounding of 80 bits up to three calls, and without the per-call
-  /// shifting of three separate draws.
-  static const int _perRefill = 100;
-
-  /// The random bytes drawn ahead, [_randomBytes] for each of the next
-  /// [_perRefill] identifiers.
-  static final Uint8List _pool = Uint8List(_randomBytes * _perRefill);
-
-  /// Where the bytes of the next identifier start in [_pool]; at its end,
-  /// the pool is drawn again.
-  static int _taken = _pool.length;
-
-  /// The lower-case hexadecimal digits, by value.
-  static final Uint8List _digits = Uint8List.fromList(
-    '0123456789abcdef'.codeUnits,
-  );
-
-  /// The shape of a version 7 identifier in lower case, with its variant.
-  static final RegExp _shape = RegExp(
-    r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-  );
-
   /// A new identifier, stamped with the current instant of [Clock].
-  ///
-  /// It costs about a third of a microsecond: the text is written as the
-  /// 36 code units of a byte array, without a buffer of strings in
-  /// between.
-  static String next() {
-    if (_taken == _pool.length) _refill();
-    final bytes = Uint8List(16);
-    final millis = Clock.now().millisecondsSinceEpoch;
-    for (var index = 0; index < 6; index++) {
-      bytes[index] = millis >> (8 * (5 - index));
-    }
-    bytes.setRange(6, 16, _pool, _taken);
-    _taken += _randomBytes;
-    bytes[6] = 0x70 | (bytes[6] & 0x0f);
-    bytes[8] = 0x80 | (bytes[8] & 0x3f);
-    final text = Uint8List(36);
-    var at = 0;
-    for (var index = 0; index < 16; index++) {
-      if (index == 4 || index == 6 || index == 8 || index == 10) {
-        text[at++] = 0x2d;
-      }
-      text[at++] = _digits[bytes[index] >> 4];
-      text[at++] = _digits[bytes[index] & 0x0f];
-    }
-    return String.fromCharCodes(text);
-  }
-
-  /// Fills [_pool] with new bytes from [_random], 32 bits a call.
-  static void _refill() {
-    final words = ByteData.sublistView(_pool);
-    for (var at = 0; at + 4 <= _pool.length; at += 4) {
-      words.setUint32(at, _random.nextInt(1 << 32));
-    }
-    _taken = 0;
-  }
+  static String next() =>
+      kit.identifierNext(Clock.now().millisecondsSinceEpoch);
 
   /// Whether [value] is a UUID version 7 written in lower case.
-  static bool isValid(String value) => _shape.hasMatch(value);
+  static bool isValid(String value) => kit.identifierTime(value) != null;
 
   /// The instant [value] was generated at, read from its first 48 bits.
   ///
   /// Throws a [FormatException] when [value] is not a valid identifier.
   static DateTime timeOf(String value) {
-    if (!isValid(value)) {
-      throw const FormatException('Not a version 7 identifier');
-    }
-    final hex = value.substring(0, 8) + value.substring(9, 13);
-    return DateTime.fromMillisecondsSinceEpoch(
-      int.parse(hex, radix: 16),
-      isUtc: true,
-    );
+    final millis =
+        kit.identifierTime(value) ??
+        (throw const FormatException('Not a version 7 identifier'));
+    return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
   }
 }

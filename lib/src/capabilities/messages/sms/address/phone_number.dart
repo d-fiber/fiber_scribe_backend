@@ -36,6 +36,8 @@
 /// one person, and a table that stores it finds it again.
 library;
 
+import 'package:engine/kit.dart' as kit;
+
 /// The digits [raw] spells, in the form E.164, or null when it is not a
 /// number in international form.
 ///
@@ -47,11 +49,7 @@ library;
 /// normalizePhone('+33 6 12 34 56 78'); // +33612345678
 /// normalizePhone('06 12 34 56 78'); // null
 /// ```
-String? normalizePhone(String raw) {
-  if (raw.length > 32) return null;
-  final compact = raw.replaceAll(RegExp(r'[\s.()\-]'), '');
-  return _e164.hasMatch(compact) ? compact : null;
-}
+String? normalizePhone(String raw) => kit.normalizeContactPhone(raw);
 
 /// [phone], a number in the form E.164, with all but its first three and
 /// last two digits hidden, for a log line that must say which number
@@ -60,11 +58,4 @@ String? normalizePhone(String raw) {
 /// ```dart
 /// maskPhone('+33612345678'); // +33*******78
 /// ```
-String maskPhone(String phone) => phone.length <= 6
-    ? '*' * phone.length
-    : '${phone.substring(0, 3)}${'*' * (phone.length - 5)}'
-          '${phone.substring(phone.length - 2)}';
-
-/// A number in the form E.164: `+`, a first digit that is not zero, and 6
-/// to 14 more.
-final RegExp _e164 = RegExp(r'^\+[1-9]\d{6,14}$');
+String maskPhone(String phone) => kit.maskContactPhone(phone);

@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' as kit;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
 
@@ -54,59 +55,16 @@ final class KeyTemplate {
   /// when the template does not start with a literal, or when a parameter
   /// is already named by [parent] or earlier in [source].
   factory KeyTemplate.parse(String source, {KeyTemplate? parent}) {
-    final segments = source.split('/');
-    final parameters = <String>[...?parent?.parameters];
-    for (final segment in segments) {
-      if (_literal.hasMatch(segment)) continue;
-      final match = _parameter.firstMatch(segment);
-      if (match == null) {
-        throw ArgumentError.value(
-          source,
-          'template',
-          '"$segment" is neither a literal nor a {parameter}',
-        );
-      }
-      if (parameters.contains(match[1])) {
-        throw ArgumentError.value(
-          source,
-          'template',
-          '{${match[1]}} is named twice',
-        );
-      }
-      parameters.add(match[1]!);
-    }
-    if (!_literal.hasMatch(segments.first)) {
-      throw ArgumentError.value(
-        source,
-        'template',
-        'must start with a literal segment',
-      );
-    }
+    final parts = kit.parseKeyTemplate(
+      source,
+      parent: parent?.segments ?? const [],
+    );
     return KeyTemplate._(
       parent == null ? source : '${parent.source}/$source',
-      [...?parent?.segments, ...segments],
-      List.unmodifiable(parameters),
+      parts.segments,
+      parts.parameters,
     );
   }
-
-  /// The form of a literal segment.
-  static final RegExp _literal = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
-
-  /// Whether [segment] is a literal segment, lowercase letters, digits,
-  /// dashes or underscores, not starting with a dash or an underscore.
-  ///
-  /// ```dart
-  /// KeyTemplate.isLiteral('avatar'); // true
-  /// KeyTemplate.isLiteral('{userId}'); // false
-  /// ```
-  @internal
-  static bool isLiteral(String segment) => _literal.hasMatch(segment);
-
-  /// The form of a `{parameter}` segment, which captures its name.
-  static final RegExp _parameter = RegExp(r'^\{([a-zA-Z][a-zA-Z0-9]*)\}$');
-
-  /// The form of an argument, 1 to 200 unreserved URL characters.
-  static final RegExp _argument = RegExp(r'^[A-Za-z0-9._~-]{1,200}$');
 
   /// The whole template, from the root.
   final String source;
@@ -123,15 +81,8 @@ final class KeyTemplate {
   /// argument that is not 1 to 200 unreserved URL characters, or is `.` or
   /// `..`: such an argument would be normalized differently by each
   /// provider, or climb out of its folder.
-  ObjectKey render(List<String> arguments) {
-    if (arguments.length != parameters.length) {
-      throw ArgumentError(
-        '$source takes ${parameters.length} arguments '
-        '(${parameters.join(', ')}), not ${arguments.length}',
-      );
-    }
-    return ObjectKey(_filled(arguments).join('/'));
-  }
+  ObjectKey render(List<String> arguments) =>
+      ObjectKey(kit.fillKeyTemplate(segments, arguments));
 
   /// The folder of the keys whose first parameters [arguments] fill,
   /// ending with a slash: the segments up to the first parameter left
@@ -145,44 +96,6 @@ final class KeyTemplate {
   ///
   /// Throws an [ArgumentError] for as many arguments as the template
   /// takes, or more, and for an argument [render] refuses.
-  String prefix(List<String> arguments) {
-    if (arguments.length >= parameters.length) {
-      throw ArgumentError(
-        '$source takes fewer than ${parameters.length} arguments for a '
-        'folder (${parameters.join(', ')}), not ${arguments.length}',
-      );
-    }
-    return '${_filled(arguments).join('/')}/';
-  }
-
-  /// The segments of this template up to the first parameter [arguments]
-  /// do not fill, each parameter replaced by its argument.
-  ///
-  /// Throws an [ArgumentError] for an argument that is not 1 to 200
-  /// unreserved URL characters, or is `.` or `..`.
-  List<String> _filled(List<String> arguments) {
-    for (final argument in arguments) {
-      if (!_argument.hasMatch(argument) ||
-          argument == '.' ||
-          argument == '..') {
-        throw ArgumentError.value(
-          argument,
-          'arguments',
-          'must be 1 to 200 letters, digits, dots, dashes, underscores or tildes',
-        );
-      }
-    }
-    final filled = <String>[];
-    var next = 0;
-    for (final segment in segments) {
-      if (_literal.hasMatch(segment)) {
-        filled.add(segment);
-      } else if (next < arguments.length) {
-        filled.add(arguments[next++]);
-      } else {
-        break;
-      }
-    }
-    return filled;
-  }
+  String prefix(List<String> arguments) =>
+      kit.fillKeyTemplate(segments, arguments, isPrefix: true);
 }

@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:math';
-
+import 'package:engine/kit.dart' as kit;
 import 'package:meta/meta.dart';
 
 /// A wait that doubles after each failure in a row, from a first wait up to a
@@ -66,13 +65,6 @@ final class Backoff {
   /// every wait [max].
   const Backoff(this.first, {required this.max});
 
-  /// The most times the wait doubles, which keeps the product inside the
-  /// microseconds a [Duration] counts.
-  static const int _maxDoublings = 30;
-
-  /// The source of the random part [spreadAfter] takes off.
-  static final Random _random = Random.secure();
-
   /// The wait after the first failure in a row.
   final Duration first;
 
@@ -83,17 +75,13 @@ final class Backoff {
   /// `failures - 1` times, up to [max].
   ///
   /// A count below one gives [first].
-  Duration after(int failures) {
-    var wait = first;
-    for (
-      var doubling = 1;
-      doubling < failures && doubling <= _maxDoublings && wait < max;
-      doubling++
-    ) {
-      wait *= 2;
-    }
-    return wait < max ? wait : max;
-  }
+  Duration after(int failures) => Duration(
+    microseconds: kit.backoffAfter(
+      first.inMicroseconds,
+      max.inMicroseconds,
+      failures,
+    ),
+  );
 
   /// The wait [after] gives for [failures], minus a random part of at most
   /// half of it, counted in milliseconds.
@@ -102,12 +90,9 @@ final class Backoff {
   /// would otherwise all come back at the same instant and fail together
   /// again.
   ///
-  /// The part is drawn as a fraction of the wait, so a wait of any length,
-  /// a year included, spreads the same: [Random.nextInt] takes a bound of
-  /// at most 2^32, which half of a wait over about 99 days passes.
-  Duration spreadAfter(int failures) {
-    final wait = after(failures).inMilliseconds;
-    final spread = (_random.nextDouble() * (wait ~/ 2 + 1)).floor();
-    return Duration(milliseconds: wait - spread);
-  }
+  /// The part is drawn over the whole wait, so a wait of any length, a
+  /// year included, spreads the same.
+  Duration spreadAfter(int failures) => Duration(
+    milliseconds: kit.backoffSpread(after(failures).inMilliseconds),
+  );
 }

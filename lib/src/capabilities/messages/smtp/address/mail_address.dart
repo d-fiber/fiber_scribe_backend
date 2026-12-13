@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' as kit;
 import 'package:meta/meta.dart';
 
 /// An email address, with the name shown beside it when it has one.
@@ -55,11 +56,8 @@ final class MailAddress {
   ///
   /// Throws an [ArgumentError] when either could break out of its header.
   MailAddress(String email, {this.name}) : email = email.trim() {
-    switch (_problem(this.email, name)) {
-      case final String problem:
-        throw ArgumentError(problem);
-      case null:
-        break;
+    if (kit.mailAddressProblem(this.email, name: name) case final problem?) {
+      throw ArgumentError(problem);
     }
   }
 
@@ -67,55 +65,25 @@ final class MailAddress {
   ///
   /// Throws an [ArgumentError] when [text] is neither.
   factory MailAddress.parse(String text) {
-    final (email, name) = _split(text);
-    return MailAddress(email, name: name);
+    final parts = kit.splitMailAddress(text);
+    return MailAddress(parts.email, name: parts.name);
   }
 
   /// The address in [text], `Name <address>` or a bare address, or null
   /// when it is not one.
+  ///
+  /// A plain address takes a local part of the characters RFC 5322 allows
+  /// without quotes, the apostrophe of `o'brien@example.com` among them, at
+  /// a domain of labels of letters, digits and dashes. Only ASCII passes:
+  /// an address in another script, `ada@exämple.com`, needs the SMTPUTF8
+  /// extension, which scribe does not ask of a server, so its domain is
+  /// given in its ASCII form, `ada@xn--exmple-cua.com`.
   static MailAddress? tryParse(String text) {
-    final (email, name) = _split(text);
-    return _problem(email.trim(), name) == null
-        ? MailAddress(email, name: name)
+    final parts = kit.splitMailAddress(text);
+    return kit.mailAddressProblem(parts.email, name: parts.name) == null
+        ? MailAddress(parts.email, name: parts.name)
         : null;
   }
-
-  /// [text] split into its address and its name: the parts of `Name <address>`,
-  /// or [text] alone with no name.
-  static (String, String?) _split(String text) {
-    final match = RegExp(r'^\s*(.*?)\s*<([^<>]+)>\s*$').firstMatch(text);
-    if (match == null) return (text, null);
-    final name = match[1]!;
-    return (match[2]!, name.isEmpty ? null : name);
-  }
-
-  /// What makes [email] and [name] unusable in a header, or null when nothing
-  /// does.
-  static String? _problem(String email, String? name) {
-    if (email.length > 254 || !_email.hasMatch(email)) {
-      return 'The email is not a plain address.';
-    }
-    if (name != null &&
-        (name.isEmpty || name.length > 200 || _unsafeName.hasMatch(name))) {
-      return 'The name must be 1 to 200 characters without line breaks, <, > or ".';
-    }
-    return null;
-  }
-
-  /// A plain address: a local part of the characters RFC 5322 allows without
-  /// quotes, the apostrophe of `o'brien@example.com` among them, at a domain
-  /// of labels of letters, digits and dashes.
-  ///
-  /// Only ASCII passes: an address in another script, `ada@exämple.com`,
-  /// needs the SMTPUTF8 extension, which scribe does not ask of a server, so
-  /// its domain is given in its ASCII form, `ada@xn--exmple-cua.com`.
-  static final RegExp _email = RegExp(
-    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
-  );
-
-  /// A character a name must not hold: a line break, an angle bracket, a double
-  /// quote or a control character, any of which could leave its header.
-  static final RegExp _unsafeName = RegExp(r'[\r\n<>"\x00-\x1f\x7f]');
 
   /// The address itself, without the name.
   final String email;

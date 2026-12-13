@@ -31,7 +31,7 @@
 /// the token of `/_metrics`.
 library;
 
-import 'dart:convert';
+import 'package:engine/kit.dart' as kit;
 
 /// Whether [presented] is [secret], compared in a time that does not
 /// depend on where the two first differ, so the answer time does not
@@ -45,13 +45,5 @@ import 'dart:convert';
 /// sameSecret('s3cret', 's3cre'); // false
 /// sameSecret('', ''); // false
 /// ```
-bool sameSecret(String secret, String presented) {
-  final expected = utf8.encode(secret);
-  if (expected.isEmpty) return false;
-  final given = utf8.encode(presented);
-  var difference = expected.length ^ given.length;
-  for (var i = 0; i < given.length; i++) {
-    difference |= given[i] ^ expected[i % expected.length];
-  }
-  return difference == 0;
-}
+bool sameSecret(String secret, String presented) =>
+    kit.isSameSecret(secret, presented);

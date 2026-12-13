@@ -146,10 +146,4 @@ final class EmailContact extends Contact {
 /// ```dart
 /// normalizeEmail(' Ada@Example.com '); // ada@example.com
 /// ```
-String? normalizeEmail(String raw) {
-  final email = raw.trim().toLowerCase();
-  if (email.length > 254) return null;
-  return RegExp(r'^[^@\s]{1,64}@[^@\s]+\.[^@\s]+$').hasMatch(email)
-      ? email
-      : null;
-}
+String? normalizeEmail(String raw) => kit.normalizeContactEmail(raw);

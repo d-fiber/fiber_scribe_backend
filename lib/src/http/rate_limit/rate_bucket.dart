@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:io';
-import 'dart:typed_data';
+import 'package:engine/kit.dart' as kit;
 
 /// The names of the buckets a limit counts on, built the same way wherever
 /// a limit is counted.
@@ -50,7 +49,8 @@ abstract final class RateBucket {
   /// IPv4-mapped IPv6 address counts as the IPv4 address it carries, and an
   /// address that is absent or unreadable lands in `ip:unknown`, so that a
   /// malformed value can neither escape the limit nor grow a key. The zone of
-  /// a link-local address, `%eth0`, is dropped.
+  /// a link-local address, `%eth0`, is dropped. The engine reads the
+  /// address, so every language counts it in the same bucket.
   ///
   /// ```dart
   /// RateBucket.address('203.0.113.7'); // 'ip:203.0.113.7'
@@ -58,70 +58,5 @@ abstract final class RateBucket {
   /// RateBucket.address('::ffff:203.0.113.7'); // 'ip:203.0.113.7'
   /// RateBucket.address(null); // 'ip:unknown'
   /// ```
-  static String address(String? ip) {
-    if (ip == null) return 'ip:unknown';
-    if (_isPlainIPv4(ip)) return 'ip:$ip';
-    final parsed = InternetAddress.tryParse(_unzoned(ip));
-    if (parsed == null) return 'ip:unknown';
-    if (parsed.type == InternetAddressType.IPv4) return 'ip:${parsed.address}';
-    final bytes = parsed.rawAddress;
-    if (_mapsIPv4(bytes)) return 'ip:${bytes.skip(12).join('.')}';
-    final groups = [
-      for (var index = 0; index < 8; index += 2)
-        ((bytes[index] << 8) | bytes[index + 1]).toRadixString(16),
-    ];
-    return 'ip:${groups.join(':')}::/64';
-  }
-
-  /// Whether [ip] is an IPv4 address written the one way the parser
-  /// writes it back: four numbers from 0 to 255, without a leading zero,
-  /// joined by dots.
-  ///
-  /// It is the address of almost every request, and reading it here takes
-  /// about 60 ns where `InternetAddress.tryParse` takes about 270, a few
-  /// percent of a whole request (measured on 2026-10-09). Any other
-  /// spelling goes to the parser, so the bucket of an address does not
-  /// depend on the path it took.
-  ///
-  /// ```dart
-  /// _isPlainIPv4('203.0.113.7'); // true
-  /// _isPlainIPv4('203.0.113.07'); // false, read by the parser
-  /// ```
-  static bool _isPlainIPv4(String ip) {
-    if (ip.length < 7 || ip.length > 15) return false;
-    var parts = 0;
-    var value = 0;
-    var digits = 0;
-    for (var index = 0; index <= ip.length; index++) {
-      final unit = index == ip.length ? 0x2e : ip.codeUnitAt(index);
-      if (unit == 0x2e) {
-        if (digits == 0 || value > 255) return false;
-        if (digits > 1 && ip.codeUnitAt(index - digits) == 0x30) return false;
-        parts++;
-        value = 0;
-        digits = 0;
-      } else if (unit >= 0x30 && unit <= 0x39) {
-        value = value * 10 + unit - 0x30;
-        digits++;
-        if (digits > 3) return false;
-      } else {
-        return false;
-      }
-    }
-    return parts == 4;
-  }
-
-  /// [ip] without the zone a link-local address may carry, as in `fe80::1%eth0`.
-  static String _unzoned(String ip) {
-    final zone = ip.indexOf('%');
-    return zone < 0 ? ip : ip.substring(0, zone);
-  }
-
-  /// Whether [bytes] is an IPv4 address written as IPv6, `::ffff:a.b.c.d`.
-  static bool _mapsIPv4(Uint8List bytes) {
-    for (var index = 0; index < 10; index++) {
-      if (bytes[index] != 0) return false;
-    }
-    return bytes[10] == 0xff && bytes[11] == 0xff;
-  }
+  static String address(String? ip) => kit.rateAddressBucket(ip);
 }

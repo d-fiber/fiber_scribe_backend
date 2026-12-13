@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' as kit;
 import 'package:meta/meta.dart';
 import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
@@ -61,15 +62,15 @@ final class AllowedDomains {
   /// Throws an [ArgumentError] for an empty list or a value that is not a
   /// domain name.
   factory AllowedDomains(Iterable<String> domains) {
-    final normalized = _normalize(domains);
-    if (!_valid(normalized)) {
+    final normalized = kit.readMailDomains(domains.toList());
+    if (normalized == null) {
       throw ArgumentError.value(
         domains,
         'domains',
         'must be one or more domain names',
       );
     }
-    return AllowedDomains._(normalized);
+    return AllowedDomains._(Set.unmodifiable(normalized));
   }
 
   /// The domains written in [text], separated by commas, as `MAIL_ALLOW`
@@ -82,32 +83,18 @@ final class AllowedDomains {
   /// Throws a [ConfigurationError] naming `MAIL_ALLOW` when [text] is not
   /// such a list.
   factory AllowedDomains.parse(String text) {
-    final normalized = _normalize(text.split(','));
-    if (!_valid(normalized)) {
+    final normalized = kit.readMailDomains(text.split(','));
+    if (normalized == null) {
       throw ConfigurationError.invalid(
         'MAIL_ALLOW',
         'domains separated by commas, such as example.com,fiber.dev',
       );
     }
-    return AllowedDomains._(normalized);
+    return AllowedDomains._(Set.unmodifiable(normalized));
   }
 
   /// The domains [domains], already checked.
   const AllowedDomains._(this.domains);
-
-  /// [domains] trimmed and in lowercase, each once.
-  static Set<String> _normalize(Iterable<String> domains) => {
-    for (final domain in domains) domain.trim().toLowerCase(),
-  };
-
-  /// Whether [domains] holds at least one domain, and only domain names.
-  static bool _valid(Set<String> domains) =>
-      domains.isNotEmpty && domains.every(_domain.hasMatch);
-
-  /// A domain name: labels of letters, digits and dashes, at least two.
-  static final RegExp _domain = RegExp(
-    r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$',
-  );
 
   /// The domains allowed, in lowercase.
   final Set<String> domains;
@@ -119,10 +106,6 @@ final class AllowedDomains {
   /// AllowedDomains(const ['fiber.dev']).allows(MailAddress('ada@team.fiber.dev')); // true
   /// AllowedDomains(const ['fiber.dev']).allows(MailAddress('ada@notfiber.dev'));   // false
   /// ```
-  bool allows(MailAddress address) {
-    final domain = address.domain.toLowerCase();
-    return domains.any(
-      (allowed) => domain == allowed || domain.endsWith('.$allowed'),
-    );
-  }
+  bool allows(MailAddress address) =>
+      kit.isAllowedMailDomain(address.domain, domains.toList());
 }
