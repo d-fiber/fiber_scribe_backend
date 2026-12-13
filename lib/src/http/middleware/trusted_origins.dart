@@ -65,7 +65,9 @@ final class TrustedOrigins {
   /// Throws a [ConfigurationError] naming `CORS_ORIGINS` for an entry that
   /// is not the origin of a page.
   TrustedOrigins(Iterable<String> origins)
-    : _origins = {for (final origin in origins) _originOf(origin)};
+    : origins = List.unmodifiable({
+        for (final origin in origins) _originOf(origin),
+      });
 
   /// The origins `CORS_ORIGINS` lists in the open [Environment], none when
   /// the variable is unset or no environment is open.
@@ -81,16 +83,16 @@ final class TrustedOrigins {
 
   /// The origins, as a browser writes them in its `Origin` header: the
   /// scheme and the host in lower case, the port only when it is not the
-  /// default one of the scheme.
-  final Set<String> _origins;
+  /// default one of the scheme, each once, in the order listed.
+  final List<String> origins;
 
   /// Whether no origin is trusted, so only the pages of the server's own
   /// origin call it from a browser.
-  bool get isEmpty => _origins.isEmpty;
+  bool get isEmpty => origins.isEmpty;
 
   /// Whether [origin], the value of an `Origin` header as the browser sent
   /// it, is one of these origins, compared exactly.
-  bool contains(String origin) => _origins.contains(origin);
+  bool contains(String origin) => origins.contains(origin);
 }
 
 /// [entry] of `CORS_ORIGINS` written as a browser writes an origin, such

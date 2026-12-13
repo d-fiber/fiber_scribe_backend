@@ -402,6 +402,11 @@ class Request with _MessageBody {
     return _supportedMethod ?? (throw _UnsupportedHttpMethod(_source.method));
   }
 
+  /// The method of this request as the client wrote it, whether or not it
+  /// is one of [HttpMethod].
+  @internal
+  String get sentMethod => _source.method;
+
   /// The method of this request, or null when it is outside [HttpMethod].
   HttpMethod? get _supportedMethod => HttpMethod.tryParse(_source.method);
 

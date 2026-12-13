@@ -29,8 +29,8 @@
 
 // ignore_for_file: deprecated_member_use_from_same_package
 
+import 'package:engine/kit.dart' show isCrossSite;
 import 'package:scribe/src/http/auth/credentials.dart';
-import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/middleware/trusted_origins.dart';
 import 'package:scribe/src/http/rate_limit/unproven_quota.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
@@ -200,47 +200,17 @@ Middleware cookieAuthentication<T extends Object>({
 /// Whether [request] may change something and a browser says it comes
 /// from a page of another origin than the server and than [origins].
 ///
-/// See [cookieAuthentication] for the rules; a method outside
-/// [HttpMethod] counts as one that changes something.
+/// See [cookieAuthentication] for the rules, which `engine-kit` applies.
 bool _isCrossSite(Request request, TrustedOrigins origins) {
-  if (!_changesState(request)) return false;
   final headers = request.headers;
-  final site = headers['sec-fetch-site'];
-  if (site == 'same-origin' || site == 'none') return false;
-  final origin = headers['origin'];
-  if (origin == null) return site != null;
-  if (origins.contains(origin)) return false;
-  return site != null || !_isHostOf(origin, headers['host']);
-}
-
-/// Whether [request] may change something: a method other than `GET`,
-/// `HEAD` and `OPTIONS`, or a WebSocket upgrade.
-bool _changesState(Request request) {
-  final HttpMethod method;
-  try {
-    method = request.method;
-  } on Exception {
-    return true;
-  }
-  return switch (method) {
-    HttpMethod.get || HttpMethod.head || HttpMethod.options =>
-      request.headers['upgrade']?.toLowerCase() == 'websocket',
-    _ => true,
-  };
-}
-
-/// Whether [origin] names [host], the `Host` a request was sent to, the
-/// port included when the origin has one that is not the default.
-///
-/// ```dart
-/// _isHostOf('https://api.example.com', 'api.example.com'); // true
-/// _isHostOf('http://localhost:8080', 'localhost:8080'); // true
-/// ```
-bool _isHostOf(String origin, String? host) {
-  final uri = Uri.tryParse(origin);
-  if (uri == null || host == null || uri.host.isEmpty) return false;
-  final authority = uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
-  return authority == host.toLowerCase();
+  return isCrossSite(
+    method: request.sentMethod,
+    site: headers['sec-fetch-site'],
+    origin: headers['origin'],
+    host: headers['host'],
+    upgrade: headers['upgrade'],
+    trusted: origins.origins,
+  );
 }
 
 /// The 403 of a request a page of another site sent to change something
