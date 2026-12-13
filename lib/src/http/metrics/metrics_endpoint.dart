@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:scribe/src/http/auth/same_secret.dart';
@@ -35,7 +34,7 @@ import 'package:scribe/src/http/messages/method.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/metrics/metrics_hub.dart';
+import 'package:scribe/src/process/metrics/metrics.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The path a scraper reads the metrics of the server on, which no route
@@ -54,14 +53,12 @@ const minMetricsTokenLength = 32;
 /// and how often it fails: a map of the server and of its weak points,
 /// which only the people who run it read. A `GET` or `HEAD` on
 /// [metricsPath] with `Authorization: Bearer <METRICS_TOKEN>` answers 200
-/// with the text format of Prometheus, version 0.0.4, gathered from every
-/// isolate of the process ([MetricsHub.gather]). The token is compared in
+/// with the text format of Prometheus, version 0.0.4, of the whole
+/// process ([Metrics.render]). The token is compared in
 /// constant time. Without `METRICS_TOKEN`, with another token, without
 /// one or with another method, the path answers 404, with the JSON body
 /// of a path the server does not serve: a refusal tells a stranger nothing, not even that the
-/// metrics exist. When an isolate of the process does not answer in time,
-/// the scrape answers 503 rather than a part of the process read as if it
-/// were the whole.
+/// metrics exist.
 ///
 /// A port of its own for the metrics is not used: Cloud Run exposes one
 /// port per container, and a second listener reached by mistake from the
@@ -96,22 +93,14 @@ Handler withMetrics(Handler project) {
   };
 }
 
-/// The metrics of the process in the text format of Prometheus, or 503
-/// when an isolate does not answer in time.
-Future<Response> _exposition() async {
-  try {
-    final snapshot = await MetricsHub.gather();
-    return Response(
-      body: snapshot.render(),
-      headers: {
-        HttpHeaders.contentTypeHeader: 'text/plain; version=0.0.4',
-        HttpHeaders.cacheControlHeader: 'no-store',
-      },
-    );
-  } on TimeoutException {
-    return Response(statusCode: HttpStatus.serviceUnavailable);
-  }
-}
+/// The metrics of the process in the text format of Prometheus.
+Response _exposition() => Response(
+  body: Metrics.render(),
+  headers: {
+    HttpHeaders.contentTypeHeader: 'text/plain; version=0.0.4',
+    HttpHeaders.cacheControlHeader: 'no-store',
+  },
+);
 
 /// Whether [request] shows [token] as its bearer token.
 bool _shows(Request request, String token) {

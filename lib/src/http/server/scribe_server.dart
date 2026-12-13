@@ -63,7 +63,7 @@ import 'package:scribe/src/http/server/shutdown.dart';
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/process/config/sealed_environment.dart';
 import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/process/metrics/metrics_hub.dart';
+import 'package:scribe/src/process/metrics/metrics.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 import 'package:scribe/src/types/models/json_model.dart';
 
@@ -459,7 +459,7 @@ abstract base class ScribeServer {
   /// no access log, since the routes keep `requestLogger`. The engine
   /// counts its requests itself, as `scribe_http_requests_total` and
   /// `scribe_http_request_duration_seconds` by route, and the scrapes of
-  /// `/_metrics` end with its text ([MetricsHub.appended]). Throws an [engine.EngineStartError] when the
+  /// `/_metrics` end with its text ([Metrics.appended]). Throws an [engine.EngineStartError] when the
   /// engine refuses its settings or its table.
   Future<EngineHttpServer> _start(
     InternetAddress address,
@@ -487,7 +487,7 @@ abstract base class ScribeServer {
       dispatch: table.dispatch,
       address: address,
     );
-    MetricsHub.appended = server.metrics;
+    Metrics.appended = server.metrics;
     return server;
   }
 
@@ -853,7 +853,6 @@ final class ProductionMode extends ServerMode {
     int port, {
     required int isolates,
   }) async {
-    final metrics = MetricsHub.open();
     final listening = await server._start(
       address,
       port,
@@ -866,7 +865,6 @@ final class ProductionMode extends ServerMode {
           server,
           listening.port,
           isolates: isolates,
-          metrics: metrics,
           engineAddress: listening.engineAddress,
         ),
     ]);
@@ -897,12 +895,10 @@ const _log = Logger('server');
 /// on fewer cores than it was given.
 ///
 /// ```dart
-/// final hub = MetricsHub.open();
 /// final other = await _ServerIsolate.spawn(
 ///   server,
 ///   8080,
 ///   isolates: 4,
-///   metrics: hub,
 ///   engineAddress: listening.engineAddress,
 /// );
 /// await other.stop();
@@ -912,8 +908,7 @@ final class _ServerIsolate {
   _ServerIsolate._();
 
   /// Starts an isolate that opens the services of [server] for a server of
-  /// [isolates] isolates, joins the [metrics] hub of the first isolate and
-  /// attaches to the engine at [engineAddress], which serves [port], and
+  /// [isolates] isolates and attaches to the engine at [engineAddress], which serves [port], and
   /// completes once it serves.
   ///
   /// Throws the error the isolate stopped on, as a [RemoteError], when it
@@ -922,7 +917,6 @@ final class _ServerIsolate {
     ScribeServer server,
     int port, {
     required int isolates,
-    required SendPort metrics,
     required int engineAddress,
   }) async {
     final other = _ServerIsolate._();
@@ -930,7 +924,7 @@ final class _ServerIsolate {
     final events = other._events.sendPort;
     await Isolate.spawn(
       _serveIsolate,
-      (server, port, isolates, metrics, events, engineAddress),
+      (server, port, isolates, events, engineAddress),
       onError: events,
       onExit: events,
       debugName: 'server',
@@ -995,25 +989,24 @@ final class _ServerIsolate {
 }
 
 /// The body of an isolate [_ServerIsolate.spawn] starts: it opens the
-/// services of the server for itself, joins the metrics hub of the first
-/// isolate, so a scrape that lands here reads the whole process, attaches
-/// to the engine of the first isolate, whose address is the last field of
-/// [start], sends the port it takes its stop on through the fifth field
-/// of [start], and on the stop shuts down as the first isolate does, then
-/// ends.
+/// services of the server for itself, attaches to the engine of the first
+/// isolate, whose address is the last field of [start], so that a scrape
+/// that lands here ends with the metrics of the engine too, sends the port
+/// it takes its stop on through the fourth field of [start], and on the
+/// stop shuts down as the first isolate does, then ends.
 ///
 /// The environment is read again, from the variables of the process and
 /// the file the server was built with, so it is the same as the first
 /// isolate's.
 Future<void> _serveIsolate(
-  (ScribeServer, int, int, SendPort, SendPort, int) start,
+  (ScribeServer, int, int, SendPort, int) start,
 ) async {
-  final (server, port, isolates, metrics, events, engineAddress) = start;
+  final (server, port, isolates, events, engineAddress) = start;
   const mode = ProductionMode();
   final environment = server._openEnvironment();
   await server._open(environment, mode.address, port, isolates: isolates);
-  MetricsHub.join(metrics);
   final serving = server._attach(engineAddress, mode.address, port);
+  Metrics.appended = serving.metrics;
   final commands = ReceivePort();
   events.send(commands.sendPort);
   await commands.first;

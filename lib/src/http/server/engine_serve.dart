@@ -267,10 +267,12 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
     return true;
   }
 
-  /// The metrics of the engine, in the text format of Prometheus.
+  /// The metrics of the engine, in the text format of Prometheus, read by
+  /// the server or by the worker of this isolate.
   ///
-  /// Throws a [StateError] on a worker, or once the server is shut down.
-  String metrics() => _server!.metrics();
+  /// Throws a [StateError] once the server is shut down or the worker
+  /// closed.
+  String metrics() => _server?.metrics() ?? _worker!.metrics();
 
   @override
   Future<void> close({bool force = false}) async {

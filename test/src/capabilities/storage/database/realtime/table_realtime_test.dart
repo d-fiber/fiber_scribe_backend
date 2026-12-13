@@ -305,7 +305,7 @@ void main() {
         {('ERROR', TableRealtime.retryWaits.length + 1)},
       );
       expect(
-        Metrics.snapshot().render(),
+        Metrics.render(),
         contains('scribe_realtime_events_lost_total{family="parcels"} 2'),
       );
     });
@@ -333,7 +333,7 @@ void main() {
         isEmpty,
       );
       expect(
-        Metrics.snapshot().render(),
+        Metrics.render(),
         contains(
           'scribe_realtime_event_delay_seconds_count{family="parcels"} 1',
         ),

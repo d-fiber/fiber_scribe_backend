@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
 import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 
-/// The metrics of this isolate: counters, gauges and histograms, by name,
+/// The metrics of this process: counters, gauges and histograms, by name,
 /// written in the text format Prometheus reads.
 ///
 /// A server that serves hundreds of thousands of users is watched by
@@ -39,21 +39,21 @@ import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 /// how long they take, how many fail. Every hosting target reads the text
 /// format of Prometheus, Google Managed Prometheus, Amazon Managed
 /// Prometheus and a Prometheus of one's own alike, so a project that moves
-/// keeps its dashboards. A metric is a map of numbers; the page is written
-/// by the kit of `scribe/core`.
+/// keeps its dashboards. The numbers and the page are kept by the kit of
+/// `scribe/core`.
 ///
 /// A metric is declared once, by [counter], [gauge] or [histogram], with
 /// the names of its labels, and each call that records gives the values of
 /// those labels, in the same order. Every distinct set of values is a
-/// series kept for the life of the isolate, so a label takes values from a
+/// series kept for the life of the process, so a label takes values from a
 /// small set, such as a route template or a status class, never a raw
 /// path, an identifier or an address. A metric holds at most [maxSeries]
 /// series; past that, a new set of values is counted in the series whose
 /// every label is `other`, so a label fed by mistake from user input costs
 /// memory once and never again.
 ///
-/// Each isolate of a production server keeps its own registry, and
-/// `MetricsHub` adds them up when the metrics are read.
+/// Every isolate of a production server counts into the same metrics, so
+/// a scrape reads the whole process at once.
 ///
 /// ```dart
 /// final sent = Metrics.counter(
@@ -62,7 +62,7 @@ import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 ///   labels: ['template'],
 /// );
 /// sent.add(['welcome']);
-/// Metrics.snapshot().render();
+/// Metrics.render();
 /// // # HELP app_emails_sent_total Emails handed to the mail provider.
 /// // # TYPE app_emails_sent_total counter
 /// // app_emails_sent_total{template="welcome"} 1
@@ -89,8 +89,14 @@ abstract final class Metrics {
     10,
   ];
 
-  /// The metrics declared in this isolate, by name, in declaration order.
-  static final Map<String, Metric> _metrics = {};
+  /// The text written after the metrics of the process, such as those of
+  /// the engine that serves it, or null for none.
+  @internal
+  static String Function()? appended;
+
+  /// The metrics this isolate reached, by the handle of the kit, so that a
+  /// second declaration gives the same object.
+  static final Map<int, Metric> _metrics = {};
 
   /// The counter [name], declared with [help] and the label names [labels]
   /// on its first call, and the same counter on the next.
@@ -105,21 +111,32 @@ abstract final class Metrics {
     String name, {
     required String help,
     List<String> labels = const [],
-  }) => _declare(name, () => Counter._(name, help, labels));
+  }) => _declare(
+    name,
+    help: help,
+    labels: labels,
+    kind: PrometheusKind.counter,
+    create: (handle) => Counter._(handle, name, help, labels),
+  );
 
   /// The gauge [name], declared with [help] and [labels] on its first
   /// call, and the same gauge on the next.
   ///
   /// A gauge goes up and down, such as the number of requests in flight.
-  /// The registries of the isolates of a process add up, so a gauge
-  /// measures what each isolate holds a share of.
+  /// Every isolate of the process sets and moves the same value.
   ///
   /// Throws what [counter] throws.
   static Gauge gauge(
     String name, {
     required String help,
     List<String> labels = const [],
-  }) => _declare(name, () => Gauge._(name, help, labels));
+  }) => _declare(
+    name,
+    help: help,
+    labels: labels,
+    kind: PrometheusKind.gauge,
+    create: (handle) => Gauge._(handle, name, help, labels),
+  );
 
   /// The histogram [name], declared with [help], [labels] and the upper
   /// bounds [buckets] on its first call, and the same histogram on the
@@ -137,53 +154,74 @@ abstract final class Metrics {
     required String help,
     List<String> labels = const [],
     List<double> buckets = defaultBuckets,
-  }) => _declare(name, () => Histogram._(name, help, labels, buckets));
+  }) => _declare(
+    name,
+    help: help,
+    labels: labels,
+    kind: PrometheusKind.histogram,
+    bounds: buckets,
+    create: (handle) => Histogram._(handle, name, help, labels),
+  );
 
-  /// Every metric of this isolate, as numbers an isolate can send.
-  static MetricsSnapshot snapshot() => MetricsSnapshot([
-    for (final metric in _metrics.values) metric._family(),
-  ]);
-
-  /// Forgets every metric, for a test that starts from none.
-  @visibleForTesting
-  static void reset() => _metrics.clear();
-
-  /// The metric [name] when it is declared as [create] would declare it,
-  /// or the metric [create] makes when [name] is new.
-  static M _declare<M extends Metric>(String name, M Function() create) {
-    final declared = _metrics[name];
-    final wanted = create();
-    if (declared == null) return _metrics[name] = wanted;
-    if (declared is! M || !declared._sameShape(wanted)) {
-      throw ArgumentError.value(
-        name,
-        'name',
-        'is already declared as another metric',
-      );
+  /// The page of every metric of the process in the text format of
+  /// Prometheus, then the [appended] text.
+  static String render() {
+    final page = processMetricsPage();
+    final source = appended;
+    if (source == null) return page;
+    try {
+      return page + source();
+      // ignore: avoid_catching_errors
+    } on StateError {
+      return page;
     }
-    return declared;
+  }
+
+  /// Forgets every metric of the process, for a test that starts from
+  /// none.
+  @visibleForTesting
+  static void reset() {
+    resetProcessMetrics();
+    _metrics.clear();
+  }
+
+  /// The metric the kit declares for [name], made by [create] the first
+  /// time this isolate reaches it.
+  static M _declare<M extends Metric>(
+    String name, {
+    required String help,
+    required List<String> labels,
+    required PrometheusKind kind,
+    required M Function(int handle) create,
+    List<double> bounds = const [],
+  }) {
+    final int handle;
+    try {
+      handle = declareProcessMetric(
+        name: name,
+        help: help,
+        kind: kind,
+        labels: labels,
+        bounds: bounds,
+      );
+    } on MetricRefusal catch (refusal) {
+      final value = switch (refusal.argument) {
+        'name' => name,
+        'labels' => refusal.label,
+        _ => bounds,
+      };
+      throw ArgumentError.value(value, refusal.argument, refusal.message);
+    }
+    return _metrics.putIfAbsent(handle, () => create(handle)) as M;
   }
 }
 
-/// A metric of [Metrics]: its name, its help, its label names and its
-/// series.
+/// A metric of [Metrics]: its name, its help and its label names.
 sealed class Metric {
-  /// A metric named [name], described by [help], whose series are told
-  /// apart by the label names [labels].
-  ///
-  /// Throws an [ArgumentError] when [name] or a label is not a name
-  /// Prometheus accepts.
-  Metric(this.name, this.help, List<String> labels)
-    : labels = List.unmodifiable(labels) {
-    if (!_isName(name, colon: true)) {
-      throw ArgumentError.value(name, 'name', 'is not a metric name');
-    }
-    for (final label in labels) {
-      if (!_isName(label, colon: false) || label.startsWith('__')) {
-        throw ArgumentError.value(label, 'labels', 'is not a label name');
-      }
-    }
-  }
+  /// The metric the kit numbers [_handle], named [name], described by
+  /// [help], whose series are told apart by the label names [labels].
+  Metric(this._handle, this.name, this.help, List<String> labels)
+    : labels = List.unmodifiable(labels);
 
   /// The name of this metric, such as `scribe_http_requests_total`.
   final String name;
@@ -195,74 +233,30 @@ sealed class Metric {
   /// their values.
   final List<String> labels;
 
-  /// The kind of this metric, as the exposition writes it after `# TYPE`.
-  MetricKind get _kind;
+  /// The number of this metric in the kit.
+  final int _handle;
 
-  /// Each series, by the key [seriesKey] gives the values of its labels.
-  final Map<String, MetricSeries> _series = {};
-
-  /// Whether the warning that this metric holds [Metrics.maxSeries]
-  /// series was written.
-  bool _warned = false;
-
-  /// Whether [other] has the kind, the labels and the buckets of this
-  /// metric.
-  bool _sameShape(Metric other) =>
-      other._kind == _kind &&
-      _sameList(other.labels, labels) &&
-      _sameList(other._bounds, _bounds);
-
-  /// The upper bounds of the buckets of this metric, empty unless it is a
-  /// histogram.
-  List<double> get _bounds => const [];
-
-  /// How many numbers a series of this metric holds.
-  int get _width => 1;
-
-  /// The numbers of the series of [values], created at zero on first use.
-  ///
-  /// Throws an [ArgumentError] when [values] does not give one value per
-  /// label.
-  List<double> _numbers(List<String> values) {
-    if (values.length != labels.length) {
-      throw ArgumentError.value(
-        values,
-        'labels',
-        'gives ${values.length} values for ${labels.length} labels',
-      );
+  /// Throws or warns for what recording [amount] in the series of
+  /// [values] did.
+  void _recorded(MetricRecorded done, List<String> values, num amount) {
+    switch (done) {
+      case MetricRecorded.counted || MetricRecorded.gone:
+        return;
+      case MetricRecorded.overflowed:
+        _log.warning(
+          'metric holds its most series, others are counted under other',
+          fields: {'metric': name, 'series': Metrics.maxSeries},
+        );
+      case MetricRecorded.wrongValues:
+        throw ArgumentError.value(
+          values,
+          'labels',
+          'gives ${values.length} values for ${labels.length} labels',
+        );
+      case MetricRecorded.negative:
+        throw ArgumentError.value(amount, 'amount', 'must be 0 or more');
     }
-    final key = seriesKey(values);
-    if (_series[key] case final series?) return series.numbers;
-    if (_series.length < Metrics.maxSeries) {
-      return (_series[key] = _created(values)).numbers;
-    }
-    if (!_warned) {
-      _warned = true;
-      _log.warning(
-        'metric holds its most series, others are counted under other',
-        fields: {'metric': name, 'series': Metrics.maxSeries},
-      );
-    }
-    final other = [for (final _ in labels) 'other'];
-    return _series.putIfAbsent(seriesKey(other), () => _created(other)).numbers;
   }
-
-  /// A series of [values] whose numbers are all zero.
-  MetricSeries _created(List<String> values) =>
-      MetricSeries(List.unmodifiable(values), List.filled(_width, 0));
-
-  /// This metric as numbers an isolate can send.
-  MetricFamily _family() => MetricFamily(
-    name: name,
-    help: help,
-    kind: _kind,
-    bounds: _bounds,
-    labels: labels,
-    series: {
-      for (final MapEntry(:key, :value) in _series.entries)
-        key: MetricSeries(value.values, List.of(value.numbers)),
-    },
-  );
 }
 
 /// A count that only goes up, such as the number of requests answered.
@@ -272,21 +266,17 @@ sealed class Metric {
 /// ```
 final class Counter extends Metric {
   /// The counter [name], with [help] and [labels].
-  Counter._(super.name, super.help, super.labels);
-
-  @override
-  MetricKind get _kind => MetricKind.counter;
+  Counter._(super._handle, super.name, super.help, super.labels);
 
   /// Adds [amount], one by default, to the series of [values].
   ///
   /// Throws an [ArgumentError] when [amount] is negative, since a counter
   /// that goes down reads as a restart of the server.
-  void add([List<String> values = const [], num amount = 1]) {
-    if (amount < 0) {
-      throw ArgumentError.value(amount, 'amount', 'must be 0 or more');
-    }
-    _numbers(values)[0] += amount;
-  }
+  void add([List<String> values = const [], num amount = 1]) => _recorded(
+    addToProcessMetric(_handle, values: values, amount: amount.toDouble()),
+    values,
+    amount,
+  );
 }
 
 /// A value that goes up and down, such as the number of requests in
@@ -299,20 +289,21 @@ final class Counter extends Metric {
 /// ```
 final class Gauge extends Metric {
   /// The gauge [name], with [help] and [labels].
-  Gauge._(super.name, super.help, super.labels);
-
-  @override
-  MetricKind get _kind => MetricKind.gauge;
+  Gauge._(super._handle, super.name, super.help, super.labels);
 
   /// Sets the series of [values] to [value].
-  void set(num value, [List<String> values = const []]) {
-    _numbers(values)[0] = value.toDouble();
-  }
+  void set(num value, [List<String> values = const []]) => _recorded(
+    setProcessMetric(_handle, values: values, value: value.toDouble()),
+    values,
+    value,
+  );
 
   /// Adds [delta], which may be negative, to the series of [values].
-  void add(num delta, [List<String> values = const []]) {
-    _numbers(values)[0] += delta;
-  }
+  void add(num delta, [List<String> values = const []]) => _recorded(
+    addToProcessMetric(_handle, values: values, amount: delta.toDouble()),
+    values,
+    delta,
+  );
 }
 
 /// Observations counted by bucket, such as the durations of requests.
@@ -329,80 +320,22 @@ final class Gauge extends Metric {
 /// duration.observe(0.42);
 /// ```
 final class Histogram extends Metric {
-  /// The histogram [name], with [help], [labels] and the upper bounds
-  /// [buckets].
-  Histogram._(super.name, super.help, super.labels, List<double> buckets)
-    : _upperBounds = List.unmodifiable(buckets) {
-    if (labels.contains('le')) {
-      throw ArgumentError.value('le', 'labels', 'is the label of a bucket');
-    }
-    if (buckets.isEmpty) {
-      throw ArgumentError.value(buckets, 'buckets', 'must not be empty');
-    }
-    for (var index = 0; index < buckets.length; index++) {
-      final bound = buckets[index];
-      if (!bound.isFinite || (index > 0 && bound <= buckets[index - 1])) {
-        throw ArgumentError.value(
-          buckets,
-          'buckets',
-          'must be finite and increasing',
-        );
-      }
-    }
-  }
-
-  /// The upper bounds of the buckets, increasing.
-  final List<double> _upperBounds;
-
-  @override
-  MetricKind get _kind => MetricKind.histogram;
-
-  @override
-  List<double> get _bounds => _upperBounds;
-
-  @override
-  int get _width => _upperBounds.length + 3;
+  /// The histogram [name], with [help] and [labels].
+  Histogram._(
+    super._handle,
+    super.name,
+    super.help,
+    super.labels,
+  );
 
   /// Counts [value] in its bucket of the series of [values], and in the
   /// sum and the number of that series.
-  void observe(num value, [List<String> values = const []]) {
-    final numbers = _numbers(values);
-    var bucket = 0;
-    while (bucket < _upperBounds.length && value > _upperBounds[bucket]) {
-      bucket++;
-    }
-    numbers[bucket] += 1;
-    numbers[_upperBounds.length + 1] += value;
-    numbers[_upperBounds.length + 2] += 1;
-  }
+  void observe(num value, [List<String> values = const []]) => _recorded(
+    observeProcessMetric(_handle, values: values, value: value.toDouble()),
+    values,
+    value,
+  );
 }
 
-/// Whether [text] is a name Prometheus accepts: a letter or `_`, then
-/// letters, digits and `_`, with `:` too when [colon], as in a metric
-/// name.
-bool _isName(String text, {required bool colon}) {
-  if (text.isEmpty) return false;
-  for (var index = 0; index < text.length; index++) {
-    final unit = text.codeUnitAt(index);
-    final letter =
-        (unit >= 0x41 && unit <= 0x5a) ||
-        (unit >= 0x61 && unit <= 0x7a) ||
-        unit == 0x5f ||
-        (colon && unit == 0x3a);
-    final digit = unit >= 0x30 && unit <= 0x39;
-    if (!letter && (index == 0 || !digit)) return false;
-  }
-  return true;
-}
-
-/// Whether [a] and [b] hold the same elements in the same order.
-bool _sameList<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var index = 0; index < a.length; index++) {
-    if (a[index] != b[index]) return false;
-  }
-  return true;
-}
-
-/// The log of the metrics, whose lines carry the scope `metrics`.
+/// The log of the metrics.
 const _log = Logger('metrics');

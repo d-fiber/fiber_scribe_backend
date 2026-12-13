@@ -47,7 +47,7 @@ import 'package:scribe/src/capabilities/storage/database/database_capability.dar
 import 'package:scribe/src/clients/valkey/valkey.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/http/web_socket/upgrade.dart';
-import 'package:scribe/src/process/metrics/metrics_hub.dart';
+import 'package:scribe/src/process/metrics/metrics.dart';
 
 /// Waits for SIGTERM or SIGINT, then shuts [server] down without cutting
 /// what is in flight, and completes once it is down.
@@ -178,5 +178,5 @@ Future<void> closeServices() async {
   AuthCapability.close();
   await DatabaseCapability.close();
   await Valkey.close();
-  MetricsHub.close();
+  Metrics.appended = null;
 }

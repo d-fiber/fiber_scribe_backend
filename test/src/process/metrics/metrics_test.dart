@@ -27,8 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:isolate';
+
 import 'package:scribe/process.dart';
-import 'package:scribe/src/process/metrics/metrics_snapshot.dart';
 import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
 
@@ -46,7 +47,7 @@ void main() {
       ..add(['reset']);
 
     expect(
-      Metrics.snapshot().render(),
+      Metrics.render(),
       '# HELP app_sent_total Emails sent.\n'
       '# TYPE app_sent_total counter\n'
       'app_sent_total{template="welcome"} 3\n'
@@ -59,7 +60,7 @@ void main() {
       ..set(2)
       ..add(-0.5);
 
-    expect(Metrics.snapshot().render(), endsWith('app_load 1.5\n'));
+    expect(Metrics.render(), endsWith('app_load 1.5\n'));
   });
 
   test('writes the cumulative buckets of a histogram, its sum and count', () {
@@ -74,7 +75,7 @@ void main() {
       ..observe(3, ['a']);
 
     expect(
-      Metrics.snapshot().render(),
+      Metrics.render(),
       '# HELP app_seconds Time.\n'
       '# TYPE app_seconds histogram\n'
       'app_seconds_bucket{step="a",le="0.1"} 1\n'
@@ -92,7 +93,7 @@ void main() {
       labels: ['path'],
     ).add(['/a"b\\c\nd']);
 
-    final text = Metrics.snapshot().render();
+    final text = Metrics.render();
 
     expect(text, contains(r'# HELP app_total Help with \\ and\nbreak.'));
     expect(text, contains(r'app_total{path="/a\"b\\c\nd"} 1'));
@@ -150,33 +151,41 @@ void main() {
       counter.add(['$index']);
     }
 
-    final series = Metrics.snapshot().families.single.series;
+    final page = Metrics.render();
+    final series = page
+        .split('\n')
+        .where(
+          (line) => line.startsWith('app_total{'),
+        );
     expect(series, hasLength(Metrics.maxSeries + 1));
-    expect(series[seriesKey(['other'])]?.numbers, [5]);
+    expect(page, endsWith('app_total{id="other"} 5\n'));
     expect(log.entries.single['metric'], 'app_total');
   });
 
-  test('adds up the snapshots of several isolates', () {
+  test('counts every isolate of the process into the same metrics', () async {
     final counter = Metrics.counter('app_total', help: 'A.', labels: ['x'])
       ..add(['a']);
-    final first = Metrics.snapshot();
-    counter
-      ..add(['a'])
-      ..add(['b']);
-    final second = Metrics.snapshot();
 
-    final merged = MetricsSnapshot.merge([first, second]);
+    await Isolate.run(
+      () => Metrics.counter('app_total', help: 'A.', labels: ['x'])
+        ..add(['a'], 2)
+        ..add(['b']),
+    );
+    counter.add(['b']);
 
     expect(
-      {
-        for (final series in merged.families.single.series.values)
-          series.values.single: series.numbers,
-      },
-      {
-        'a': [3],
-        'b': [1],
-      },
+      Metrics.render(),
+      contains('app_total{x="a"} 3\napp_total{x="b"} 2\n'),
     );
-    expect(first.families.single.series[seriesKey(['a'])]?.numbers, [1]);
+  });
+
+  test('ends the page with the text appended to it', () {
+    Metrics.counter('app_total', help: 'A.').add();
+    Metrics.appended = () => '# engine\n';
+    addTearDown(() => Metrics.appended = null);
+
+    final page = Metrics.render();
+
+    expect(page, endsWith('app_total 1\n# engine\n'));
   });
 }
