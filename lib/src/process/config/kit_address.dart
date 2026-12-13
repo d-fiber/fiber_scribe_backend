@@ -33,10 +33,11 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// The settings [read] takes from the kit's reading of an address, an
 /// [AddressRefusal] turned into the [ConfigurationError] scribe reports.
 ///
-/// The kit reads `DATABASE_URL`, `MAIL_URL`, `SMS_URL`, `QUEUE_URL` and
-/// `BUCKET_URL` so that every language accepts and refuses the same
-/// addresses; its refusal names the variable and what it expected, and
-/// this gives it the wording of every other refusal of the environment.
+/// The engine reads `DATABASE_URL`, `VALKEY_URL`, `MAIL_URL`, `SMS_URL`,
+/// `QUEUE_URL` and `BUCKET_URL` so that every language accepts and refuses
+/// the same addresses; every one of them is refused the one way, naming
+/// the variable and what it expected, and this gives it the wording of
+/// every other refusal of the environment.
 ///
 /// ```dart
 /// final address = configuredAddress(() => readMailAddress(raw));

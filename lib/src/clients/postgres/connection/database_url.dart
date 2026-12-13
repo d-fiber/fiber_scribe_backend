@@ -30,9 +30,7 @@
 import 'package:engine/kit.dart';
 import 'package:engine/services.dart';
 import 'package:scribe/src/clients/postgres/connection/target_session.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
 import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/process/config/service_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 /// The address of the database, read from `DATABASE_URL`.
@@ -123,6 +121,7 @@ final class DatabaseUrl {
     required this.slowQuery,
     required this.transactionPooler,
     required this.localSettings,
+    required this.hosts,
   });
 
   /// The address in [raw], trusting only [certificateAuthority] when given.
@@ -167,20 +166,9 @@ final class DatabaseUrl {
         sharedBy: sharedBy,
       ),
     );
-    final queryTimeout = address.queryTimeout.inMilliseconds;
-    final lockTimeout = address.lockTimeout.inMilliseconds;
-    final idleTimeout = address.idleTransactionTimeout.inMilliseconds;
-    final schema = address.schema;
-    final transactionPooler = address.transactionPooler;
-    final localSettings = <(String, String)>[
-      ('statement_timeout', '$queryTimeout'),
-      ('lock_timeout', '$lockTimeout'),
-      ('idle_in_transaction_session_timeout', '$idleTimeout'),
-      ('TimeZone', 'UTC'),
-      if (schema != null) ('search_path', SqlIdentifier.quote(schema)),
-    ];
-    if (certificateAuthority != null) {
-      trustingPem(certificateAuthority, variable: 'DATABASE_CA_CERT');
+    if (certificateAuthority != null &&
+        !isPostgresAuthority(certificateAuthority)) {
+      throw ConfigurationError.invalid('DATABASE_CA_CERT', 'a PEM certificate');
     }
     return DatabaseUrl._(
       endpoints: List.unmodifiable([
@@ -201,20 +189,15 @@ final class DatabaseUrl {
       connectTimeout: address.connectTimeout,
       queryTimeout: address.queryTimeout,
       application: application,
-      onOpen: transactionPooler
-          ? null
-          : [
-              'SET statement_timeout = $queryTimeout',
-              'SET lock_timeout = $lockTimeout',
-              'SET idle_in_transaction_session_timeout = $idleTimeout',
-              "SET TIME ZONE 'UTC'",
-              if (schema != null)
-                'SET search_path TO ${SqlIdentifier.quote(schema)}',
-            ].join('; '),
-      schema: schema,
+      onOpen: address.onOpen,
+      schema: address.schema,
       slowQuery: address.slowQuery,
-      transactionPooler: transactionPooler,
-      localSettings: transactionPooler ? localSettings : const [],
+      transactionPooler: address.transactionPooler,
+      localSettings: List.unmodifiable([
+        for (final setting in address.localSettings)
+          (setting.name, setting.value),
+      ]),
+      hosts: address.hostsLabel,
     );
   }
 
@@ -278,13 +261,7 @@ final class DatabaseUrl {
 
   /// The hosts of [endpoints] as an error or a log line names them, each
   /// with its port, `db1:5432, db2:5432`; no password is in it.
-  String get hosts => [
-    for (final endpoint in endpoints)
-      if (endpoint.socket)
-        endpoint.host
-      else
-        '${endpoint.host}:${endpoint.port}',
-  ].join(', ');
+  final String hosts;
 
   /// The schema every connection works in, or `null` for the default.
   final String? schema;

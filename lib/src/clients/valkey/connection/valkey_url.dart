@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:engine/services.dart' as engine;
+import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
 export 'package:engine/services.dart' show ValkeyNode, ValkeyTopology;
@@ -90,23 +91,16 @@ extension type ValkeyUrl._(engine.ValkeyUrl _address)
     String? certificateAuthority,
     int sharedBy = 1,
   }) {
-    try {
-      return ValkeyUrl._(
-        engine.ValkeyUrl.parse(
+    return ValkeyUrl._(
+      configuredAddress(
+        () => engine.ValkeyUrl.parse(
           raw,
           variable: variable,
           certificateAuthority: certificateAuthority,
           sharedBy: sharedBy,
         ),
-      );
-    } on engine.ValkeyUrlRefused catch (refusal) {
-      throw refusal.scheme
-          ? ConfigurationError.unsupportedScheme(
-              refusal.variable,
-              refusal.expected,
-            )
-          : ConfigurationError.invalid(refusal.variable, refusal.expected);
-    }
+      ),
+    );
   }
 
   /// Whether [scheme] is one of an address of Valkey, `valkey`, `redis`,

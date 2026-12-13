@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
+import 'package:meta/meta.dart';
 import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
 import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
@@ -66,103 +67,38 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// );
 /// final broker = QueueCapability.brokerFor(url); // an SqsBroker on the emulator
 /// ```
-sealed class QueueUrl {
-  /// The common base of the three cases.
-  const QueueUrl();
-
+extension type QueueUrl._(QueueAddress _address) implements QueueAddress {
   /// The address in [raw].
   ///
   /// Throws a [ConfigurationError] naming `QUEUE_URL` when it is not usable.
   /// The message never quotes the address, which may hold a password.
   ///
-  /// Every scheme of an address of Valkey goes to [ValkeyUrl.parse], the
-  /// `+sentinel` and `+cluster` forms included, whose list of hosts is not
-  /// a URI, and the prefix is the one [ValkeyUrl.prefix] reads. Pub/Sub
-  /// and SQS are read by the kit, so that a server in any language accepts
-  /// and refuses the same addresses.
-  factory QueueUrl.parse(String raw) {
-    final separator = raw.indexOf('://');
-    if (separator > 0 && ValkeyUrl.speaks(raw.substring(0, separator))) {
-      final valkey = ValkeyUrl.parse(raw, variable: 'QUEUE_URL');
-      return ValkeyQueueUrl(valkey, prefix: valkey.prefix);
-    }
-    return switch (configuredAddress(() => readQueueAddress(raw))) {
-      final PubSubAddress address => PubSubQueueUrl._(
-        project: address.project,
-        create: address.create,
-        prefix: address.prefix,
-        emulator: address.emulator,
-      ),
-      final SqsAddress address => SqsQueueUrl._(
-        region: address.region,
-        endpoint: address.endpoint,
-        create: address.create,
-        prefix: address.prefix,
-      ),
-    };
-  }
-
-  /// What every queue name and every queue key in Valkey starts with,
-  /// empty when the address has no `prefix`.
-  String get prefix;
+  /// Every scheme of an address of Valkey is read as [ValkeyUrl.parse]
+  /// reads one, the `+sentinel` and `+cluster` forms included, and the
+  /// prefix is the one [ValkeyUrl.prefix] reads. Pub/Sub and SQS are read
+  /// by the kit, so that a server in any language accepts and refuses the
+  /// same addresses.
+  factory QueueUrl.parse(String raw) =>
+      QueueUrl._(configuredAddress(() => readQueueAddress(raw)));
 }
 
 /// A broker on Valkey Streams, the case for the VPS.
-final class ValkeyQueueUrl extends QueueUrl {
+extension type ValkeyQueueUrl._(ValkeyQueueAddress _address)
+    implements ValkeyQueueAddress, QueueUrl {
   /// The broker at [valkey], whose streams start with [prefix].
-  const ValkeyQueueUrl(this.valkey, {this.prefix = ''});
+  ValkeyQueueUrl(ValkeyUrl valkey, {String prefix = ''})
+    : this._(ValkeyQueueAddress(valkey, prefix: prefix));
 
   /// The address of Valkey.
-  final ValkeyUrl valkey;
-
-  @override
-  final String prefix;
+  @redeclare
+  ValkeyUrl get valkey => _address.valkey as ValkeyUrl;
 }
 
-/// A broker on Google Cloud Pub/Sub.
-final class PubSubQueueUrl extends QueueUrl {
-  /// The broker of [project], with the parameters [QueueUrl] lists.
-  const PubSubQueueUrl._({
-    required this.project,
-    required this.create,
-    required this.prefix,
-    this.emulator,
-  });
+/// A broker on Google Cloud Pub/Sub, on an emulator reached in plain HTTP
+/// without a token when [PubSubAddress.emulator] is set.
+extension type PubSubQueueUrl._(PubSubAddress _address)
+    implements PubSubAddress, QueueUrl {}
 
-  /// The Google Cloud project that holds the topics.
-  final String project;
-
-  /// Whether a missing topic or subscription is created.
-  final bool create;
-
-  @override
-  final String prefix;
-
-  /// The `host:port` of an emulator, reached in plain HTTP without a token,
-  /// or `null` for Pub/Sub itself.
-  final String? emulator;
-}
-
-/// A broker on Amazon SQS.
-final class SqsQueueUrl extends QueueUrl {
-  /// The broker in [region], called at [endpoint], with the parameters
-  /// [QueueUrl] lists.
-  const SqsQueueUrl._({
-    required this.region,
-    required this.endpoint,
-    required this.create,
-    required this.prefix,
-  });
-
-  /// The region of the queues, such as `eu-west-3`.
-  final String region;
-
-  /// Where the calls are sent: SQS in [region], or a local stand-in.
-  final Uri endpoint;
-
-  /// Whether a missing queue is created.
-  final bool create;
-
-  @override
-  final String prefix;
-}
+/// A broker on Amazon SQS, called at [SqsAddress.endpoint].
+extension type SqsQueueUrl._(SqsAddress _address)
+    implements SqsAddress, QueueUrl {}

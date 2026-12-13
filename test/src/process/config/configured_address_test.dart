@@ -30,7 +30,6 @@
 import 'package:scribe/scribe.dart';
 import 'package:scribe/src/clients/postgres/connection/database_url.dart';
 import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/process/config/service_address.dart';
 import 'package:test/test.dart';
 import '../../support/clients.dart';
 
@@ -43,53 +42,7 @@ Matcher _invalidVariable(String variable) => throwsA(
 );
 
 void main() {
-  group('ServiceAddress', () {
-    test('decodes the user and a password that holds a colon', () {
-      final address = ServiceAddress(Uri.parse('smtp://ada:s%40fe:x@mail'));
-
-      expect(address.credentials, (user: 'ada', password: 's@fe:x'));
-    });
-
-    test('reads an empty user or no credentials as null', () {
-      expect(
-        ServiceAddress(Uri.parse('valkey://:secret@cache')).credentials,
-        (user: null, password: 'secret'),
-      );
-      expect(
-        ServiceAddress(Uri.parse('valkey://cache')).credentials,
-        (user: null, password: null),
-      );
-    });
-
-    test('reads a bounded parameter, or its fallback when absent', () {
-      final address = ServiceAddress(Uri.parse('x://h?pool=8'));
-
-      expect(address.boundedParameter('X_URL', 'pool', 4, min: 1, max: 64), 8);
-      expect(address.boundedParameter('X_URL', 'size', 4, min: 1, max: 64), 4);
-    });
-
-    test('refuses a parameter outside its bounds, naming the variable', () {
-      final address = ServiceAddress(Uri.parse('x://h?pool=0&size=a'));
-
-      expect(
-        () => address.boundedParameter('X_URL', 'pool', 4, min: 1, max: 64),
-        _invalidVariable('X_URL'),
-      );
-      expect(
-        () => address.boundedParameter('X_URL', 'size', 4, min: 1, max: 64),
-        _invalidVariable('X_URL'),
-      );
-    });
-
-    test('refuses a certificate authority that is not PEM', () {
-      expect(
-        () => trustingPem('not a certificate', variable: 'VALKEY_CA_CERT'),
-        _invalidVariable('VALKEY_CA_CERT'),
-      );
-    });
-  });
-
-  group('the addresses that read through it', () {
+  group('every address refused the one way', () {
     test('Valkey refuses an unknown scheme or a bad pool as configuration', () {
       expect(
         () => ValkeyUrl.parse('http://cache'),

@@ -31,49 +31,7 @@ import 'package:engine/kit.dart';
 import 'package:scribe/src/process/config/kit_address.dart';
 import 'package:scribe/src/types/errors/programming_error.dart';
 
-/// How an SMTP connection is protected, read from the scheme of `MAIL_URL`
-/// and its `tls` parameter.
-///
-/// Each case carries what the connection does with it: the port it uses
-/// when the address names none, and when TLS starts, so that the session
-/// asks the case instead of comparing it.
-///
-/// ```dart
-/// SmtpSecurity.implicitTls.defaultPort; // 465
-/// SmtpSecurity.startTls.upgradesWithStartTls; // true
-/// ```
-enum SmtpSecurity {
-  /// TLS from the first byte, on port 465 by default.
-  implicitTls(defaultPort: 465, tlsFromStart: true),
-
-  /// Plain at first, then TLS through `STARTTLS`, which must be offered; on
-  /// port 587 by default.
-  startTls(defaultPort: 587, upgradesWithStartTls: true),
-
-  /// Plain all the way, refused for any host but this machine or a name
-  /// without a dot, such as a service of a compose file; on port 587 by
-  /// default.
-  none(defaultPort: 587);
-
-  /// A security on [defaultPort], in TLS from the first byte when
-  /// [tlsFromStart], turned to TLS after the greeting when
-  /// [upgradesWithStartTls].
-  const SmtpSecurity({
-    required this.defaultPort,
-    this.tlsFromStart = false,
-    this.upgradesWithStartTls = false,
-  });
-
-  /// The port of the server when the address names none.
-  final int defaultPort;
-
-  /// Whether the connection speaks TLS from its first byte.
-  final bool tlsFromStart;
-
-  /// Whether the connection turns to TLS through `STARTTLS` after the
-  /// greeting, and gives up when the server does not offer it.
-  final bool upgradesWithStartTls;
-}
+export 'package:engine/kit.dart' show SmtpSecurity;
 
 /// The user an SMTP server authenticates the sender as, and the password,
 /// null when the address carries none.
@@ -97,15 +55,7 @@ typedef SmtpCredentials = ({String user, String? password});
 /// final url = MailUrl.parse('smtp://user:password@smtp.example.com');
 /// url.port; // 587
 /// ```
-final class MailUrl {
-  /// An SMTP server, read from its URL.
-  const MailUrl._({
-    required this.host,
-    required this.port,
-    required this.security,
-    this.credentials,
-  });
-
+extension type MailUrl._(MailAddress _address) implements MailAddress {
   /// The address in [raw].
   ///
   /// The kit reads it, so that a server in any language accepts and
@@ -114,42 +64,19 @@ final class MailUrl {
   ///
   /// Throws a [ConfigurationError] naming `MAIL_URL` when it is not usable.
   /// The message never quotes the address, which holds a password.
-  factory MailUrl.parse(String raw) {
-    final address = configuredAddress(() => readMailAddress(raw));
-    final user = address.user;
-    return MailUrl._(
-      host: address.host,
-      port: address.port,
-      security: switch (address.security) {
-        'implicit-tls' => SmtpSecurity.implicitTls,
-        'none' => SmtpSecurity.none,
-        _ => SmtpSecurity.startTls,
-      },
-      credentials: user == null
-          ? null
-          : (user: user, password: address.password),
-    );
-  }
-
-  /// The host name or address of the server.
-  final String host;
-
-  /// The port of the server, 465 or 587 unless the address gives one.
-  final int port;
-
-  /// How the connection is protected.
-  final SmtpSecurity security;
+  factory MailUrl.parse(String raw) =>
+      MailUrl._(configuredAddress(() => readMailAddress(raw)));
 
   /// The user and password to authenticate with, or null to send without
   /// authenticating, when the address names no user.
   ///
   /// A password without a user, as in `smtp://:secret@host`, is ignored,
   /// since `AUTH PLAIN` needs a user.
-  final SmtpCredentials? credentials;
+  SmtpCredentials? get credentials => switch (_address.user) {
+    final user? => (user: user, password: _address.password),
+    null => null,
+  };
 
   /// The user to authenticate as, or null to send without authenticating.
-  String? get username => credentials?.user;
-
-  /// The password of [username], or null.
-  String? get password => credentials?.password;
+  String? get username => _address.user;
 }

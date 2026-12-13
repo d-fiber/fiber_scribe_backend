@@ -51,10 +51,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// final url = BucketUrl.parse('gs://files');
 /// (url as GcsBucketUrl).publicBucket; // 'files-public'
 /// ```
-sealed class BucketUrl {
-  /// The address of the buckets named [name].
-  const BucketUrl(this.name);
-
+extension type BucketUrl._(BucketAddress _address) implements BucketAddress {
   /// The address in [raw].
   ///
   /// Throws a [ConfigurationError] naming `BUCKET_URL` when it is not
@@ -63,28 +60,7 @@ sealed class BucketUrl {
   /// The kit reads it, so that a server in any language accepts and
   /// refuses the same addresses.
   factory BucketUrl.parse(String raw) =>
-      switch (configuredAddress(() => readBucketAddress(raw))) {
-        final S3Address address => S3BucketUrl._(
-          address.name,
-          region: address.region,
-          endpoint: address.endpoint,
-          accessKey: address.accessKey,
-          secretKey: address.secretKey,
-        ),
-        final GcsAddress address => GcsBucketUrl._(
-          address.name,
-          emulator: address.emulator,
-        ),
-      };
-
-  /// The name both buckets start with.
-  final String name;
-
-  /// The bucket of public objects.
-  String get publicBucket => '$name-public';
-
-  /// The bucket of private objects.
-  String get privateBucket => '$name-private';
+      BucketUrl._(configuredAddress(() => readBucketAddress(raw)));
 
   /// The bucket of the objects of [visibility].
   ///
@@ -98,37 +74,14 @@ sealed class BucketUrl {
 }
 
 /// Buckets that speak the S3 API: SeaweedFS on the VPS, S3 on AWS.
-final class S3BucketUrl extends BucketUrl {
-  /// The S3 buckets named [name], signed for [region].
-  const S3BucketUrl._(
-    super.name, {
-    required this.region,
-    required this.endpoint,
-    this.accessKey,
-    this.secretKey,
-  });
+///
+/// [S3Address.endpoint] is the server for anything but S3 itself, which
+/// is then addressed with the bucket in the path; null for S3, addressed
+/// with the bucket in the host.
+extension type S3BucketUrl._(S3Address _address)
+    implements S3Address, BucketUrl {}
 
-  /// The region the requests are signed for.
-  final String region;
-
-  /// The server, for anything but S3 itself, which is then addressed with
-  /// the bucket in the path; null for S3, addressed with the bucket in the
-  /// host.
-  final Uri? endpoint;
-
-  /// The access key, or null to use the role of the container.
-  final String? accessKey;
-
-  /// The secret key, or null to use the role of the container.
-  final String? secretKey;
-}
-
-/// Buckets on Google Cloud Storage.
-final class GcsBucketUrl extends BucketUrl {
-  /// The Cloud Storage buckets named [name], on [emulator] when given.
-  const GcsBucketUrl._(super.name, {this.emulator});
-
-  /// The `host:port` of an emulator, reached in plain HTTP without a token,
-  /// or null for Cloud Storage itself.
-  final String? emulator;
-}
+/// Buckets on Google Cloud Storage, on an emulator reached in plain HTTP
+/// without a token when [GcsAddress.emulator] is set.
+extension type GcsBucketUrl._(GcsAddress _address)
+    implements GcsAddress, BucketUrl {}
