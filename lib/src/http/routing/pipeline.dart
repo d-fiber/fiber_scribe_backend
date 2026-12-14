@@ -36,7 +36,7 @@ import 'package:scribe/src/http/runtime.dart';
 
 /// A function that answers the request of a [RequestContext].
 ///
-/// Every route of `routes/`, every [Router] and every [Cascade] is one, so
+/// Every route of `routes/`, every [Router] and every `Cascade` is one, so
 /// they compose freely.
 ///
 /// ```dart

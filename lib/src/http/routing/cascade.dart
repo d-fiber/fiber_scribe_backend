@@ -27,7 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-part of '../runtime.dart';
+import 'package:scribe/src/http/routing/pipeline.dart';
+import 'package:scribe/src/http/runtime.dart';
 
 /// A handler that tries several handlers in turn, and returns the first
 /// response that should not fall through to the next one.

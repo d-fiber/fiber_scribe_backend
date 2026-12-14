@@ -32,6 +32,7 @@ import 'dart:io';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:scribe/src/http/messages/method.dart';
+import 'package:scribe/src/http/routing/cascade.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/http/web_socket/route_socket.dart';

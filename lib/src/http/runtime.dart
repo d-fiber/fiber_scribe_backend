@@ -35,8 +35,10 @@
 /// with it (`engine/serve.dart`, `engine/engine_bridge.dart`,
 /// `engine/engine_serve.dart`) touches it. The parts share those private
 /// fields, which is why they form a single library: a router rewrites the
-/// path of a request, a cascade reads the status of a response, and
-/// neither is something a route should do.
+/// path of a request, the engine boundary fills a response, and neither is
+/// something a route should do. What reads only the public members of a
+/// request and a response, such as `routing/cascade.dart`, is a library of
+/// its own.
 library;
 
 import 'dart:async';
@@ -129,7 +131,6 @@ part 'messages/request_source.dart';
 part 'messages/response.dart';
 part 'messages/result.dart';
 part 'middleware/access_log.dart';
-part 'routing/cascade.dart';
 part 'routing/route.dart';
 part 'routing/route_pattern.dart';
 part 'routing/route_table.dart';

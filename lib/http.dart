@@ -64,11 +64,11 @@ export 'src/http/rate_limit/rate_decision.dart'
 export 'src/http/rate_limit/rate_limit.dart' show RateLimit;
 export 'src/http/rate_limit/rate_limiter.dart'
     show RateLimiter, RateLimiterPort, RateRefundPort;
+export 'src/http/routing/cascade.dart' show Cascade;
 export 'src/http/routing/pipeline.dart'
     show Handler, HandlerUse, Middleware, Pipeline;
 export 'src/http/runtime.dart'
     show
-        Cascade,
         Delete,
         Endpoint,
         Endpoints,
