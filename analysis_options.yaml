@@ -3,6 +3,7 @@ include: lib/lints.yaml
 analyzer:
   exclude:
     - build/**
+    - services/**
 
 linter:
   rules:

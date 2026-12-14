@@ -1,0 +1,12 @@
+name: fiber_scribe_services
+description: The services of a scribe project, classes marked @Service that scribe creates in the order their constructors give and that the code reads through the generated Services, with the doubles their tests use.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  fiber_observable: ^1.0.0
+  meta: ^1.19.0
+  test: ^1.32.0
