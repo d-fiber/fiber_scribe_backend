@@ -36,18 +36,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/sms_capability.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
 import 'package:scribe/src/capabilities/primitives/cron/cron_capability.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
 import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
-import 'package:scribe/src/capabilities/storage/database/database_capability.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/http/web_socket/upgrade.dart';
 import 'package:scribe/src/process/metrics/metrics.dart';
+import 'package:scribe/src/server/capabilities/server_capabilities.dart';
 
 /// Waits for SIGTERM or SIGINT, then shuts [server] down without cutting
 /// what is in flight, and completes once it is down.
@@ -154,11 +148,11 @@ Future<void> shutDown(
   await closeServices();
 }
 
-/// Closes the services of this isolate, in the order their last users
-/// need: the loop of the crons, the consumers of the queues once the jobs
-/// they run end, the mail, the SMS and the storage, which those jobs may
-/// still use,
-/// the clients that fetch the keys of Google and Apple for `auth`, then the
+/// Closes the services of this isolate, in the reverse order of
+/// [serverCapabilities], so each closes once its last users have: the loop
+/// of the crons, the consumers of the queues once the jobs they run end,
+/// then `auth`, whose clients fetch the keys of Google and Apple, the
+/// storage, the SMS and the mail, which those jobs may still use, then the
 /// database and Valkey, each only when it was open, and last the port of
 /// the metrics hub, which would otherwise keep the isolate alive.
 ///
@@ -170,13 +164,8 @@ Future<void> shutDown(
 /// ```
 @internal
 Future<void> closeServices() async {
-  await CronCapability.close();
-  await QueueCapability.close();
-  await SmtpCapability.close();
-  SmsCapability.close();
-  await BucketCapability.close();
-  AuthCapability.close();
-  await DatabaseCapability.close();
-  await Valkey.close();
+  for (final capability in serverCapabilities().reversed) {
+    await capability.close();
+  }
   Metrics.appended = null;
 }

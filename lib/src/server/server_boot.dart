@@ -32,25 +32,17 @@ import 'dart:math';
 
 import 'package:engine/engine.dart' as engine;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/sms_capability.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/allowed_domains.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_capability.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
 import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_settings.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_capability.dart';
 import 'package:scribe/src/capabilities/storage/database/database_capability.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
 import 'package:scribe/src/http/middleware/request_scope_middleware.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
 import 'package:scribe/src/http/routing/pipeline.dart';
 import 'package:scribe/src/http/runtime.dart';
 import 'package:scribe/src/process/config/environment.dart';
 import 'package:scribe/src/process/config/sealed_environment.dart';
 import 'package:scribe/src/process/logging/logger.dart';
 import 'package:scribe/src/process/metrics/metrics.dart';
+import 'package:scribe/src/server/capabilities/capability.dart';
+import 'package:scribe/src/server/capabilities/server_capabilities.dart';
 import 'package:scribe/src/server/engine_table.dart';
 import 'package:scribe/src/server/scribe_server.dart';
 import 'package:scribe/src/server/server_migrations.dart';
@@ -81,17 +73,18 @@ final class ServerBoot {
   final ScribeServer server;
 
   /// Opens every service of this isolate in the order
-  /// [ScribeServer.run] describes,
-  /// migrates the database, and starts the reactions, the consumers and the
-  /// crons, for a server of [isolates] isolates listening on [address] and
-  /// [port].
+  /// [ScribeServer.run] describes, migrates the database, and starts the
+  /// reactions, the consumers and the crons, for a server of [isolates]
+  /// isolates listening on [address] and [port].
   ///
   /// The log is configured first, in each isolate, since its level and
-  /// format are static state of the isolate. The pools to Postgres and
-  /// to Valkey are divided among the [isolates], so the process holds the
-  /// `pool` of `DATABASE_URL` and of `VALKEY_URL` whatever their number.
-  /// The crons keep their pauses and last runs in Postgres (`durable`),
-  /// which every server has, so they move with a dump of the database.
+  /// format are static state of the isolate. The capabilities then open in
+  /// the order of [serviceCapabilities], each when the project uses it; the
+  /// models are registered, the tables of what opened and the migrations of
+  /// the project are registered through [ServerMigrations], `init` runs,
+  /// then the [workerCapabilities] open on the queues and the crons the
+  /// project and the capabilities gathered. Once the database has migrated,
+  /// every capability that opened starts, in the same order.
   Future<void> open(
     Environment environment,
     InternetAddress address,
@@ -99,52 +92,34 @@ final class ServerBoot {
     required int isolates,
   }) async {
     Logger.configureFrom(environment);
-    await Valkey.open(
-      environment.get<String>('VALKEY_URL'),
-      certificateAuthority: environment.get<String?>('VALKEY_CA_CERT'),
-      sharedBy: isolates,
+    final opening = CapabilityOpening(
+      environment,
+      isolates: isolates,
+      queues: server.queues,
+      crons: server.crons,
     );
-    RateLimiter.open();
-    CacheCapability.open(prefix: Valkey.client.url.prefix);
-    await DatabaseCapability.open(
-      environment.get<String>('DATABASE_URL'),
-      certificateAuthority: environment.get<String?>('DATABASE_CA_CERT'),
-      encryptionKeys: environment.get<String?>('DATABASE_ENCRYPTION_KEYS'),
-      searchKey: environment.get<String?>('DATABASE_SEARCH_KEY'),
-      readUrl: environment.get<String?>('DATABASE_READ_URL'),
-      directUrl: environment.get<String?>('DATABASE_DIRECT_URL'),
-      sharedBy: isolates,
-    );
+    final opened = <Capability>[];
+    for (final capability in serviceCapabilities(roles: server.roles)) {
+      if (await capability.open(opening)) opened.add(capability);
+    }
     server.registerModels();
-    final mailOpen = _openMail(environment);
-    final smsOpen = _openSms(environment);
-    final bucketOpen = await _openBucket(environment);
-    final authOpen = _openAuth(environment);
-    final queuesOpen = mailOpen || smsOpen || server.queues.isNotEmpty;
-    final allCrons = [
-      ...server.crons,
-      if (authOpen) AuthCapability.sweep,
-      if (bucketOpen) BucketCapability.reconciliation,
-    ];
+    bool isOpen(String name) => opened.any((each) => each.name == name);
     ServerMigrations(
-      mail: mailOpen,
-      bucket: bucketOpen,
-      auth: authOpen,
+      mail: isOpen('mail'),
+      bucket: isOpen('bucket'),
+      auth: isOpen('auth'),
       app: server.registerMigrations,
-      queue: queuesOpen,
-      cron: allCrons.isNotEmpty,
+      queue: opening.queues.isNotEmpty,
+      cron: opening.crons.isNotEmpty,
     ).register();
     await server.init(address, port);
-    if (queuesOpen) {
-      await _openQueues(environment, mailOpen: mailOpen, smsOpen: smsOpen);
-    }
-    if (allCrons.isNotEmpty) {
-      CronCapability.open(crons: allCrons, durable: true);
+    for (final capability in workerCapabilities()) {
+      if (await capability.open(opening)) opened.add(capability);
     }
     await DatabaseCapability.migrate();
-    DatabaseCapability.start();
-    QueueCapability.start();
-    if (allCrons.isNotEmpty) CronCapability.start();
+    for (final capability in opened) {
+      capability.start();
+    }
   }
 
   /// Sets [Environment.current] to [ScribeServer.fileVariables] under the
@@ -161,91 +136,6 @@ final class ServerBoot {
     return Environment.current = Environment.withFile(
       server.fileVariables,
       sealed: sealed,
-    );
-  }
-
-  /// Opens the mail when `MAIL_URL` is set, sending as `MAIL_FROM`, and on
-  /// a staging server only to the domains of `MAIL_ALLOW`, and returns
-  /// whether it opened.
-  ///
-  /// A project without `MAIL_URL` sends no email and needs no `MAIL_FROM`.
-  bool _openMail(Environment environment) {
-    final url = environment.get<String?>('MAIL_URL');
-    if (url == null) return false;
-    final allow = environment.get<String?>('MAIL_ALLOW');
-    SmtpCapability.open(
-      url,
-      from: environment.get<String>('MAIL_FROM'),
-      allow: allow == null ? null : AllowedDomains.parse(allow),
-    );
-    return true;
-  }
-
-  /// Opens the SMS when `SMS_URL` is set, and on a staging server only to
-  /// the numbers that start with a prefix of `SMS_ALLOW`, and returns
-  /// whether it opened.
-  ///
-  /// A project without `SMS_URL` sends no SMS, and `auth` sends none of its
-  /// codes that way.
-  bool _openSms(Environment environment) {
-    final url = environment.get<String?>('SMS_URL');
-    if (url == null) return false;
-    final allow = [
-      for (final prefix in environment.get<List<String>>(
-        'SMS_ALLOW',
-        fallback: const [],
-      ))
-        if (prefix.trim().isNotEmpty) prefix.trim(),
-    ];
-    SmsCapability.open(url, allow: allow.isEmpty ? null : allow);
-    return true;
-  }
-
-  /// Opens the storage when `BUCKET_URL` is set, its public objects read
-  /// from `PUBLIC_BUCKET_URL` when given, and returns whether it opened,
-  /// so that its reconciliation joins the crons.
-  Future<bool> _openBucket(Environment environment) async {
-    final url = environment.get<String?>('BUCKET_URL');
-    if (url == null) return false;
-    await BucketCapability.open(
-      url,
-      publicUrl: environment.get<String?>('PUBLIC_BUCKET_URL'),
-    );
-    return true;
-  }
-
-  /// Opens `auth` with the [ScribeServer.roles] and the settings of
-  /// [environment] when the project declares a role, and returns whether it
-  /// opened.
-  ///
-  /// It runs after the mail, so that `AuthSettings.from` sees `MAIL_URL` and
-  /// asks for `PUBLIC_URL`, and before [ScribeServer.init], which may give the
-  /// callbacks of `AuthCapability`.
-  bool _openAuth(Environment environment) {
-    if (server.roles.isEmpty) return false;
-    AuthCapability.open(AuthSettings.from(environment), roles: server.roles);
-    return true;
-  }
-
-  /// Opens the queue of the mail when [mailOpen], the queue of the SMS
-  /// when [smsOpen], and [ScribeServer.queues], on the broker of `QUEUE_URL`.
-  ///
-  /// `QUEUE_URL` is required when the project has a queue, sends mail or
-  /// sends SMS, whose messages wait in a queue; [open] calls it only
-  /// then, so a server without any of them never reads `QUEUE_URL`, since
-  /// nothing would be consumed.
-  Future<void> _openQueues(
-    Environment environment, {
-    required bool mailOpen,
-    required bool smsOpen,
-  }) async {
-    await QueueCapability.open(
-      environment.get<String>('QUEUE_URL'),
-      queues: [
-        if (mailOpen) SmtpCapability.queue,
-        if (smsOpen) SmsCapability.queue,
-        ...server.queues,
-      ],
     );
   }
 
