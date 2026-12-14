@@ -116,7 +116,7 @@ final class EngineDispatch {
   /// A handler that throws answers 500, the failure logged and masked
   /// ([failedRequest]). A request no route matched, on an engine that
   /// answers those itself, and a handler that answers
-  /// [Router.routeNotFound], receive the engine's own 404. A path that
+  /// [RouteTable.routeNotFound], receive the engine's own 404. A path that
   /// holds a dot segment never reaches it: the engine answers it 400, so
   /// the path a [Request] reads, a [Uri] that would resolve the segment,
   /// is the one the engine routed.
@@ -131,7 +131,7 @@ final class EngineDispatch {
           : null;
       final request = Request._(_EngineSource(exchange));
       if (handler == null) {
-        await _answerOnEngine(exchange, Router.routeNotFound);
+        await _answerOnEngine(exchange, RouteTable.routeNotFound);
       } else if (await _answer(handler, request, exchange) case final response?) {
         await _answerOnEngine(exchange, response);
       }

@@ -98,7 +98,7 @@ import 'server_mode.dart';
 ///   Map<String, String> get fileVariables => {'VALKEY_URL': '...'};
 ///
 ///   @override
-///   Handler routes() => Router()..all('/', Endpoints([Welcome()]).call);
+///   Handler routes() => RouteTable([ScribeRoute('/', Endpoints([Welcome()]))]).call;
 /// }
 ///
 /// Future<void> main() => const App().run(const ProductionMode());

@@ -114,16 +114,13 @@ class Response with _MessageBody implements Result<Never> {
   /// A response of [statusCode] with [body] and [headers], completed with
   /// what the body tells of itself ([_framed]).
   ///
-  /// [_routeNotFound] marks [Router.routeNotFound] and its copies. Throws an
-  /// [ArgumentError] for a status under 100.
+  /// Throws an [ArgumentError] for a status under 100.
   Response._(
     this.statusCode,
     _Body body,
-    Map<String, List<String>>? headers, {
-    bool routeNotFound = false,
-  }) : _body = body,
-       _headers = _framed(headers, body),
-       _routeNotFound = routeNotFound {
+    Map<String, List<String>>? headers,
+  ) : _body = body,
+      _headers = _framed(headers, body) {
     if (statusCode < 100) {
       throw ArgumentError('Invalid status code: $statusCode.');
     }
@@ -168,10 +165,6 @@ class Response with _MessageBody implements Result<Never> {
   /// knows it.
   final _Headers _headers;
 
-  /// Whether this response is [Router.routeNotFound] or a copy of it, which
-  /// an enclosing router answers by trying its next route.
-  final bool _routeNotFound;
-
   /// The text [body] read and keeps, null before the first read; a copy
   /// with the same body keeps it too.
   Completer<String>? _keptText;
@@ -187,10 +180,6 @@ class Response with _MessageBody implements Result<Never> {
 
   @override
   void _keepBody(Completer<String> body) => _keptText = body;
-
-  /// Whether this response is [Router.routeNotFound] or a copy of it, which
-  /// an enclosing router answers by trying its next route.
-  bool get _isRouteNotFound => _routeNotFound;
 
   /// The status code of this response.
   final int statusCode;
@@ -216,7 +205,6 @@ class Response with _MessageBody implements Result<Never> {
       statusCode,
       body == null ? _body : _Body(body),
       _changedHeaders(_headers, headers),
-      routeNotFound: _routeNotFound,
     );
     if (body == null) copy._keptText = _keptText;
     return copy;
@@ -228,7 +216,6 @@ class Response with _MessageBody implements Result<Never> {
     statusCode,
     _Body.unannounced(),
     _headers,
-    routeNotFound: _routeNotFound,
   );
 
   /// Whether [headers] set a content type, whatever the case of its name.
@@ -240,19 +227,17 @@ class Response with _MessageBody implements Result<Never> {
 }
 
 /// A response that one instance answers many requests with, such as
-/// [Router.routeNotFound].
+/// [RouteTable.routeNotFound].
 ///
 /// A body can be read once, so a response kept in a static field gives
 /// each reader a fresh body built from [_textBytes] instead of the one the
 /// first reader drained; its status and headers are the ones built once.
 final class _FixedResponse extends Response {
   /// A response with [statusCode] and the text [message] as its body, of
-  /// [contentType] when given, marked as [Router.routeNotFound] when
-  /// [routeNotFound] is true.
+  /// [contentType] when given.
   _FixedResponse(
     int statusCode,
     String message, {
-    required super.routeNotFound,
     String? contentType,
   }) : _text = message,
        _textBytes = utf8.encode(message),
@@ -267,8 +252,7 @@ final class _FixedResponse extends Response {
        );
 
   /// The refusal of [statusCode] in the JSON the engine answers its own
-  /// refusals with, `{"error":{"kind":"<kind>","message":"<message>"}}`,
-  /// marked as [Router.routeNotFound] when [routeNotFound] is true.
+  /// refusals with, `{"error":{"kind":"<kind>","message":"<message>"}}`.
   ///
   /// A path no route serves gets the 404 of the engine when the engine
   /// routes it, and this one when a handler of scribe answers it, so the
@@ -277,16 +261,14 @@ final class _FixedResponse extends Response {
   _FixedResponse.refusal(
     int statusCode,
     String kind,
-    String message, {
-    bool routeNotFound = false,
-  }) : this(
-         statusCode,
-         jsonEncode({
-           'error': {'kind': kind, 'message': message},
-         }),
-         contentType: ContentType.json.value,
-         routeNotFound: routeNotFound,
-       );
+    String message,
+  ) : this(
+        statusCode,
+        jsonEncode({
+          'error': {'kind': kind, 'message': message},
+        }),
+        contentType: ContentType.json.value,
+      );
 
   /// The text this response always carries.
   final String _text;

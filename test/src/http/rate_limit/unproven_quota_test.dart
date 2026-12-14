@@ -61,14 +61,17 @@ final class _Me extends Get<void> {
 }
 
 Handler _serving() {
-  final router = Router()
-    ..all('/job', Endpoints([_Job()]).call)
-    ..all('/open', Endpoints([_Open()]).call);
+  final router = RouteTable([
+    ScribeRoute('/job', Endpoints([_Job()])),
+    ScribeRoute('/open', Endpoints([_Open()])),
+  ]);
   return const Pipeline().addMiddleware(requestScope()).addHandler(router.call);
 }
 
 Handler _guarded() {
-  final router = Router()..all('/me', Endpoints([_Me()]).call);
+  final router = RouteTable([
+    ScribeRoute('/me', Endpoints([_Me()])),
+  ]);
   return const Pipeline()
       .addMiddleware(requestScope())
       .addMiddleware(
@@ -81,7 +84,9 @@ Handler _guarded() {
 }
 
 Handler _basicGuarded(Future<void> held, void Function() checked) {
-  final router = Router()..all('/me', Endpoints([_Me()]).call);
+  final router = RouteTable([
+    ScribeRoute('/me', Endpoints([_Me()])),
+  ]);
   return const Pipeline()
       .addMiddleware(requestScope())
       .addMiddleware(
@@ -227,7 +232,9 @@ void main() {
 
   test('never charges an authenticated route reached without an account '
       'or any credentials', () async {
-    final router = Router()..all('/me', Endpoints([_Me()]).call);
+    final router = RouteTable([
+      ScribeRoute('/me', Endpoints([_Me()])),
+    ]);
     final handler = const Pipeline().addMiddleware(requestScope()).addHandler(router.call);
 
     final statuses = await _statuses(handler, 'GET', '/me', 25);

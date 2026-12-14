@@ -43,6 +43,23 @@ const methodNotAllowedBody =
     '{"error":{"kind":"methodNotAllowed",'
     '"message":"This route does not answer this method."}}';
 
+/// A handler that hands a request whose path is one of [routes] to its
+/// handler, and answers [RouteTable.routeNotFound] to any other.
+///
+/// A [RouteTable] serves the classes of `routes/`; a test that answers with
+/// a bare [Handler] on a fixed path, a socket or a framing probe, serves it
+/// with this.
+///
+/// ```dart
+/// final handler = routesByPath({'/raw': (context) => Response(body: 'raw')});
+/// ```
+Handler routesByPath(Map<String, Handler> routes) {
+  return (context) {
+    final handler = routes[context.request.uri.path];
+    return handler == null ? RouteTable.routeNotFound : handler(context);
+  };
+}
+
 /// What a client received from a server started by [send].
 final class Reply {
   /// The reply with [status], [headers] and [body], and the [cookies] its

@@ -68,10 +68,11 @@ final class _ServiceOnly extends Get<void> {
 }
 
 Handler _serving({Caller? signedIn}) {
-  final router = Router()
-    ..all('/facts/<id>', Endpoints([_Facts()]).call)
-    ..all('/admin', Endpoints([_AdminOnly()]).call)
-    ..all('/service', Endpoints([_ServiceOnly()]).call);
+  final router = RouteTable([
+    ScribeRoute('/facts/<id>', Endpoints([_Facts()])),
+    ScribeRoute('/admin', Endpoints([_AdminOnly()])),
+    ScribeRoute('/service', Endpoints([_ServiceOnly()])),
+  ]);
   return const Pipeline()
       .addMiddleware(requestScope())
       .addMiddleware(
@@ -119,8 +120,9 @@ void main() {
     test(
       'gives the path parameters as they were sent, percent-encoded',
       () async {
-        final folder = Router()..all('/files/<name>', Endpoints([_Params()]).call);
-        final app = Router()..mount('/users/<user>', folder.call);
+        final app = RouteTable([
+          ScribeRoute('/users/<user>/files/<name>', Endpoints([_Params()]), folder: '/users/<user>'),
+        ]);
 
         final reply = await send(
           app.call,
@@ -164,7 +166,9 @@ void main() {
     });
 
     test('has no request id outside a scope', () async {
-      final router = Router()..all('/facts/<id>', Endpoints([_Facts()]).call);
+      final router = RouteTable([
+        ScribeRoute('/facts/<id>', Endpoints([_Facts()])),
+      ]);
 
       expect((await send(router.call, 'GET', '/facts/7')).status, 500);
     });

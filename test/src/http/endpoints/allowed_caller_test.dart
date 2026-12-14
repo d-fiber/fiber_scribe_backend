@@ -61,7 +61,9 @@ final class _Job extends Service<Map<String, Object?>> {
 }
 
 Future<Reply> _job(String method, {String? secret}) {
-  final router = Router()..all('/job', Endpoints([_Job()]).call);
+  final router = RouteTable([
+    ScribeRoute('/job', Endpoints([_Job()])),
+  ]);
   return send(
     const Pipeline().addMiddleware(requestScope()).addHandler(router.call),
     method,
@@ -74,7 +76,9 @@ Future<Reply> _job(String method, {String? secret}) {
 const _account = AuthenticatedCaller(id: 'ana', role: 'member');
 
 Handler _serving(AllowedCaller caller, {bool signedIn = false}) {
-  final router = Router()..all('/who', Endpoints([_Who(caller)]).call);
+  final router = RouteTable([
+    ScribeRoute('/who', Endpoints([_Who(caller)])),
+  ]);
   return const Pipeline()
       .addMiddleware(requestScope())
       .addMiddleware(

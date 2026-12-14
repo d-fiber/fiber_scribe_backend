@@ -36,8 +36,8 @@ import '../runtime.dart';
 
 /// A function that answers the request of a [RequestContext].
 ///
-/// Every route of `routes/`, every [Router] and every `Cascade` is one, so
-/// they compose freely.
+/// Every route of `routes/` and every [RouteTable] is one, so they compose
+/// freely.
 ///
 /// ```dart
 /// Handler hello = (context) => Response(body: 'hello');

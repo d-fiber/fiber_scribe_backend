@@ -64,7 +64,9 @@ final class _Open extends Get<void> {
 }
 
 Handler _serving(Endpoint<Object?> endpoint, {String? account}) {
-  final router = Router()..all('/r', Endpoints([endpoint]).call);
+  final router = RouteTable([
+    ScribeRoute('/r', Endpoints([endpoint])),
+  ]);
   return const Pipeline()
       .addMiddleware(requestScope())
       .addMiddleware(
@@ -101,9 +103,10 @@ void main() {
 
   test('counts two routes of the same class name apart', () async {
     final limiter = RateLimiter.useMemory();
-    final router = Router()
-      ..all('/first', Endpoints([first.Live()]).call)
-      ..all('/second', Endpoints([second.Live()]).call);
+    final router = RouteTable([
+      ScribeRoute('/first', Endpoints([first.Live()])),
+      ScribeRoute('/second', Endpoints([second.Live()])),
+    ]);
     final handler = const Pipeline().addMiddleware(requestScope()).addHandler(router.call);
 
     await send(handler, 'GET', '/first');

@@ -83,7 +83,7 @@ const readyPath = '$healthPath/ready';
 ///
 /// The probes answer outside the scope of a request and outside every
 /// middleware, so no authentication refuses them and no access log writes
-/// them; the paths are compared as [Router] compares them.
+/// them; the paths are compared as a [RouteTable] compares them.
 ///
 /// ```dart
 /// final handler = withHealth(routes);

@@ -29,6 +29,7 @@
 
 import 'package:engine/engine.dart' as engine;
 import 'package:meta/meta.dart';
+
 import '../http/alchemy/alchemy.dart';
 import '../http/health/health.dart';
 import '../http/messages/method.dart';
@@ -76,7 +77,7 @@ final class EngineTable {
     int? alchemyApi,
     String? alchemySite,
   }) {
-    Response notFound(RequestContext context) => Router.routeNotFound;
+    Response notFound(RequestContext context) => RouteTable.routeNotFound;
     final health = withHealth(notFound);
     final alchemy = development ? withAlchemy(notFound, api: alchemyApi, site: alchemySite) : notFound;
     final reserved = <(engine.EngineRoute, Handler)>[

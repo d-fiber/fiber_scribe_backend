@@ -129,10 +129,7 @@ part 'messages/request_source.dart';
 part 'messages/response.dart';
 part 'messages/result.dart';
 part 'middleware/access_log.dart';
-part 'routing/route.dart';
-part 'routing/route_pattern.dart';
 part 'routing/route_table.dart';
-part 'routing/router.dart';
 
 /// The parameters of a request no router matched, shared so reading them
 /// allocates nothing.

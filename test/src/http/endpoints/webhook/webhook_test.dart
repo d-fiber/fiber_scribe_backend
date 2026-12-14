@@ -116,7 +116,9 @@ Future<Reply> _deliver(
   String body, {
   String? delivery,
 }) {
-  final router = Router()..all('/hooks', Endpoints([route]).call);
+  final router = RouteTable([
+    ScribeRoute('/hooks', Endpoints([route])),
+  ]);
   return send(
     router.call,
     'POST',
@@ -210,7 +212,9 @@ final class _ShutsValkey extends Webhook<Map<String, Object?>> {
 }
 
 Handler _serving() {
-  final router = Router()..all('/hooks', Endpoints([_Events()]).call);
+  final router = RouteTable([
+    ScribeRoute('/hooks', Endpoints([_Events()])),
+  ]);
   return const Pipeline().addMiddleware(requestScope()).addHandler(router.call);
 }
 
@@ -487,7 +491,9 @@ void main() {
 
     test('handles every delivery that carries no identifier', () async {
       final route = _Events();
-      final router = Router()..all('/hooks', Endpoints([route]).call);
+      final router = RouteTable([
+        ScribeRoute('/hooks', Endpoints([route])),
+      ]);
       for (var i = 0; i < 2; i++) {
         final reply = await send(
           router.call,
@@ -508,7 +514,9 @@ void main() {
       final signature = base64.encode(
         Hmac(sha256, key).convert(utf8.encode('$delivery.$now.{}')).bytes,
       );
-      final router = Router()..all('/hooks', Endpoints([route]).call);
+      final router = RouteTable([
+        ScribeRoute('/hooks', Endpoints([route])),
+      ]);
       Future<Reply> deliver() => send(
         router.call,
         'POST',

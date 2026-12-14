@@ -238,12 +238,12 @@ This can happen if $R was not provided to the request context:
     return value;
   }
 
-  /// The path parameters every [Router.mount] above this handler captured,
-  /// by name, empty when no mount captured any.
+  /// The path parameters the folder of the route captured, by name, empty
+  /// when it captured none.
   ///
-  /// A route inside a mounted router sees only the parameters of its own
-  /// path in [Request.params]; the ones of the mount prefix, such as
-  /// `user` in `/users/<user>`, are here. The map cannot be modified.
+  /// A route below a folder sees only the parameters of its own part of
+  /// the path in [Request.params]; the ones of the folder, such as `user`
+  /// in `/users/<user>`, are here. The map cannot be modified.
   Map<String, String> get mountedParams {
     final params = _state.mountedParams;
     return params.isEmpty ? _emptyParams : UnmodifiableMapView(params);

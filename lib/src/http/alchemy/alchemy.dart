@@ -31,8 +31,8 @@ import 'dart:io';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
+
 import '../messages/method.dart';
-import '../routing/cascade.dart';
 import '../routing/pipeline.dart';
 import '../runtime.dart';
 import '../web_socket/route_socket.dart';
@@ -103,14 +103,19 @@ const alchemyPath = '/_alchemy';
 /// ```
 Handler withAlchemy(Handler project, {int? api, String? site}) {
   if (site == null || !Directory(site).existsSync()) return project;
-  final router = Router()
-    ..mount(
-      '$alchemyPath/api',
-      (RequestContext context) =>
-          _isUpgrade(context.request) ? _relaySocket(context, api) : _forward(context.request, api),
-    )
-    ..mount(alchemyPath, _siteFiles(site));
-  final withSite = Cascade().add(router.call).add(project).handler;
+  final toApi = mountedAt(
+    '$alchemyPath/api',
+    (context) => _isUpgrade(context.request) ? _relaySocket(context, api) : _forward(context.request, api),
+  );
+  final toSite = mountedAt(alchemyPath, _siteFiles(site));
+  Future<Response> withSite(RequestContext context) async {
+    for (final handler in [toApi, toSite]) {
+      final response = await handler(context);
+      if (!_fallsThrough(response)) return response;
+    }
+    return project(context);
+  }
+
   return (context) => _fromThisMachine(context.request) ? withSite(context) : project(context);
 }
 
@@ -316,3 +321,7 @@ Future<Response> _forward(Request request, int? port) async {
     client.close();
   }
 }
+
+/// Whether [response] leaves the request to the next handler: a 404 or a
+/// 405, which alchemy answers for a path or a method it does not serve.
+bool _fallsThrough(Response response) => response.statusCode == 404 || response.statusCode == 405;

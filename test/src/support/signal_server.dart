@@ -51,11 +51,13 @@ final _raw = webSocketHandler((socket) {
 
 Future<void> main() async {
   RealtimeBus.current = RealtimeBus.memory();
-  final router = Router()
-    ..all('/slow', Endpoints([_Slow()]).call)
-    ..all('/live', Endpoints([_Live()]).call)
-    ..all('/raw', _raw);
-  final server = await serve(router.call, InternetAddress.loopbackIPv4, 0);
+  final table = RouteTable([
+    ScribeRoute('/slow', Endpoints([_Slow()])),
+    ScribeRoute('/live', Endpoints([_Live()])),
+  ]);
+  Future<Response> handler(RequestContext context) async =>
+      context.request.uri.path == '/raw' ? _raw(context) : table.call(context);
+  final server = await serve(handler, InternetAddress.loopbackIPv4, 0);
   stdout.writeln('port ${server.port}');
   await closeOnSignal(server);
   exit(0);

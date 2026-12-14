@@ -96,11 +96,10 @@ final class _Server {
   _Server._(this._server, this._client);
 
   static Future<_Server> start(Map<String, Endpoints> routes) async {
-    final router = Router();
-    for (final MapEntry(key: path, value: endpoints) in routes.entries) {
-      router.all(path, endpoints.call);
-    }
-    final server = await serve(router.call, InternetAddress.loopbackIPv4, 0);
+    final table = RouteTable([
+      for (final MapEntry(key: path, value: endpoints) in routes.entries) ScribeRoute(path, endpoints),
+    ]);
+    final server = await serve(table.call, InternetAddress.loopbackIPv4, 0);
     return _Server._(server, HttpClient());
   }
 

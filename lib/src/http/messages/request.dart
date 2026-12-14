@@ -159,7 +159,7 @@ class Request with _MessageBody {
        );
 
   /// A request read from [_source], whose route captured [_params], and
-  /// which every [Router.mount] above it moved to [_handlerPath].
+  /// which the folder of its [ScribeRoute] moved to [_handlerPath].
   Request._(this._source, [this._params = const {}, this._handlerPath]);
 
   /// The parameters the innermost route captured, by name.
@@ -317,7 +317,7 @@ class Request with _MessageBody {
     );
   }
 
-  /// The path a [Router] matches its routes against: the path of [url]
+  /// The path a [RouteTable] matches its routes against: the path of [url]
   /// after a slash, read from the requested path without building [url].
   ///
   /// The handler path of a request ends with a slash unless it is the
@@ -393,8 +393,8 @@ class Request with _MessageBody {
   /// The method of this request.
   ///
   /// Throws when the client sent a method outside [HttpMethod], such as
-  /// `TRACE`; a [Router] answers those with 405 before any route reads
-  /// this.
+  /// `TRACE`; a [RouteTable] answers those with 405 before any route
+  /// reads this.
   HttpMethod get method {
     return _supportedMethod ?? (throw _UnsupportedHttpMethod(_source.method));
   }
@@ -407,8 +407,8 @@ class Request with _MessageBody {
   /// The method of this request, or null when it is outside [HttpMethod].
   HttpMethod? get _supportedMethod => HttpMethod.tryParse(_source.method);
 
-  /// The path parameters the innermost [Router] captured, by name, empty
-  /// when it captured none.
+  /// The path parameters the pattern of the route captured below its
+  /// folder, by name, empty when it captured none.
   ///
   /// The values are as they appear in the path, still percent-encoded. The
   /// map cannot be modified.

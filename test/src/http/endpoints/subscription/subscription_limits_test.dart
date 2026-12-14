@@ -89,14 +89,15 @@ final class _Followed extends Subscription {
 }
 
 Future<HttpServer> _serve() {
-  final router = Router()
-    ..all('/echo', Endpoints([_Echo()]).call)
-    ..all('/listed', Endpoints([_Listed()]).call)
-    ..all('/anywhere', Endpoints([_Anywhere()]).call)
-    ..all('/hasty', Endpoints([_Hasty()]).call)
-    ..all('/few', Endpoints([_Few()]).call)
-    ..all('/brief', Endpoints([_Brief()]).call)
-    ..all('/followed', Endpoints([_Followed()]).call);
+  final router = RouteTable([
+    ScribeRoute('/echo', Endpoints([_Echo()])),
+    ScribeRoute('/listed', Endpoints([_Listed()])),
+    ScribeRoute('/anywhere', Endpoints([_Anywhere()])),
+    ScribeRoute('/hasty', Endpoints([_Hasty()])),
+    ScribeRoute('/few', Endpoints([_Few()])),
+    ScribeRoute('/brief', Endpoints([_Brief()])),
+    ScribeRoute('/followed', Endpoints([_Followed()])),
+  ]);
   return serve(
     const Pipeline()
         .addMiddleware(requestScope())

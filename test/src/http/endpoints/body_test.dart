@@ -227,15 +227,16 @@ void main() {
       'BODY_HOOK_SECRET': 'hook-key',
       'BODY_STANDARD_SECRET': 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw',
     });
-    final router = Router()
-      ..all('/echo', Endpoints([_Echo()]).call)
-      ..all('/roomy', Endpoints([_Roomy()]).call)
-      ..all('/hook', Endpoints([_Hook()]).call)
-      ..all('/standard', Endpoints([_Standard()]).call)
-      ..all('/own-hook', Endpoints([_OwnHook()]).call)
-      ..all('/reads-text', Endpoints([_ReadsText()]).call)
-      ..all('/reads-bytes', Endpoints([_ReadsBytes()]).call)
-      ..all('/reads-form', Endpoints([_ReadsForm()]).call);
+    final router = RouteTable([
+      ScribeRoute('/echo', Endpoints([_Echo()])),
+      ScribeRoute('/roomy', Endpoints([_Roomy()])),
+      ScribeRoute('/hook', Endpoints([_Hook()])),
+      ScribeRoute('/standard', Endpoints([_Standard()])),
+      ScribeRoute('/own-hook', Endpoints([_OwnHook()])),
+      ScribeRoute('/reads-text', Endpoints([_ReadsText()])),
+      ScribeRoute('/reads-bytes', Endpoints([_ReadsBytes()])),
+      ScribeRoute('/reads-form', Endpoints([_ReadsForm()])),
+    ]);
     _server = await serve(router.call, InternetAddress.loopbackIPv4, 0);
   });
 
@@ -401,9 +402,10 @@ void main() {
     setUpAll(() async {
       defaultTimeout = Request.defaultBodyTimeout;
       Request.defaultBodyTimeout = const Duration(milliseconds: 300);
-      final router = Router()
-        ..all('/slow', Endpoints([_Slow()]).call)
-        ..all('/ignores', Endpoints([_Ignores()]).call);
+      final router = RouteTable([
+        ScribeRoute('/slow', Endpoints([_Slow()])),
+        ScribeRoute('/ignores', Endpoints([_Ignores()])),
+      ]);
       server = await serve(
         const Pipeline()
             .addMiddleware(requestScope())

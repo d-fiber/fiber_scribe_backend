@@ -47,6 +47,12 @@ final class _Echo extends Get<void> {
 
 Endpoints _echo(String name) => Endpoints([_Echo(name)]);
 
+final class _Posted extends Post<void> {
+  @override
+  Future<Result<String>> call(RequestContext<void> context) async =>
+      Ok('${context.request.params['id']} ${await context.request.body()}');
+}
+
 Middleware _counting(List<String> calls, String name) {
   return (handler) => (context) {
     calls.add(name);
@@ -175,13 +181,16 @@ void main() {
       expect((await send(table.call, 'TRACE', '/')).status, 405);
     });
 
-    test('lets an enclosing router go on when it finds nothing', () async {
+    test('lets an enclosing handler go on when it finds nothing', () async {
       final table = RouteTable([ScribeRoute('/a', _echo('a'))]);
-      final router = Router()
-        ..mount('/', table.call)
-        ..get('/b', (RequestContext context) => Response(body: 'b'));
+      Future<Response> handler(RequestContext context) async {
+        final response = await table.call(context);
+        return identical(response, RouteTable.routeNotFound) ? Response(body: 'b') : response;
+      }
 
-      expect((await send(router.call, 'GET', '/b')).body, 'b');
+      final reply = await send(handler, 'GET', '/b');
+
+      expect(reply.body, 'b');
     });
 
     test('refuses two routes with the same pattern', () {
@@ -256,6 +265,75 @@ void main() {
         () => ScribeRoute('/users2/<id>', _echo('x'), folder: '/users'),
         throwsArgumentError,
       );
+    });
+  });
+  group('RouteTable, in place of the hand-written router', () {
+    test('answers HEAD for a GET route with its headers and no body', () async {
+      final table = RouteTable([ScribeRoute('/hello', _echo('hello'))]);
+
+      final reply = await send(table.call, 'HEAD', '/hello');
+
+      expect(reply.status, 200);
+      expect(reply.body, isEmpty);
+    });
+
+    test('takes one whole segment for a parameter, all the rest for a free one', () async {
+      final table = RouteTable([
+        ScribeRoute('/hello/<name>', _echo('hello')),
+        ScribeRoute('/files/<rest|.*>', _echo('files')),
+      ]);
+
+      final whole = await send(table.call, 'GET', '/hello/ada');
+      final statuses = [
+        for (final path in ['/hello/', '/hello/a/b', '/hello']) (await send(table.call, 'GET', path)).status,
+      ];
+      final empty = await send(table.call, 'GET', '/files/');
+      final rest = await send(table.call, 'GET', '/files/a/b');
+
+      expect(whole.body, contains('params={name: ada}'));
+      expect(statuses, [404, 404, 404]);
+      expect(empty.body, contains('params={rest: }'));
+      expect(rest.body, contains('params={rest: a/b}'));
+    });
+
+    test('matches the literal text of a route exactly', () async {
+      final table = RouteTable([
+        ScribeRoute('/a.b/<id>', _echo('dotted')),
+        ScribeRoute('/users', _echo('users')),
+      ]);
+
+      final dotted = await send(table.call, 'GET', '/a.b/7');
+      final statuses = [
+        for (final path in ['/aXb/7', '/users/', '/usersx']) (await send(table.call, 'GET', path)).status,
+      ];
+
+      expect(dotted.body, startsWith('dotted '));
+      expect(statuses, [404, 404, 404]);
+    });
+
+    test('gives the url after the folder, its query included', () async {
+      final table = RouteTable([
+        ScribeRoute('/users/<user>/groups/<group>', _echo('group'), folder: '/users/<user>/groups'),
+      ]);
+
+      final reply = await send(table.call, 'GET', '/users/ada/groups/a?b=c');
+
+      expect(reply.body, contains('url=a?b=c'));
+      expect(reply.body, contains('mounted={user: ada}'));
+    });
+
+    test('keeps a body read above for a route below a folder', () async {
+      final table = RouteTable([
+        ScribeRoute('/items/<id>', Endpoints([_Posted()]), folder: '/items'),
+      ]);
+      Handler readFirst(Handler handler) => (context) async {
+        await context.request.body();
+        return handler(context);
+      };
+
+      final reply = await send(table.call.use(readFirst), 'POST', '/items/7', body: 'sent');
+
+      expect(reply.body, '7 sent');
     });
   });
 }

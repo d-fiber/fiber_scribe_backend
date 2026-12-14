@@ -82,7 +82,7 @@ List<ScribeRoute> _buildRoutes() {
 
 void main() {
   group('the shape of the server scribe generates', () {
-    final handler = Cascade().add((context) => Response(statusCode: 404)).add(RouteTable(_buildRoutes()).call).handler;
+    final handler = RouteTable(_buildRoutes()).call;
 
     test('answers the routes of the root directory', () async {
       final index = await send(handler, 'GET', '/');

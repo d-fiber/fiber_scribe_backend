@@ -42,8 +42,8 @@
 /// `Response`. A `_middleware.dart` file wraps every route of
 /// its folder with a `Middleware`, which can hand values down with
 /// `provider`. `scribe dev` and `scribe build` generate the server that puts
-/// them together with `Router`, `Pipeline` and `Cascade`, and starts it
-/// with `serve`. `basicAuthentication`, `bearerAuthentication` and
+/// them together as `ScribeRoute`s of a `RouteTable`, each wrapped in the
+/// `Pipeline` of its folders, and starts it. `basicAuthentication`, `bearerAuthentication` and
 /// `cookieAuthentication` are middleware that answer 401 to a request
 /// without valid credentials and provide the user to the routes below.
 /// `webSocketHandler` upgrades a request to a WebSocket and hands the

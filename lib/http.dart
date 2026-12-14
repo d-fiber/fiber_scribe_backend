@@ -57,7 +57,6 @@ export 'src/http/rate_limit/rate_bucket.dart' show RateBucket;
 export 'src/http/rate_limit/rate_decision.dart' show Allowed, Limited, RateDecision;
 export 'src/http/rate_limit/rate_limit.dart' show RateLimit;
 export 'src/http/rate_limit/rate_limiter.dart' show RateLimiter, RateLimiterPort, RateRefundPort;
-export 'src/http/routing/cascade.dart' show Cascade;
 export 'src/http/routing/pipeline.dart' show Handler, HandlerUse, Middleware, Pipeline;
 export 'src/http/runtime.dart'
     show
@@ -81,7 +80,6 @@ export 'src/http/runtime.dart'
         Response,
         Result,
         RouteTable,
-        Router,
         ScribeRoute,
         SendContext,
         Service,

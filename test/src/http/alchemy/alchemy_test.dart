@@ -264,7 +264,7 @@ void main() {
 
   group('the reserve of the development server', () {
     final handler = withAlchemy(
-      (context) => Router.routeNotFound,
+      (context) => RouteTable.routeNotFound,
       site: _site,
     );
 

@@ -106,21 +106,22 @@ void main() {
       expect((await send(wrapped, 'GET', '/')).body, 'first second');
     });
 
-    test('a provided value crosses a middleware and a cascade', () async {
+    test('a provided value crosses a middleware and a handler tried second', () async {
       Response handler(RequestContext context) {
         return Response(body: context.read<String>());
       }
 
-      final cascade = Cascade()
-          .add((context) => Response(statusCode: 404))
-          .add(
-            handler.use(
-              (inner) =>
-                  (context) => inner(context),
-            ),
-          )
-          .handler;
-      final wrapped = cascade.use(provider<String>((context) => 'kept'));
+      final inner = handler.use(
+        (inner) =>
+            (context) => inner(context),
+      );
+      final table = RouteTable(const []);
+      Future<Response> tryingTwo(RequestContext context) async {
+        final first = await table.call(context);
+        return first.statusCode == 404 ? inner(context) : first;
+      }
+
+      final wrapped = tryingTwo.use(provider<String>((context) => 'kept'));
 
       expect((await send(wrapped, 'GET', '/')).body, 'kept');
     });

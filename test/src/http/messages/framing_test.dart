@@ -33,6 +33,8 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
+import '../../support/serving.dart';
+
 final class _Hello extends Get<void> {
   @override
   Result<Map<String, Object?>> call(RequestContext<void> context) => const Ok({'message': 'hello world'});
@@ -84,21 +86,23 @@ Future<String> _headers(String method, String path) =>
 
 void main() {
   setUpAll(() async {
-    final router = Router()
-      ..all('/hello', Endpoints([_Hello()]).call)
-      ..all('/streamed', Endpoints([_Streamed()]).call)
-      ..all('/empty', Endpoints([_Empty()]).call)
-      ..all(
-        '/not-modified',
-        (context) => const Ok(null, status: 304).toResponse(),
-      )
-      ..get('/routed', (context) => Response(body: 'some text'))
-      ..get(
-        '/routed-stream',
-        (context) => Response.stream(body: Stream.value(utf8.encode('a'))),
-      );
+    final table = RouteTable([
+      ScribeRoute('/hello', Endpoints([_Hello()])),
+      ScribeRoute('/streamed', Endpoints([_Streamed()])),
+      ScribeRoute('/empty', Endpoints([_Empty()])),
+    ]);
+    final bare = routesByPath({
+      '/not-modified': (context) => const Ok(null, status: 304).toResponse(),
+      '/routed': (context) => Response(body: 'some text'),
+      '/routed-stream': (context) => Response.stream(body: Stream.value(utf8.encode('a'))),
+    });
+    Future<Response> handler(RequestContext context) async {
+      final response = await table.call(context);
+      return identical(response, RouteTable.routeNotFound) ? bare(context) : response;
+    }
+
     _server = await serve(
-      router.call.use(_framingOf),
+      handler.use(_framingOf),
       InternetAddress.loopbackIPv4,
       0,
     );

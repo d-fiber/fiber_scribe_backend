@@ -158,9 +158,9 @@ final class ScribeRoute {
 /// A route without parameters is found by its path at once, before any
 /// other; the routes with parameters are then tried in the order of the
 /// list, so the list puts the more specific first, as `scribe` writes it.
-/// A request no route matches gets [Router.routeNotFound], which lets an
-/// enclosing router try its next route, and one whose method scribe does
-/// not know gets [Router.methodNotAllowed].
+/// A request no route matches gets [routeNotFound], which lets an
+/// enclosing handler try its next choice, and one whose method scribe does
+/// not know gets [methodNotAllowed].
 ///
 /// ```dart
 /// final routes = RouteTable([
@@ -178,6 +178,22 @@ final class RouteTable {
     : _routes = List.unmodifiable(routes),
       _paths = RoutePaths([for (final route in routes) route.pattern]);
 
+  /// The 404 of a path no route matches, `{"error":{"kind":"missing",...}}`
+  /// as the engine writes it; the server answers a handler that returns
+  /// this very response with the engine's own 404.
+  static final Response routeNotFound = _FixedResponse.refusal(
+    HttpStatus.notFound,
+    'missing',
+    'Route not found.',
+  );
+
+  /// The 405 of a method scribe does not route, as the engine writes it.
+  static final Response methodNotAllowed = _FixedResponse.refusal(
+    HttpStatus.methodNotAllowed,
+    'methodNotAllowed',
+    'This route does not answer this method.',
+  );
+
   /// The routes, in the order they are tried.
   final List<ScribeRoute> _routes;
 
@@ -189,13 +205,13 @@ final class RouteTable {
   Future<Response> call(RequestContext context) async {
     final request = context.request;
     if (request._supportedMethod == null) {
-      return _routes.isEmpty ? Router.routeNotFound : Router.methodNotAllowed;
+      return _routes.isEmpty ? routeNotFound : methodNotAllowed;
     }
     final path = request._routingPath;
     if (_paths.find(path) case (:final rank, :final values)) {
       return _routes[rank]._answer(context, values, path);
     }
-    return Router.routeNotFound;
+    return routeNotFound;
   }
 
   /// The length of the first [segments] segments of [path], its leading
@@ -210,4 +226,31 @@ final class RouteTable {
     }
     return end;
   }
+}
+
+/// [handler] for a request at [prefix] or below it, the prefix moved out of
+/// its [Request.url]; [RouteTable.routeNotFound] for any other request.
+///
+/// The pages a server serves beside the project, such as those of
+/// alchemy, sit under a prefix of their own and read the path below it,
+/// which is what a folder of a [ScribeRoute] gives a route.
+///
+/// ```dart
+/// final site = mountedAt('/_alchemy', files);
+/// // GET /_alchemy/index.html reaches files with the url index.html
+/// ```
+@internal
+Handler mountedAt(String prefix, Handler handler) {
+  return (context) {
+    final request = context.request;
+    final path = request._routingPath;
+    if (path != prefix && !path.startsWith('$prefix/')) return RouteTable.routeNotFound;
+    final rest = path.length == prefix.length ? '' : path.substring(prefix.length + 1);
+    return handler(
+      RequestContext._sharing(
+        request._mountedAt(request.uri.path.length - rest.length, const {}),
+        context._state,
+      ),
+    );
+  };
 }

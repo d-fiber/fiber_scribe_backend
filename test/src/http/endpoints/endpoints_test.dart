@@ -150,19 +150,23 @@ final class _Letters extends Pagination<String> {
 }
 
 Handler _letters() {
-  final router = Router()..all('/letters', Endpoints([_Letters()]).call);
+  final router = RouteTable([
+    ScribeRoute('/letters', Endpoints([_Letters()])),
+  ]);
   return router.call;
 }
 
 Future<Reply> _post<T>(String body) {
-  final router = Router()..all('/body', Endpoints([_Body<T>()]).call);
+  final router = RouteTable([
+    ScribeRoute('/body', Endpoints([_Body<T>()])),
+  ]);
   return send(router.call, 'POST', '/body', body: body);
 }
 
 Object? _got(Reply reply) => (jsonDecode(reply.body) as Map)['got'];
 
 Handler _todos(List<Endpoint<Object?>> endpoints) {
-  final router = Router()..all('/todos/<id>', Endpoints(endpoints).call);
+  final router = RouteTable([ScribeRoute('/todos/<id>', Endpoints(endpoints))]);
   return router.call;
 }
 
@@ -260,7 +264,9 @@ void main() {
     });
 
     test('gives a mounted file the parameters of its folder', () {
-      final router = Router()..mount('/users/<user>', Endpoints([_Rest()]).call);
+      final router = RouteTable([
+        ScribeRoute('/users/<user>', Endpoints([_Rest()]), folder: '/users/<user>'),
+      ]);
 
       expect(
         send(router.call, 'GET', '/users/ana'),
@@ -373,7 +379,9 @@ void main() {
     });
 
     test('read by request.json() is held to the same bounds', () async {
-      final router = Router()..all('/json', Endpoints([_ReadsJson()]).call);
+      final router = RouteTable([
+        ScribeRoute('/json', Endpoints([_ReadsJson()])),
+      ]);
 
       final deep = await send(
         router.call,
@@ -449,7 +457,9 @@ void main() {
 
   group('RequestContext.body', () {
     test('stays on a copy that provides a value', () async {
-      final router = Router()..all('/body', Endpoints([_ProvidedBody()]).call);
+      final router = RouteTable([
+        ScribeRoute('/body', Endpoints([_ProvidedBody()])),
+      ]);
 
       final reply = await send(router.call, 'POST', '/body', body: 'hi');
 
@@ -457,12 +467,9 @@ void main() {
     });
 
     test('fails a handler, whose context no route decoded', () async {
-      final router = Router()
-        ..all('/raw', (RequestContext context) {
-          return Response(body: '${context.body}');
-        });
+      final handler = routesByPath({'/raw': (context) => Response(body: '${context.body}')});
 
-      expect((await send(router.call, 'POST', '/raw', body: 'hi')).status, 500);
+      expect((await send(handler, 'POST', '/raw', body: 'hi')).status, 500);
     });
   });
 

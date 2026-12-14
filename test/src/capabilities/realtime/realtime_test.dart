@@ -37,6 +37,7 @@ import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
 import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
 import 'package:scribe/src/http/runtime.dart' show refusedSocketOpenings;
 import 'package:test/test.dart';
+
 import '../../support/clients.dart';
 
 final class _TodoLive extends Subscription {
@@ -131,38 +132,39 @@ final class _Guarded extends Subscription {
 
 Future<HttpServer> _serve(RealtimeBus hub) {
   RealtimeBus.current = hub;
-  final router = Router()
-    ..all('/todos/<id>/live', Endpoints([_TodoLive()]).call)
-    ..all('/slow', Endpoints([_Slow()]).call)
-    ..all('/crowd', Endpoints([_Crowd()]).call)
-    ..all('/kept/live', Endpoints([_KeptLive()]).call)
-    ..all('/room', Endpoints([_RoomLive()]).call)
-    ..all(
+  final router = RouteTable([
+    ScribeRoute('/todos/<id>/live', Endpoints([_TodoLive()])),
+    ScribeRoute('/slow', Endpoints([_Slow()])),
+    ScribeRoute('/crowd', Endpoints([_Crowd()])),
+    ScribeRoute('/kept/live', Endpoints([_KeptLive()])),
+    ScribeRoute('/room', Endpoints([_RoomLive()])),
+    ScribeRoute(
       '/roomy',
       Endpoints([
         Subscription.typed(_Roomy(), (route) => route.receive),
-      ]).call,
-    )
-    ..all('/guarded', Endpoints([_Guarded()]).call)
-    ..all('/chat', Endpoints([_Chat()]).call)
-    ..all('/private', Endpoints([_Private()]).call)
-    ..mount(
-      '/members/',
-      const Pipeline()
-          .addMiddleware(refusedSocketOpenings())
-          .addMiddleware(
-            bearerAuthentication<String>(
-              authenticator: (context, token) async => token == 'good' ? 'ada' : null,
-            ),
-          )
-          .addHandler((Router()..all('/chat', Endpoints([_Chat()]).call)).call),
-    )
-    ..all(
+      ]),
+    ),
+    ScribeRoute('/guarded', Endpoints([_Guarded()])),
+    ScribeRoute('/chat', Endpoints([_Chat()])),
+    ScribeRoute('/private', Endpoints([_Private()])),
+    ScribeRoute(
+      '/members/chat',
+      Endpoints([_Chat()]),
+      folder: '/members',
+      middleware: [
+        refusedSocketOpenings(),
+        bearerAuthentication<String>(
+          authenticator: (context, token) async => token == 'good' ? 'ada' : null,
+        ),
+      ],
+    ),
+    ScribeRoute(
       '/count',
       Endpoints([
         Subscription.typed(_Counter(), (route) => route.receive),
-      ]).call,
-    );
+      ]),
+    ),
+  ]);
   return serve(
     const Pipeline().addHandler(router.call),
     InternetAddress.loopbackIPv4,
