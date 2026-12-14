@@ -48,7 +48,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:engine/engine.dart' as engine;
 import 'package:engine/engine.dart' show RoutePaths, routePatternNames;
 import 'package:engine/kit.dart'
@@ -62,6 +61,7 @@ import 'package:engine/kit.dart'
         readSince,
         readTrackFrame,
         replyFrame,
+        sha256Hex,
         uploadChunkBytes,
         uploadMaxFileBytes;
 import 'package:engine/services.dart'

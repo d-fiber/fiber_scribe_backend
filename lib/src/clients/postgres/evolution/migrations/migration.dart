@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 import 'package:meta/meta.dart';
 
 /// One change to the schema, never edited once applied, numbered by its
@@ -95,5 +95,5 @@ final class Migration {
   final String sql;
 
   /// The SHA-256 of [sql], recorded when applied and compared afterwards.
-  String get checksum => sha256.convert(utf8.encode(sql)).toString();
+  String get checksum => kit.sha256Hex(utf8.encode(sql));
 }

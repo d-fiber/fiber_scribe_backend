@@ -30,7 +30,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 
 import '../../../../clients/postgres/table/write/write_result.dart';
 import '../../../../process/logging/logger.dart';
@@ -379,7 +379,5 @@ final class Sessions {
 
   /// The refresh secret that follows [secret], derived with the refresh
   /// key so that a retry derives the same one.
-  String _next(String secret) => encodeBase64Url(
-    Hmac(sha256, keys.refresh).convert(utf8.encode(secret)).bytes,
-  );
+  String _next(String secret) => encodeBase64Url(kit.hmacSha256(utf8.encode(secret), key: keys.refresh));
 }

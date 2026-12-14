@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 import '../../../../../clients/cloud/http/cloud_client.dart';
 import '../../../../../clients/cloud/http/cloud_exception.dart';
 import '../../../../../process/logging/logger.dart';
@@ -81,12 +81,12 @@ final class BreachedPasswords {
   /// Whether [password] appears in a leak, false when the service cannot
   /// say.
   Future<bool> contains(String password) async {
-    final digest = sha1.convert(utf8.encode(password)).toString().toUpperCase();
+    final range = kit.BreachRange.of(password);
     final CloudResponse response;
     try {
       response = (await _client.send(
         'GET',
-        _base.replace(path: '/range/${digest.substring(0, 5)}'),
+        _base.replace(path: '/range/${range.prefix}'),
         headers: {'add-padding': 'true', 'user-agent': 'scribe'},
       ))..ensureSuccess('Pwned Passwords');
     } on CloudException catch (failure) {
@@ -96,15 +96,7 @@ final class BreachedPasswords {
       );
       return false;
     }
-    final suffix = digest.substring(5);
-    for (final line in const LineSplitter().convert(
-      utf8.decode(response.bytes),
-    )) {
-      final colon = line.indexOf(':');
-      if (colon < 0 || line.substring(0, colon) != suffix) continue;
-      return (int.tryParse(line.substring(colon + 1).trim()) ?? 0) > 0;
-    }
-    return false;
+    return kit.isBreachListed(utf8.decode(response.bytes), suffix: range.suffix);
   }
 
   /// Releases the connections of the client.

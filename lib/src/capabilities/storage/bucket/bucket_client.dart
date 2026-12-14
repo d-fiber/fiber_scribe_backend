@@ -27,11 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:engine/kit.dart' as kit;
 
 import '../../../clients/cloud/signing/payload_hash.dart';
@@ -679,10 +677,7 @@ final class _StreamedUpload {
   /// Every early return and every error abandons the upload in parts, so
   /// that only a completed one leaves an object.
   Future<UploadResult> run(Stream<List<int>> body, String? blurHash) async {
-    final digests = <Digest>[];
-    final whole = sha256.startChunkedConversion(
-      ChunkedConversionSink<Digest>.withCallback(digests.addAll),
-    );
+    final whole = kit.Sha256Stream();
     final limit = _client.maxSize;
     var written = false;
     try {
@@ -708,8 +703,7 @@ final class _StreamedUpload {
           return BucketClient._notOfType(_type);
         }
       }
-      whole.close();
-      final checksum = digests.single.toString();
+      final checksum = whole.finish();
       final last = _pending.takeBytes();
       final previous = await findObject(_path);
       switch (_held) {
@@ -736,6 +730,7 @@ final class _StreamedUpload {
         blurHash,
       );
     } finally {
+      whole.close();
       _cleaner?.close();
       if (!written) await _abandon();
     }
@@ -762,7 +757,7 @@ final class _StreamedUpload {
 
   /// Adds [bytes], the next bytes of the cleaned file, to the hash [whole]
   /// and to the parts; false when the first part is not of the type.
-  Future<bool> _keep(List<int> bytes, Sink<List<int>> whole) {
+  Future<bool> _keep(List<int> bytes, kit.Sha256Stream whole) {
     _stored += bytes.length;
     whole.add(bytes);
     return _take(bytes);

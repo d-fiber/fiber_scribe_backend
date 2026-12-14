@@ -27,8 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
@@ -77,6 +80,25 @@ void main() {
       const b = Migration('a', 'SELECT 2');
       expect(a.checksum, hasLength(64));
       expect(a.checksum, isNot(b.checksum));
+    });
+
+    test('keeps the checksums package:crypto gave', () {
+      // Arrange
+      final random = Random(1214);
+      const pieces = ['SELECT ', '1', ';', '\n', 'é', '€', '漢', '😀', ' ', "'x'"];
+      final scripts = [
+        for (var at = 0; at < 1000; at++)
+          List<String>.generate(random.nextInt(400), (_) => pieces[random.nextInt(pieces.length)]).join(),
+      ];
+
+      // Act
+      final mismatches = [
+        for (final sql in scripts)
+          if (Migration('m', sql).checksum != crypto.sha256.convert(utf8.encode(sql)).toString()) sql,
+      ];
+
+      // Assert
+      expect(mismatches, isEmpty);
     });
   });
   group('Migrations.read', () {

@@ -38,7 +38,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:engine/kit.dart' as kit;
 import '../../../../http/auth/same_secret.dart';
 
@@ -47,10 +46,10 @@ import '../../../../http/auth/same_secret.dart';
 /// ```dart
 /// sha256Hex('abc'); // ba7816bf...
 /// ```
-String sha256Hex(String text) => sha256.convert(utf8.encode(text)).toString();
+String sha256Hex(String text) => kit.sha256Hex(utf8.encode(text));
 
 /// The HMAC-SHA256 of [text] keyed with [key], in hexadecimal.
-String hmacHex(String key, String text) => Hmac(sha256, utf8.encode(key)).convert(utf8.encode(text)).toString();
+String hmacHex(String key, String text) => kit.hmacSha256Hex(utf8.encode(text), key: utf8.encode(key));
 
 /// A key of 32 bytes for [purpose], derived from [secret] with HKDF-SHA256
 /// (RFC 5869), extracted under the salt `scribe-auth`.

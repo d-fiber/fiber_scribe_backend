@@ -57,7 +57,7 @@ final class _DeliveryLedger {
   _DeliveryLedger(WebhookSignature signature, String signed)
     : key =
           '${Valkey.client.url.prefix}scribe:webhook:${signature.secret}:'
-          '${sha256.convert(utf8.encode(signed))}';
+          '${sha256Hex(utf8.encode(signed))}';
 
   /// The Valkey key of this delivery.
   final String key;

@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 import '../address/mail_address.dart';
 
 /// The addresses the mail no longer sends to, because a service refused
@@ -70,4 +70,4 @@ abstract interface class SuppressionList {
 /// The address itself is not kept, so a dump of the list does not hand out
 /// a list of addresses; anyone who knows an address can still tell whether
 /// it is held back, which is all the list is for.
-String fingerprint(MailAddress address) => sha256.convert(utf8.encode(address.email.toLowerCase())).toString();
+String fingerprint(MailAddress address) => kit.sha256Hex(utf8.encode(address.email.toLowerCase()));

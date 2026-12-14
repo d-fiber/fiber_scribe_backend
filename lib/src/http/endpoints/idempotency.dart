@@ -145,10 +145,10 @@ final class _IdempotencyLedger {
   /// and a [Refusal.invalid] for one that does not arrive in time.
   static Future<String> _fingerprintOf(Request request) async {
     if (request._keptText case final kept?) {
-      return '${sha256.convert(utf8.encode(await kept.future))}';
+      return sha256Hex(utf8.encode(await kept.future));
     }
     if (!request._source.carriesBody || request._source.bodyTaken) {
-      return '${sha256.convert(const [])}';
+      return sha256Hex(const []);
     }
     final maxBytes = request._maxBodyBytes ?? Request.defaultMaxBodyBytes;
     if (request._declaredOver(maxBytes)) throw _tooLarge(maxBytes);
@@ -158,7 +158,7 @@ final class _IdempotencyLedger {
       request._bodyTimeout ?? Request.defaultBodyTimeout,
     );
     request._holdBody(bytes);
-    return '${sha256.convert(bytes)}';
+    return sha256Hex(bytes);
   }
 
   /// The answer of the write, running [run] when this is its first send.

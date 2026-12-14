@@ -165,7 +165,7 @@ final class Endpoints {
     final builder = BytesBuilder(copy: false);
     await response.bytes().forEach(builder.add);
     final bytes = builder.takeBytes();
-    final tag = '"${sha256.convert(bytes)}"';
+    final tag = '"${sha256Hex(bytes)}"';
     final presented = context.request.headers['if-none-match'];
     final held =
         presented != null &&

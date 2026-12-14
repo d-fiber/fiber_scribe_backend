@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
+import 'package:engine/kit.dart' as kit;
 
 import '../../../../../http/rate_limit/rate_decision.dart';
 import '../../../../../process/logging/logger.dart';
@@ -136,7 +136,7 @@ Future<SignInResult> signInWithPasskey(
   final key = CoseKey.parse(decodeBase64Url(passkey!.publicKey));
   final signed = [
     ...authenticatorData,
-    ...sha256.convert(response.clientData).bytes,
+    ...kit.sha256Digest(response.clientData),
   ];
   if (data == null || key == null || !key.verifies(signed, signature)) {
     return const SignInRefused(SignInRefusal.invalidCredentials);
