@@ -182,23 +182,21 @@ final class ServerBoot {
     return server.roles.isEmpty ? scope : scope.addMiddleware(AuthCapability.authentication());
   }
 
-  /// Starts serving on [address] and [port], in development, which reads
-  /// `public/` on every request and serves alchemy from [alchemySite] with
-  /// its API on [alchemyApi], or in production.
+  /// Starts serving on [address] and [port], in development, which serves
+  /// alchemy from [alchemySite] with its API on [alchemyApi], or in
+  /// production.
   ///
   /// The engine starts on the table of [EngineTable], with settings read from
   /// the environment: `MAX_CONCURRENT_REQUESTS`, a cap per isolate that the
   /// engine, which counts for the whole process, takes [isolates] times, up to
   /// the 65536 it accepts; `CORS_ORIGINS`, the origins whose pages may call the
   /// routes, the preflight of a path no route serves refused;
-  /// `TRUSTED_PROXY_HOPS`; the files of `public/`, listed once in production
-  /// when [ScribeServer.servesStaticFiles], without a default document; and no
-  /// access log, since the routes keep `requestLogger`. The engine counts its
-  /// requests itself, as `scribe_http_requests_total` and
-  /// `scribe_http_request_duration_seconds` by route, and the scrapes of
-  /// `/_metrics` end with its text ([Metrics.appended]). Throws an
-  /// [engine.EngineStartError] when the engine refuses its settings or its
-  /// table.
+  /// `TRUSTED_PROXY_HOPS`; and no access log, since the routes keep
+  /// `requestLogger`. The engine counts its requests itself, as
+  /// `scribe_http_requests_total` and `scribe_http_request_duration_seconds`
+  /// by route, and the scrapes of `/_metrics` end with its text
+  /// ([Metrics.appended]). Throws an [engine.EngineStartError] when the
+  /// engine refuses its settings or its table.
   Future<EngineHttpServer> start(
     InternetAddress address,
     int port, {
@@ -214,13 +212,7 @@ final class ServerBoot {
       alchemySite: alchemySite,
     );
     final listening = startEngine(
-      settings: _engineSettings(
-        address,
-        port,
-        table,
-        development: development,
-        isolates: isolates,
-      ),
+      settings: _engineSettings(address, port, table, isolates: isolates),
       routes: table.routes,
       dispatch: table.dispatch,
       address: address,
@@ -255,7 +247,7 @@ final class ServerBoot {
         alchemySite: alchemySite,
       );
       if (running.swapHandlers(
-        settings: _engineSettings(address, port, table, development: true),
+        settings: _engineSettings(address, port, table),
         routes: table.routes,
         dispatch: table.dispatch,
       )) {
@@ -279,7 +271,6 @@ final class ServerBoot {
     InternetAddress address,
     int port,
     EngineTable table, {
-    required bool development,
     int isolates = 1,
   }) {
     final environment = Environment.current;
@@ -292,13 +283,6 @@ final class ServerBoot {
       ),
       corsOrigins: environment.get<List<String>?>('CORS_ORIGINS'),
       trustedProxyHops: environment.get<int?>('TRUSTED_PROXY_HOPS'),
-      staticFiles: server.servesStaticFiles
-          ? engine.EngineStaticFiles(
-              'public',
-              scanOnce: !development,
-              defaultDocument: null,
-            )
-          : null,
       fallback: table.dispatch.fallback != null,
       accessLog: false,
       metricsPrefix: 'scribe',

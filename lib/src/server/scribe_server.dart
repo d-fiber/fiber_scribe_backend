@@ -68,12 +68,13 @@ import 'server_mode.dart';
 /// of the queues and the loop of the crons, and hands over to its [ServerMode].
 /// With a role, the routes run behind the authentication of `auth`, which
 /// proves the bearer of an access token. The engine of `scribe/core/` serves
-/// it: it routes each request by the table of [scribeRoutes], gives the files
-/// of `public/`, CORS for the origins of `CORS_ORIGINS`, the security headers
-/// and the deadline of each route, and answers what no route serves with the
-/// JSON of its refusals. Ahead of the routes, the server answers its health
-/// probes under `/_health` and, to the bearer of `METRICS_TOKEN`, the metrics
-/// of the whole process on `/_metrics`. A variable that is missing or unusable,
+/// it: it routes each request by the table of [scribeRoutes], gives CORS for
+/// the origins of `CORS_ORIGINS`, the security headers and the deadline of
+/// each route, and answers what no route serves with the JSON of its refusals.
+/// A file is served by a route, or stored in the bucket, whose public objects
+/// are read from `PUBLIC_BUCKET_URL`. Ahead of the routes, the server answers
+/// its health probes under `/_health` and, to the bearer of `METRICS_TOKEN`,
+/// the metrics of the whole process on `/_metrics`. A variable that is missing or unusable,
 /// such as a certificate that is not PEM or a key that is not 32 bytes, or a
 /// service that does not answer, stops it before it listens with a
 /// `ConfigurationError` or a [StateError] that names the variable and never
@@ -159,10 +160,6 @@ abstract base class ScribeServer {
   /// crons, and serves the routes behind its authentication. Without one,
   /// none of these variables is read.
   List<AuthClient> get roles => const [];
-
-  /// Whether the project has a `public/` folder, whose files the server
-  /// tries before the routes.
-  bool get servesStaticFiles => false;
 
   /// The flat routes of `routes/`, one [ScribeRoute] per file, which the
   /// generated server returns from its `buildRoutes()`, or null, the

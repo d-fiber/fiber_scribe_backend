@@ -82,9 +82,8 @@ sealed class ServerMode {
 /// Each reload sets the environment again from [ScribeServer.fileVariables]
 /// and registers the models again, so a changed variable or `fromJson`
 /// takes effect, then builds the routes anew. The services opened before
-/// stay open. `public/` is read on every request, and alchemy, the
-/// development tool of scribe, answers under `/_alchemy/` ([withAlchemy]),
-/// in front of the files and the routes. It serves on one
+/// stay open. Alchemy, the development tool of scribe, answers under
+/// `/_alchemy/` ([withAlchemy]), in front of the routes. It serves on one
 /// isolate whatever `ISOLATES` says, since a reload replaces the code of
 /// the isolates the VM service knows, and one isolate keeps a breakpoint
 /// and a log in order.
@@ -169,8 +168,7 @@ final class DevelopmentMode extends ServerMode {
 /// of a process behave as two instances; the pool of `DATABASE_URL` is
 /// divided among them.
 ///
-/// `public/` is listed once at start. Once every isolate serves, it
-/// starts watching SIGTERM and SIGINT, so that a signal sent as soon as
+/// Once every isolate serves, it starts watching SIGTERM and SIGINT, so that a signal sent as soon as
 /// the address shows is not lost, then prints the address it serves. On
 /// the signal, every isolate finishes its requests in flight and closes
 /// its services (`shutDown`), and the process ends with 0. An isolate
