@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:engine/services.dart';
+import 'package:meta/meta.dart';
 
 /// What a statement of scribe runs on: a pool, or the transaction of the
 /// current zone.
@@ -90,6 +91,10 @@ final class DatabasePool implements DatabaseSession {
 
   /// A connection of this pool, lent until it is released.
   Future<PostgresLease> lease() => _handle.lease();
+
+  /// The pool in Rust, which runs the migrations.
+  @internal
+  PostgresPoolHandle get engine => _handle;
 
   /// Closes the idle connections and refuses every statement after.
   void close() => _handle.close();
