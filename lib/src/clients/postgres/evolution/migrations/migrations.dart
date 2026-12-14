@@ -70,27 +70,21 @@ abstract final class Migrations {
   /// The suffix of a file whose statement runs outside a transaction.
   static const _concurrentSuffix = '.concurrently.sql';
 
-  /// The migrations of each owner, in the order owners registered.
-  static final Map<String, List<Migration>> _byOwner = {};
-
-  /// The owners of tables of scribe a capability registered, in the order
-  /// they registered.
-  static final List<String> _own = [];
-
-  /// The tables of every owner, in the order they registered.
-  static final List<TableSchema> _tables = [];
+  /// What this class holds between calls, in one object, so that
+  /// [reset] forgets all of it at once.
+  static _Registered _state = _Registered();
 
   /// The registered migrations, by owner, in registration order.
   static Map<String, List<Migration>> get registered =>
-      Map.unmodifiable(_byOwner);
+      Map.unmodifiable(_state.byOwner);
 
   /// The owners of tables of scribe registered by [registerOwn], in order.
-  static List<String> get own => List.unmodifiable(_own);
+  static List<String> get own => List.unmodifiable(_state.own);
 
   /// The tables registered with the migrations and with the owners of
   /// scribe, which `Postgres.migrate` compares with the database once they
   /// are created.
-  static List<TableSchema> get tables => List.unmodifiable(_tables);
+  static List<TableSchema> get tables => List.unmodifiable(_state.tables);
 
   /// Registers the [migrations] of [owner], and the [tables] they create,
   /// each the `schema` of a generated table.
@@ -101,9 +95,11 @@ abstract final class Migrations {
     List<Migration> migrations, {
     List<TableSchema> tables = const [],
   }) {
-    if (_byOwner.containsKey(owner)) throw MigrationError.duplicate(owner);
-    _byOwner[owner] = List.unmodifiable(migrations);
-    _tables.addAll(tables);
+    if (_state.byOwner.containsKey(owner)) {
+      throw MigrationError.duplicate(owner);
+    }
+    _state.byOwner[owner] = List.unmodifiable(migrations);
+    _state.tables.addAll(tables);
   }
 
   /// Registers [owner], one of the owners of tables of scribe (`mail`,
@@ -122,9 +118,9 @@ abstract final class Migrations {
     String owner, {
     List<TableSchema> tables = const [],
   }) {
-    if (_own.contains(owner)) return;
-    _own.add(owner);
-    _tables.addAll(tables);
+    if (_state.own.contains(owner)) return;
+    _state.own.add(owner);
+    _state.tables.addAll(tables);
   }
 
   /// The migrations of the project in [folder], one per version folder
@@ -245,8 +241,20 @@ abstract final class Migrations {
   /// A test that opens a package twice calls it between the two, since a
   /// second [register] of the same owner throws.
   static void reset() {
-    _byOwner.clear();
-    _own.clear();
-    _tables.clear();
+    _state = _Registered();
   }
+}
+
+/// What [Migrations] holds between calls: the migrations of each owner,
+/// the owners of scribe tables, and the tables of the project.
+final class _Registered {
+  /// The migrations of each owner, in the order owners registered.
+  final Map<String, List<Migration>> byOwner = {};
+
+  /// The owners of tables of scribe a capability registered, in the order
+  /// they registered.
+  final List<String> own = [];
+
+  /// The tables of every owner, in the order they registered.
+  final List<TableSchema> tables = [];
 }

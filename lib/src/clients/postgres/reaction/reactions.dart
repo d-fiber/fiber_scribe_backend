@@ -90,47 +90,12 @@ const Logger _log = Logger('trigger');
 /// await Postgres.migrate();   // installs the Postgres triggers
 /// ```
 abstract final class Reactions {
-  /// The reactions declared, by table.
-  static final Map<String, TableReactions<Object?>> _declared = {};
-
-  /// The `numeric` columns of each table declared, which its capture
-  /// copies as text.
-  static final Map<String, List<String>> _textColumns = {};
-
-  /// The tables each table declared references by a key whose delete or
-  /// update changes its own rows, `CASCADE`, `SET NULL` or `SET DEFAULT`.
-  static final Map<String, Set<String>> _parents = {};
-
-  /// The reaction keys this instance installed and claims.
-  static List<ReactionKey> _claimed = const [];
-
-  /// The keys of [_claimed] that only a watcher is told of, whose changes
-  /// the delivery deletes as it claims them.
-  static List<ReactionKey> _settled = const [];
-
-  /// The keys of [_claimed] a reaction of the project is declared to.
-  static List<ReactionKey> _reacted = const [];
-
-  /// The tables whose capture copies an operation only while they are
-  /// followed, which [follow] extends.
-  static Set<String> _followable = const {};
-
-  /// The tables whose committed writes wake the delivery ([written]): each
-  /// table this instance captures, and each table one of them references
-  /// by a key that reaches its rows.
-  static Set<String> _wakers = const {};
-
-  /// When this instance last recorded [_claimed] in
-  /// `__trigger_declared__`, which [deliver] does again after
-  /// `declarationRefresh`.
-  static DateTime? _declaredAt;
+  /// What this class holds between calls, in one object, so that
+  /// [reset] forgets all of it at once.
+  static _ReactionState _state = _ReactionState();
 
   /// The delivery loop, which [start] and [stop] drive.
   static final _DeliveryLoop _loop = _DeliveryLoop(deliver);
-
-  /// The tables the clients of this instance follow, which [follow] adds
-  /// to.
-  static _TableFollows _follows = _TableFollows();
 
   /// The longest table name a reaction watches, so that its function,
   /// `__trigger_<table>__`, fits the 63 bytes of a Postgres name.
@@ -184,7 +149,7 @@ abstract final class Reactions {
     T Function(Map<String, Object?> json) read,
     List<String> textColumns,
   ) {
-    final existing = _declared[table];
+    final existing = _state.declared[table];
     if (existing != null) return existing as TableReactions<T>;
     if (schema.view != null) {
       throw ArgumentError.value(
@@ -204,9 +169,9 @@ abstract final class Reactions {
       );
     }
     final reactions = TableReactions<T>(table, read);
-    _declared[table] = reactions;
-    _textColumns[table] = textColumns;
-    _parents[table] = _reachingParents(schema);
+    _state.declared[table] = reactions;
+    _state.textColumns[table] = textColumns;
+    _state.parents[table] = _reachingParents(schema);
     return reactions;
   }
 
@@ -239,34 +204,36 @@ abstract final class Reactions {
   @internal
   static Future<void> install() async {
     final declared = [
-      for (final reactions in _declared.values)
+      for (final reactions in _state.declared.values)
         if (reactions.operations.isNotEmpty) reactions,
     ];
-    final captures = await installCaptures(declared, _textColumns);
-    for (final reactions in _declared.values) {
+    final captures = await installCaptures(declared, _state.textColumns);
+    for (final reactions in _state.declared.values) {
       reactions.seal();
     }
-    _claimed = reactionKeys([
+    _state.claimed = reactionKeys([
       for (final capture in captures) capture.reactions,
     ]);
-    _settled = [
+    _state.settled = [
       for (final capture in captures)
         for (final operation in capture.reactions.operations)
           if (!capture.reactions.reacted.contains(operation))
             ReactionKey(capture.table, operation),
     ];
-    _reacted = reactedKeys([for (final capture in captures) capture.reactions]);
-    _followable = {
+    _state.reacted = reactedKeys([
+      for (final capture in captures) capture.reactions,
+    ]);
+    _state.followable = {
       for (final capture in captures)
         if (capture.followed.isNotEmpty) capture.table,
     };
-    _wakers = {
+    _state.wakers = {
       for (final capture in captures) ...{
         capture.table,
-        ...?_parents[capture.table],
+        ...?_state.parents[capture.table],
       },
     };
-    _declaredAt = DateTime.now();
+    _state.declaredAt = DateTime.now();
   }
 
   /// Wakes the delivery once the write just made on [table], or by raw
@@ -293,7 +260,8 @@ abstract final class Reactions {
   /// ```
   @internal
   static void written(String? table) {
-    if (_wakers.isEmpty || (table != null && !_wakers.contains(table))) {
+    if (_state.wakers.isEmpty ||
+        (table != null && !_state.wakers.contains(table))) {
       return;
     }
     final transaction = ZoneTransaction.current;
@@ -339,7 +307,7 @@ abstract final class Reactions {
     String table, {
     required bool Function() stillFollowed,
     required void Function() onLapse,
-  }) => _follows.follow(
+  }) => _state.follows.follow(
     table,
     stillFollowed: stillFollowed,
     onLapse: onLapse,
@@ -349,31 +317,31 @@ abstract final class Reactions {
   /// statement those whose reaction succeeded, and answers how many it
   /// claimed.
   ///
-  /// A change is due when it is not failed, its next attempt has come and
-  /// no live claim holds it, and this instance installed a reaction for its
-  /// table and operation. A change only a watcher is told of is deleted by
-  /// the claim itself, and told once: an instance that stops between the
-  /// two loses it, as the realtime loses an event Valkey refuses. Every `declarationRefresh`, it first records
-  /// again that this instance reacts to them, so that no other instance
-  /// removes their capture while this one runs.
+  /// A change is due when it is not failed, its next attempt has come and no
+  /// live claim holds it, and this instance installed a reaction for its table
+  /// and operation. A change only a watcher is told of is deleted by the claim
+  /// itself, and told once: an instance that stops between the two loses it, as
+  /// the realtime loses an event Valkey refuses. Every `declarationRefresh`, it
+  /// first records again that this instance reacts to them, so that no other
+  /// instance removes their capture while this one runs.
   @internal
   static Future<int> deliver() async {
-    if (_claimed.isEmpty) return 0;
-    final declaredAt = _declaredAt;
+    if (_state.claimed.isEmpty) return 0;
+    final declaredAt = _state.declaredAt;
     if (declaredAt == null ||
         DateTime.now().difference(declaredAt) >= declarationRefresh) {
-      await declareReactions(_claimed, reacted: _reacted);
-      _declaredAt = DateTime.now();
+      await declareReactions(_state.claimed, reacted: _state.reacted);
+      _state.declaredAt = DateTime.now();
     }
     final rows = await TriggerOutbox.claim(
-      _claimed,
-      settled: _settled,
+      _state.claimed,
+      settled: _state.settled,
       lease: claimLease,
       limit: batchSize,
     );
     final changes = [for (final row in rows) _ClaimedChange.of(row)];
     final succeeded = await Future.wait([
-      for (final change in changes) change.run(_declared),
+      for (final change in changes) change.run(_state.declared),
     ]);
     await TriggerOutbox.deleteAll([
       for (final (index, change) in changes.indexed)
@@ -413,7 +381,7 @@ abstract final class Reactions {
   /// stops extending the follows of the tables.
   @internal
   static Future<void> stop() {
-    _follows.stop();
+    _state.follows.stop();
     return _loop.stop();
   }
 
@@ -421,23 +389,57 @@ abstract final class Reactions {
   /// two minutes and thirty seconds, for a test that watches a follow end.
   @visibleForTesting
   static void followFor(Duration lease, {required Duration renewal}) {
-    _follows.stop();
-    _follows = _TableFollows(lease: lease, renewal: renewal);
+    _state.follows.stop();
+    _state.follows = _TableFollows(lease: lease, renewal: renewal);
   }
 
   /// Forgets every reaction and stops the delivery, for tests.
   @visibleForTesting
   static Future<void> reset() async {
     await stop();
-    _follows = _TableFollows();
-    _declared.clear();
-    _textColumns.clear();
-    _parents.clear();
-    _claimed = const [];
-    _settled = const [];
-    _reacted = const [];
-    _followable = const {};
-    _wakers = const {};
-    _declaredAt = null;
+    _state = _ReactionState();
   }
+}
+
+/// What [Reactions] holds between calls: the reactions declared, what the
+/// last declaration settled, and the follows of the tables.
+final class _ReactionState {
+  /// The reactions declared, by table.
+  final Map<String, TableReactions<Object?>> declared = {};
+
+  /// The `numeric` columns of each table declared, which its capture
+  /// copies as text.
+  final Map<String, List<String>> textColumns = {};
+
+  /// The tables each table declared references by a key whose delete or
+  /// update changes its own rows, `CASCADE`, `SET NULL` or `SET DEFAULT`.
+  final Map<String, Set<String>> parents = {};
+
+  /// The reaction keys this instance installed and claims.
+  List<ReactionKey> claimed = const [];
+
+  /// The keys of [claimed] that only a watcher is told of, whose changes
+  /// the delivery deletes as it claims them.
+  List<ReactionKey> settled = const [];
+
+  /// The keys of [claimed] a reaction of the project is declared to.
+  List<ReactionKey> reacted = const [];
+
+  /// The tables whose capture copies an operation only while they are
+  /// followed, which [Reactions.follow] extends.
+  Set<String> followable = const {};
+
+  /// The tables whose committed writes wake the delivery ([Reactions.written]):
+  /// each table this instance captures, and each table one of them references
+  /// by a key that reaches its rows.
+  Set<String> wakers = const {};
+
+  /// When this instance last recorded [claimed] in
+  /// `__trigger_declared__`, which [Reactions.deliver] does again after
+  /// `declarationRefresh`.
+  DateTime? declaredAt;
+
+  /// The tables the clients of this instance follow, which [Reactions.follow]
+  /// adds to.
+  _TableFollows follows = _TableFollows();
 }

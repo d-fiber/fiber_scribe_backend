@@ -75,12 +75,9 @@ const Logger _log = Logger('sms');
 /// await Sms.orderShipped.send(order);
 /// ```
 abstract final class SmsCapability {
-  /// The sender [open] built, null before it.
-  static SmsSender? _sender;
-
-  /// The longest [deliver] waits for the provider, the [limit] [openWith]
-  /// was given.
-  static Duration _limit = limit;
+  /// What this class holds between calls, in one object, so that
+  /// [reset] forgets all of it at once.
+  static _SmsState _state = _SmsState();
 
   /// The longest one message may take to reach its provider, twenty-five
   /// seconds, under the thirty seconds the queue gives it.
@@ -97,14 +94,6 @@ abstract final class SmsCapability {
   /// longer than a queue takes to deliver a message again after an
   /// instance died.
   static const Duration sentLifetime = Duration(days: 1);
-
-  /// The prefixes of the numbers a staging server may text, or null for
-  /// every number.
-  static List<String>? _allowed;
-
-  /// The outbox of [fake], which catches the messages instead of the
-  /// queue, null outside tests.
-  static SmsOutbox? _outbox;
 
   /// The queue the messages wait in, consumed by every instance.
   ///
@@ -137,16 +126,13 @@ abstract final class SmsCapability {
     return queue;
   }
 
-  /// The seal [open] or [openWith] chose, null before them.
-  static JobSeal? _seal;
-
   /// The seal of the messages that wait in [queue], which
   /// `SmsMessage.toJson` and `SmsMessage.fromJson` use.
   ///
   /// Throws a [BindingError] before [open].
   @internal
   static JobSeal get seal =>
-      _seal ?? (throw BindingError('sms', 'SmsCapability.open'));
+      _state.seal ?? (throw BindingError('sms', 'SmsCapability.open'));
 
   /// Opens the provider [url] names, texting only the numbers that start
   /// with one of [allow] when given.
@@ -186,18 +172,18 @@ abstract final class SmsCapability {
     JobSeal? seal,
     @visibleForTesting Duration maxWait = limit,
   }) {
-    _sender?.close();
-    _sender = sender;
-    _limit = maxWait;
-    _seal = seal ?? JobSeal.ephemeral();
-    _allowed = allow;
+    _state.sender?.close();
+    _state.sender = sender;
+    _state.limit = maxWait;
+    _state.seal = seal ?? JobSeal.ephemeral();
+    _state.allowed = allow;
     _log.info('opened', fields: {'allow': ?allow});
   }
 
   /// The outbox of [fake], which `SmsClient.send` records into instead of
   /// [push], or null outside tests.
   @internal
-  static SmsOutbox? get outbox => _outbox;
+  static SmsOutbox? get outbox => _state.outbox;
 
   /// Puts a code of `auth`, [text] to [to], in [queue], or in the outbox of
   /// [fake], and returns once it waits there.
@@ -220,7 +206,7 @@ abstract final class SmsCapability {
       throw ArgumentError.value(maskPhone(to), 'to', 'must be in form E.164');
     }
     final message = SmsMessage(to: number, text: text);
-    final outbox = _outbox;
+    final outbox = _state.outbox;
     if (outbox != null) return outbox.recordCode(message);
     await push(message);
   }
@@ -231,7 +217,7 @@ abstract final class SmsCapability {
   /// Throws a [BindingError] when the SMS are not open.
   @internal
   static Future<void> push(SmsMessage message) async {
-    if (_sender == null) throw BindingError('sms', 'SmsCapability.open');
+    if (_state.sender == null) throw BindingError('sms', 'SmsCapability.open');
     await queue.push(message);
   }
 
@@ -248,13 +234,14 @@ abstract final class SmsCapability {
   /// [open].
   @internal
   static Future<void> deliver(SmsMessage message) async {
-    final sender = _sender ?? (throw BindingError('sms', 'SmsCapability.open'));
+    final sender =
+        _state.sender ?? (throw BindingError('sms', 'SmsCapability.open'));
     final fields = {
       'id': message.id,
       'template': ?message.template,
       'to': maskPhone(message.to),
     };
-    final allowed = _allowed;
+    final allowed = _state.allowed;
     if (allowed != null && !allowed.any(message.to.startsWith)) {
       _log.info('held back, outside SMS_ALLOW', fields: fields);
       return;
@@ -264,7 +251,7 @@ abstract final class SmsCapability {
       await sender
           .send(message)
           .timeout(
-            _limit,
+            _state.limit,
             onTimeout: () =>
                 throw const CloudTimeout('the provider did not answer in time'),
           );
@@ -344,7 +331,7 @@ abstract final class SmsCapability {
   ///
   /// `auth` reads it before it writes a code that only an SMS can carry.
   @internal
-  static bool get sends => _sender != null || _outbox != null;
+  static bool get sends => _state.sender != null || _state.outbox != null;
 
   /// Catches every message sent from now on in an [SmsOutbox], instead of
   /// the queue, until [reset].
@@ -355,23 +342,42 @@ abstract final class SmsCapability {
   /// outbox.sent(Sms.loginAlert).single.to; // +33612345678
   /// ```
   @visibleForTesting
-  static SmsOutbox fake() => _outbox = SmsOutbox();
+  static SmsOutbox fake() => _state.outbox = SmsOutbox();
 
   /// Closes the connections of the provider; nothing before [open].
   ///
   /// `closeOnSignal` calls it once the queues stopped, since their last
   /// jobs may still send a message.
-  static void close() => _sender?.close();
+  static void close() => _state.sender?.close();
 
   /// Forgets the provider, its wait, the seal, the prefixes and the outbox
   /// of [fake], for tests.
   @visibleForTesting
   static void reset() {
-    _sender?.close();
-    _sender = null;
-    _limit = limit;
-    _seal = null;
-    _allowed = null;
-    _outbox = null;
+    _state.sender?.close();
+    _state = _SmsState();
   }
+}
+
+/// What [SmsCapability] holds between calls: the provider, its wait, the
+/// seal, the prefixes and the outbox of [SmsCapability.fake].
+final class _SmsState {
+  /// The sender [SmsCapability.open] built, null before it.
+  SmsSender? sender;
+
+  /// The longest [SmsCapability.deliver] waits for the provider, the wait
+  /// [SmsCapability.openWith] was given.
+  Duration limit = SmsCapability.limit;
+
+  /// The prefixes of the numbers a staging server may text, or null for
+  /// every number.
+  List<String>? allowed;
+
+  /// The outbox of [SmsCapability.fake], which catches the messages instead of
+  /// the queue, null outside tests.
+  SmsOutbox? outbox;
+
+  /// The seal [SmsCapability.open] or [SmsCapability.openWith] chose, null
+  /// before them.
+  JobSeal? seal;
 }

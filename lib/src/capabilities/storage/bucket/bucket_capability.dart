@@ -73,16 +73,9 @@ const Logger _log = Logger('bucket');
 /// final result = await Bucket.avatars.upload(bytes, [userId], filename: 'me.png');
 /// ```
 abstract final class BucketCapability {
-  /// The store [open] opened, or null before it runs.
-  static ObjectStore? _store;
-
-  /// Where public objects are read from, from `PUBLIC_BUCKET_URL`, or null
-  /// to read them from the bucket.
-  static Uri? _publicBase;
-
-  /// The template each declaration claimed, by its first segment, which no
-  /// two declarations share.
-  static final Map<String, String> _roots = {};
+  /// What this class holds between calls, in one object, so that
+  /// [reset] forgets all of it at once.
+  static _BucketState _state = _BucketState();
 
   /// The index of the stored files, one row per object, which scribe
   /// declares and migrates with the storage.
@@ -102,7 +95,7 @@ abstract final class BucketCapability {
   /// with [head], since the keys of the two could meet.
   @internal
   static void claim(String head, String template) {
-    final claimed = _roots.putIfAbsent(head, () => template);
+    final claimed = _state.roots.putIfAbsent(head, () => template);
     if (claimed != template) {
       throw ArgumentError.value(
         template,
@@ -144,21 +137,21 @@ abstract final class BucketCapability {
       await store.close();
       throw StateError('The buckets did not answer at start-up: $error');
     }
-    _store = store;
-    _publicBase = publicBase;
+    _state.store = store;
+    _state.publicBase = publicBase;
     registerTables();
     _log.info('opened', fields: {'public_base': '${publicBase ?? 'bucket'}'});
   }
 
-  /// Registers the tables of the index of the stored objects and of the uploads sent in
-  /// parts under the owner `storage`, once.
+  /// Registers the tables of the index of the stored objects and of the uploads
+  /// sent in parts under the owner `storage`, once.
   ///
-  /// The tables are no migration: `DatabaseCapability.migrate` creates
-  /// them at each start, before the migrations of the project, with
-  /// statements of the kit that leave a database holding them as it is. The index is
-  /// compared with the database once created.
-  /// The opening of this capability calls it, and so does the database
-  /// program of `scribe_cli`. A second call does nothing.
+  /// The tables are no migration: `DatabaseCapability.migrate` creates them at
+  /// each start, before the migrations of the project, with statements of the
+  /// kit that leave a database holding them as it is. The index is compared
+  /// with the database once created. The opening of this capability calls it,
+  /// and so does the database program of `scribe_cli`. A second call does
+  /// nothing.
   ///
   /// ```dart
   /// BucketCapability.registerTables();
@@ -178,10 +171,10 @@ abstract final class BucketCapability {
   ///
   /// Throws a [BindingError] before [open].
   static ObjectStore get store =>
-      _store ?? (throw BindingError('bucket', 'BucketCapability.open'));
+      _state.store ?? (throw BindingError('bucket', 'BucketCapability.open'));
 
   /// The public address of the object at [key], without a version.
-  static Uri publicUrl(String key) => switch (_publicBase) {
+  static Uri publicUrl(String key) => switch (_state.publicBase) {
     final base? => base.replace(path: '${base.path}/$key'),
     null => store.publicUrl(key),
   };
@@ -283,15 +276,13 @@ abstract final class BucketCapability {
   ///
   /// `closeOnSignal` calls it once the queues stopped, since their last
   /// jobs may still read a file, such as the attachment of an email.
-  static Future<void> close() async => _store?.close();
+  static Future<void> close() async => _state.store?.close();
 
   /// Forgets the store and the templates the declarations claimed, for
   /// tests.
   static Future<void> reset() async {
-    await _store?.close();
-    _store = null;
-    _publicBase = null;
-    _roots.clear();
+    await _state.store?.close();
+    _state = _BucketState();
   }
 
   /// The work of [reconciliation]: one step in each bucket, from where the
@@ -325,4 +316,19 @@ abstract final class BucketCapability {
     }
     return uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
   }
+}
+
+/// What [BucketCapability] holds between calls: the store, the address of
+/// its public objects and the folders the buckets claimed.
+final class _BucketState {
+  /// The store [BucketCapability.open] opened, or null before it runs.
+  ObjectStore? store;
+
+  /// Where public objects are read from, from `PUBLIC_BUCKET_URL`, or null
+  /// to read them from the bucket.
+  Uri? publicBase;
+
+  /// The template each declaration claimed, by its first segment, which no
+  /// two declarations share.
+  final Map<String, String> roots = {};
 }

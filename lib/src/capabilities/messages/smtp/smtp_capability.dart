@@ -87,12 +87,9 @@ const Logger _log = Logger('mail');
 /// SmtpCapability.onRefused((event) async => alerts.send('${event.template} refused'));
 /// ```
 abstract final class SmtpCapability {
-  /// The delivery [open] built, null before it.
-  static Delivery? _delivery;
-
-  /// The callbacks given to [onSent], [onRefused] and [onFailed], kept
-  /// across a new [open] and forgotten by [reset].
-  static final DeliveryCallbacks _callbacks = DeliveryCallbacks();
+  /// What this class holds between calls, in one object, so that
+  /// [reset] forgets all of it at once.
+  static _SmtpState _state = _SmtpState();
 
   /// Runs [callback] each time the service takes an email.
   ///
@@ -111,7 +108,7 @@ abstract final class SmtpCapability {
   /// SmtpCapability.onSent((event) async => metrics.count('mail.${event.tag}'));
   /// ```
   static void onSent(Future<void> Function(MailEvent event) callback) =>
-      _callbacks.sent.add(callback);
+      _state.callbacks.sent.add(callback);
 
   /// Runs [callback] each time the service refuses an email for good, which
   /// is not tried again; `MailEvent.reason` holds its answer, every address
@@ -123,7 +120,7 @@ abstract final class SmtpCapability {
   /// SmtpCapability.onRefused((event) async => alerts.send('${event.template} refused: ${event.reason}'));
   /// ```
   static void onRefused(Future<void> Function(MailEvent event) callback) =>
-      _callbacks.refused.add(callback);
+      _state.callbacks.refused.add(callback);
 
   /// Runs [callback] each time the service cannot take an email now; the
   /// queue tries it again, so a later [onSent] may follow for the same
@@ -135,14 +132,7 @@ abstract final class SmtpCapability {
   /// SmtpCapability.onFailed((event) async => metrics.count('mail.retried'));
   /// ```
   static void onFailed(Future<void> Function(MailEvent event) callback) =>
-      _callbacks.failed.add(callback);
-
-  /// The suppression list [unsuppress] lifts from, null without one.
-  static SuppressionList? _suppressions;
-
-  /// The outbox of [fake], which catches the emails instead of the queue, null
-  /// outside tests.
-  static MailOutbox? _outbox;
+      _state.callbacks.failed.add(callback);
 
   /// The queue the emails wait in, consumed by every instance.
   ///
@@ -174,16 +164,13 @@ abstract final class SmtpCapability {
     return queue;
   }
 
-  /// The seal [open] or [openWith] chose, null before them.
-  static JobSeal? _seal;
-
   /// The seal of the emails that wait in [queue], which `Email.toJson` and
   /// `Email.fromJson` use.
   ///
   /// Throws a [BindingError] before [open].
   @internal
   static JobSeal get seal =>
-      _seal ?? (throw BindingError('mail', 'SmtpCapability.open'));
+      _state.seal ?? (throw BindingError('mail', 'SmtpCapability.open'));
 
   /// Opens the service at [url], sending as [from] unless an email names
   /// its own sender.
@@ -209,7 +196,8 @@ abstract final class SmtpCapability {
     );
   }
 
-  /// Registers the tables of the suppression list, `__mail_suppressions__` under the owner `mail`, once.
+  /// Registers the tables of the suppression list, `__mail_suppressions__`
+  /// under the owner `mail`, once.
   ///
   /// The tables are no migration: `DatabaseCapability.migrate` creates
   /// them at each start, before the migrations of the project, with
@@ -237,13 +225,13 @@ abstract final class SmtpCapability {
     JobSeal? seal,
   }) {
     Models.register<MailEvent>(MailEvent.fromJson);
-    _seal = seal ?? JobSeal.ephemeral();
+    _state.seal = seal ?? JobSeal.ephemeral();
     const marker = SentMarker();
     final suppression = suppressions == null
         ? null
         : SuppressionGuard(suppressions);
-    _suppressions = suppressions;
-    _delivery = Delivery(
+    _state.suppressions = suppressions;
+    _state.delivery = Delivery(
       mailer,
       from: from,
       guards: [
@@ -255,7 +243,7 @@ abstract final class SmtpCapability {
         marker.heard,
         const DeliveryLog().heard,
         ?suppression?.heard,
-        _callbacks.heard,
+        _state.callbacks.heard,
       ],
     );
     _log.info('opened', fields: {'from': from.email});
@@ -265,7 +253,7 @@ abstract final class SmtpCapability {
   ///
   /// `closeOnSignal` calls it once the queues stopped, since their last
   /// jobs may still send an email.
-  static Future<void> close() async => _delivery?.mailer.close();
+  static Future<void> close() async => _state.delivery?.mailer.close();
 
   /// Catches every email sent from now on in a [MailOutbox], instead of the
   /// queue, until [reset].
@@ -276,12 +264,12 @@ abstract final class SmtpCapability {
   /// expect(outbox.sent(Smtp.welcome).single.data, account);
   /// ```
   @visibleForTesting
-  static MailOutbox fake() => _outbox = MailOutbox();
+  static MailOutbox fake() => _state.outbox = MailOutbox();
 
   /// The outbox of [fake], or null outside tests; `SmtpClient.send` reads
   /// it to choose between the outbox and the queue.
   @internal
-  static MailOutbox? get outbox => _outbox;
+  static MailOutbox? get outbox => _state.outbox;
 
   /// Whether an email sent now goes somewhere: the mail is open, or a test
   /// called [fake].
@@ -290,7 +278,7 @@ abstract final class SmtpCapability {
   /// can carry, so a server without `MAIL_URL` neither challenges a device
   /// nor promises a reset it cannot send.
   @internal
-  static bool get sends => _delivery != null || _outbox != null;
+  static bool get sends => _state.delivery != null || _state.outbox != null;
 
   /// Sends [email] now, with the default sender when it names none.
   ///
@@ -298,7 +286,7 @@ abstract final class SmtpCapability {
   /// [BindingError] before [open].
   @internal
   static Future<void> deliver(Email email) =>
-      (_delivery ?? (throw BindingError('mail', 'SmtpCapability.open')))
+      (_state.delivery ?? (throw BindingError('mail', 'SmtpCapability.open')))
           .deliver(
             email,
           );
@@ -314,19 +302,17 @@ abstract final class SmtpCapability {
   /// await SmtpCapability.unsuppress(MailAddress('ada@example.com'));
   /// ```
   static Future<void> unsuppress(MailAddress address) async {
-    if (_delivery == null) throw BindingError('mail', 'SmtpCapability.open');
-    await _suppressions?.lift(address);
+    if (_state.delivery == null) {
+      throw BindingError('mail', 'SmtpCapability.open');
+    }
+    await _state.suppressions?.lift(address);
   }
 
   /// Forgets the service, the seal, the suppression list, the outbox of
   /// [fake] and the callbacks, for tests.
   @visibleForTesting
   static void reset() {
-    _delivery = null;
-    _seal = null;
-    _suppressions = null;
-    _outbox = null;
-    _callbacks.clear();
+    _state = _SmtpState();
   }
 
   /// The default sender written in [raw].
@@ -339,4 +325,28 @@ abstract final class SmtpCapability {
         'MAIL_FROM',
         'an address, such as Fiber <no-reply@example.com>',
       ));
+}
+
+/// What [SmtpCapability] holds between calls: the service, the seal, the
+/// suppression list, the outbox of [SmtpCapability.fake] and the callbacks.
+final class _SmtpState {
+  /// The delivery [SmtpCapability.open] built, null before it.
+  Delivery? delivery;
+
+  /// The callbacks given to [SmtpCapability.onSent], [SmtpCapability.onRefused]
+  /// and [SmtpCapability.onFailed], kept across a new [SmtpCapability.open] and
+  /// forgotten by [SmtpCapability.reset].
+  final DeliveryCallbacks callbacks = DeliveryCallbacks();
+
+  /// The suppression list [SmtpCapability.unsuppress] lifts from, null without
+  /// one.
+  SuppressionList? suppressions;
+
+  /// The outbox of [SmtpCapability.fake], which catches the emails instead of
+  /// the queue, null outside tests.
+  MailOutbox? outbox;
+
+  /// The seal [SmtpCapability.open] or [SmtpCapability.openWith] chose, null
+  /// before them.
+  JobSeal? seal;
 }

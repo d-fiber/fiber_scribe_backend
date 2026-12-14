@@ -126,7 +126,7 @@ final class _TableFollows {
     required bool Function() stillFollowed,
     required void Function() onLapse,
   }) {
-    if (!Reactions._followable.contains(table)) return Future.value(true);
+    if (!Reactions._state.followable.contains(table)) return Future.value(true);
     final held = _held[table];
     if (held != null && held.until.isAfter(DateTime.now().add(renewal))) {
       held.askedAt = DateTime.now();
