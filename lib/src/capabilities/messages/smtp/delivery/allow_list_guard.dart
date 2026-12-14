@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/smtp/address/allowed_domains.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../address/allowed_domains.dart';
+import '../message/email.dart';
 
 /// The logger of mail, whose lines carry the scope `mail`.
 const Logger _log = Logger('mail');

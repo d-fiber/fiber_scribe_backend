@@ -44,8 +44,7 @@ String testUrl(String name, String example) {
 }
 
 /// The Valkey of the dev stack.
-String valkeyTestUrl() =>
-    testUrl('VALKEY_TEST_URL', 'valkey://:backend@127.0.0.1:56379');
+String valkeyTestUrl() => testUrl('VALKEY_TEST_URL', 'valkey://:backend@127.0.0.1:56379');
 
 /// The SQS emulator of the dev stack.
 String sqsTestUrl() => testUrl(

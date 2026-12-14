@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/http/web_socket/route_socket.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/logging/trace_context.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../process/config/environment.dart';
+import '../../process/logging/trace_context.dart';
+import '../../types/errors/refusal.dart';
+import '../../types/scope/request_scope.dart';
+import '../../types/values/identifier.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
+import '../web_socket/route_socket.dart';
 
 /// The middleware that runs each request inside its own [RequestScope].
 ///
@@ -102,13 +102,9 @@ Middleware requestScope() {
     final identity = engineIdentityOf(context.request);
     final scope = RequestScope(
       requestId:
-          identity?.requestId ??
-          (trusted ? forwardedRequestId(headers['x-request-id']) : null) ??
-          Identifier.next(),
+          identity?.requestId ?? (trusted ? forwardedRequestId(headers['x-request-id']) : null) ?? Identifier.next(),
       ip: identity?.clientIp ?? clientAddress(context.request, hops: hops),
-      userAgent: agent == null || agent.length <= 256
-          ? agent
-          : agent.substring(0, 256),
+      userAgent: agent == null || agent.length <= 256 ? agent : agent.substring(0, 256),
     );
     final response = await TraceContext.run(
       trace,
@@ -145,9 +141,7 @@ const int maxForwardedRequestIdLength = 64;
 /// forwardedRequestId('a b'); // null
 /// ```
 String? forwardedRequestId(String? header) {
-  if (header == null ||
-      header.isEmpty ||
-      header.length > maxForwardedRequestIdLength) {
+  if (header == null || header.isEmpty || header.length > maxForwardedRequestIdLength) {
     return null;
   }
   for (final unit in header.codeUnits) {

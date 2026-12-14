@@ -82,8 +82,7 @@ final class SchemaDifference {
   String toString() => sql == null ? '- $what' : '- $what:\n$sql';
 
   @override
-  bool operator ==(Object other) =>
-      other is SchemaDifference && other.what == what && other.sql == sql;
+  bool operator ==(Object other) => other is SchemaDifference && other.what == what && other.sql == sql;
 
   @override
   int get hashCode => Object.hash(what, sql);

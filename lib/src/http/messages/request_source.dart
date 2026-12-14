@@ -149,8 +149,7 @@ final class _MemorySource extends _RequestSource {
   @override
   bool get carriesBody {
     final length = contentLength;
-    return (length != null && length > 0) ||
-        _headers.containsKey('transfer-encoding');
+    return (length != null && length > 0) || _headers.containsKey('transfer-encoding');
   }
 
   @override

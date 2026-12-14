@@ -31,10 +31,10 @@ import 'dart:io';
 
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mail_url.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mailer.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mime_message.dart';
+import '../message/email.dart';
+import '../transport/mail_url.dart';
+import '../transport/mailer.dart';
+import '../transport/mime_message.dart';
 
 /// A [Mailer] on an SMTP server, which every provider offers.
 ///

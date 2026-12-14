@@ -32,7 +32,7 @@ library;
 
 import 'dart:async';
 
-import 'package:scribe/src/http/runtime.dart';
+import '../runtime.dart';
 
 /// A function that answers the request of a [RequestContext].
 ///

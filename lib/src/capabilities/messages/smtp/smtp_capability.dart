@@ -28,28 +28,29 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/allowed_domains.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/allow_list_guard.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/delivery.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/delivery_callbacks.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/delivery_log.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/mail_event.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/sent_marker.dart';
-import 'package:scribe/src/capabilities/messages/smtp/delivery/suppression_guard.dart';
-import 'package:scribe/src/capabilities/messages/smtp/drivers/smtp_mailer.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/postgres_suppression_list.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/suppression_list.dart';
-import 'package:scribe/src/capabilities/messages/smtp/testing/mail_outbox.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mail_url.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mailer.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/shared/job_seal.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../clients/postgres/evolution/migrations/migrations.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import '../../primitives/queue/queue_client.dart';
+import '../../shared/job_seal.dart';
+import 'address/allowed_domains.dart';
+import 'address/mail_address.dart';
+import 'delivery/allow_list_guard.dart';
+import 'delivery/delivery.dart';
+import 'delivery/delivery_callbacks.dart';
+import 'delivery/delivery_log.dart';
+import 'delivery/mail_event.dart';
+import 'delivery/sent_marker.dart';
+import 'delivery/suppression_guard.dart';
+import 'drivers/smtp_mailer.dart';
+import 'message/email.dart';
+import 'suppression/postgres_suppression_list.dart';
+import 'suppression/suppression_list.dart';
+import 'testing/mail_outbox.dart';
+import 'transport/mail_url.dart';
+import 'transport/mailer.dart';
 
 /// The logger of mail, whose lines carry the scope `mail`.
 const Logger _log = Logger('mail');
@@ -107,8 +108,7 @@ abstract final class SmtpCapability {
   /// ```dart
   /// SmtpCapability.onSent((event) async => metrics.count('mail.${event.tag}'));
   /// ```
-  static void onSent(Future<void> Function(MailEvent event) callback) =>
-      _state.callbacks.sent.add(callback);
+  static void onSent(Future<void> Function(MailEvent event) callback) => _state.callbacks.sent.add(callback);
 
   /// Runs [callback] each time the service refuses an email for good, which
   /// is not tried again; `MailEvent.reason` holds its answer, every address
@@ -119,8 +119,7 @@ abstract final class SmtpCapability {
   /// ```dart
   /// SmtpCapability.onRefused((event) async => alerts.send('${event.template} refused: ${event.reason}'));
   /// ```
-  static void onRefused(Future<void> Function(MailEvent event) callback) =>
-      _state.callbacks.refused.add(callback);
+  static void onRefused(Future<void> Function(MailEvent event) callback) => _state.callbacks.refused.add(callback);
 
   /// Runs [callback] each time the service cannot take an email now; the
   /// queue tries it again, so a later [onSent] may follow for the same
@@ -131,8 +130,7 @@ abstract final class SmtpCapability {
   /// ```dart
   /// SmtpCapability.onFailed((event) async => metrics.count('mail.retried'));
   /// ```
-  static void onFailed(Future<void> Function(MailEvent event) callback) =>
-      _state.callbacks.failed.add(callback);
+  static void onFailed(Future<void> Function(MailEvent event) callback) => _state.callbacks.failed.add(callback);
 
   /// The queue the emails wait in, consumed by every instance.
   ///
@@ -169,8 +167,7 @@ abstract final class SmtpCapability {
   ///
   /// Throws a [BindingError] before [open].
   @internal
-  static JobSeal get seal =>
-      _state.seal ?? (throw BindingError('mail', 'SmtpCapability.open'));
+  static JobSeal get seal => _state.seal ?? (throw BindingError('mail', 'SmtpCapability.open'));
 
   /// Opens the service at [url], sending as [from] unless an email names
   /// its own sender.
@@ -227,9 +224,7 @@ abstract final class SmtpCapability {
     Models.register<MailEvent>(MailEvent.fromJson);
     _state.seal = seal ?? JobSeal.ephemeral();
     const marker = SentMarker();
-    final suppression = suppressions == null
-        ? null
-        : SuppressionGuard(suppressions);
+    final suppression = suppressions == null ? null : SuppressionGuard(suppressions);
     _state.suppressions = suppressions;
     _state.delivery = Delivery(
       mailer,
@@ -286,10 +281,9 @@ abstract final class SmtpCapability {
   /// [BindingError] before [open].
   @internal
   static Future<void> deliver(Email email) =>
-      (_state.delivery ?? (throw BindingError('mail', 'SmtpCapability.open')))
-          .deliver(
-            email,
-          );
+      (_state.delivery ?? (throw BindingError('mail', 'SmtpCapability.open'))).deliver(
+        email,
+      );
 
   /// Lets [address] receive emails again, after a refusal had put it on the
   /// suppression list: the mailbox was created, or the refusal was a

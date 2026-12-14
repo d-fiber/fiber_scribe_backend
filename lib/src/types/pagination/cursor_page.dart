@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/pagination/query_number.dart';
+import '../errors/refusal.dart';
+import 'query_number.dart';
 
 /// Which page of a list a caller asks for: the [size] rows that come after
 /// the row [after] names, or the first ones.
@@ -103,8 +103,7 @@ final class CursorPage<T> {
   final String? next;
 
   /// This page with each item turned by [convert], the same cursor kept.
-  CursorPage<U> map<U>(U Function(T item) convert) =>
-      CursorPage(List<U>.unmodifiable(items.map(convert)), next);
+  CursorPage<U> map<U>(U Function(T item) convert) => CursorPage(List<U>.unmodifiable(items.map(convert)), next);
 
   /// The page as it goes on the wire, each item turned by [item].
   Map<String, Object?> toJson(Object? Function(T value) item) => {

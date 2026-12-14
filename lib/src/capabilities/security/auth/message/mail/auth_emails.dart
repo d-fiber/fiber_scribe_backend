@@ -34,9 +34,9 @@ library;
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/messages/smtp/smtp_client.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_mail.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
+import '../../../../messages/smtp/smtp_client.dart';
+import '../../token/token_purpose.dart';
+import 'auth_mail.dart';
 
 /// The email of a sign-in code, which confirms a sign-in from a device not
 /// trusted yet, named `auth-sign-in-code`.
@@ -44,135 +44,128 @@ import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
 /// ```dart
 /// signInCodeEmail.name; // auth-sign-in-code
 /// ```
-final SmtpClient<AuthMail> signInCodeEmail =
-    SmtpClientBuilder<AuthMail>('auth-sign-in-code')
-      ..subject((mail) => 'Your sign-in code')
-      ..text(
-        (mail) =>
-            'Your sign-in code is ${mail.secret}. It expires in '
-            '${mail.lifetime.inMinutes} minutes.\n\n'
-            'If you did not try to sign in, someone knows your password: '
-            'change it.',
-      )
-      ..html(
-        (mail) =>
-            '<p>Your sign-in code is '
-            '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
-            'in ${mail.lifetime.inMinutes} minutes.</p>\n'
-            '<p>If you did not try to sign in, someone knows your password: '
-            'change it.</p>',
-      );
+final SmtpClient<AuthMail> signInCodeEmail = SmtpClientBuilder<AuthMail>('auth-sign-in-code')
+  ..subject((mail) => 'Your sign-in code')
+  ..text(
+    (mail) =>
+        'Your sign-in code is ${mail.secret}. It expires in '
+        '${mail.lifetime.inMinutes} minutes.\n\n'
+        'If you did not try to sign in, someone knows your password: '
+        'change it.',
+  )
+  ..html(
+    (mail) =>
+        '<p>Your sign-in code is '
+        '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
+        'in ${mail.lifetime.inMinutes} minutes.</p>\n'
+        '<p>If you did not try to sign in, someone knows your password: '
+        'change it.</p>',
+  );
 
 /// The email of a password reset, which carries the link that sets a new
 /// password, named `auth-password-reset`.
-final SmtpClient<AuthMail> passwordResetEmail =
-    SmtpClientBuilder<AuthMail>('auth-password-reset')
-      ..subject((mail) => 'Reset your password')
-      ..text(
-        (mail) =>
-            'Open this link to choose a new password. It expires in '
-            '${mail.lifetime.inMinutes} minutes.\n\n${mail.link}\n\n'
-            'If you did not ask for it, ignore this email.',
-      )
-      ..html(
-        (mail) =>
-            '<p><a href="${htmlEscape.convert('${mail.link}')}">Choose a new '
-            'password</a>. The link expires in ${mail.lifetime.inMinutes} '
-            'minutes.</p>\n'
-            '<p>If you did not ask for it, ignore this email.</p>',
-      );
+final SmtpClient<AuthMail> passwordResetEmail = SmtpClientBuilder<AuthMail>('auth-password-reset')
+  ..subject((mail) => 'Reset your password')
+  ..text(
+    (mail) =>
+        'Open this link to choose a new password. It expires in '
+        '${mail.lifetime.inMinutes} minutes.\n\n${mail.link}\n\n'
+        'If you did not ask for it, ignore this email.',
+  )
+  ..html(
+    (mail) =>
+        '<p><a href="${htmlEscape.convert('${mail.link}')}">Choose a new '
+        'password</a>. The link expires in ${mail.lifetime.inMinutes} '
+        'minutes.</p>\n'
+        '<p>If you did not ask for it, ignore this email.</p>',
+  );
 
 /// The email that proves an address, which carries the link that proves
 /// it, named `auth-email-verification`.
-final SmtpClient<AuthMail> emailVerificationEmail =
-    SmtpClientBuilder<AuthMail>('auth-email-verification')
-      ..subject((mail) => 'Confirm your email')
-      ..text((mail) => 'Open this link to confirm your email.\n\n${mail.link}')
-      ..html(
-        (mail) =>
-            '<p><a href="${htmlEscape.convert('${mail.link}')}">Confirm your '
-            'email</a>.</p>',
-      );
+final SmtpClient<AuthMail> emailVerificationEmail = SmtpClientBuilder<AuthMail>('auth-email-verification')
+  ..subject((mail) => 'Confirm your email')
+  ..text((mail) => 'Open this link to confirm your email.\n\n${mail.link}')
+  ..html(
+    (mail) =>
+        '<p><a href="${htmlEscape.convert('${mail.link}')}">Confirm your '
+        'email</a>.</p>',
+  );
 
 /// The email of the code that proves the address of a sign-up before its
 /// account is created, named `auth-sign-up-code`.
-final SmtpClient<AuthMail> signUpCodeEmail =
-    SmtpClientBuilder<AuthMail>('auth-sign-up-code')
-      ..subject((mail) => 'Confirm your email')
-      ..text(
-        (mail) =>
-            'Your confirmation code is ${mail.secret}. It expires in '
-            '${mail.lifetime.inMinutes} minutes.\n\n'
-            'If you did not create an account, ignore this email.',
-      )
-      ..html(
-        (mail) =>
-            '<p>Your confirmation code is '
-            '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
-            'in ${mail.lifetime.inMinutes} minutes.</p>\n'
-            '<p>If you did not create an account, ignore this email.</p>',
-      );
+final SmtpClient<AuthMail> signUpCodeEmail = SmtpClientBuilder<AuthMail>('auth-sign-up-code')
+  ..subject((mail) => 'Confirm your email')
+  ..text(
+    (mail) =>
+        'Your confirmation code is ${mail.secret}. It expires in '
+        '${mail.lifetime.inMinutes} minutes.\n\n'
+        'If you did not create an account, ignore this email.',
+  )
+  ..html(
+    (mail) =>
+        '<p>Your confirmation code is '
+        '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
+        'in ${mail.lifetime.inMinutes} minutes.</p>\n'
+        '<p>If you did not create an account, ignore this email.</p>',
+  );
 
 /// The email of the code that signs in to an account without a password,
 /// named `auth-email-code`.
-final SmtpClient<AuthMail> emailCodeEmail =
-    SmtpClientBuilder<AuthMail>('auth-email-code')
-      ..subject((mail) => 'Your sign-in code')
-      ..text(
-        (mail) =>
-            'Your sign-in code is ${mail.secret}. It expires in '
-            '${mail.lifetime.inMinutes} minutes.\n\n'
-            'If you did not ask for it, ignore this email: no one can sign '
-            'in without the code.',
-      )
-      ..html(
-        (mail) =>
-            '<p>Your sign-in code is '
-            '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
-            'in ${mail.lifetime.inMinutes} minutes.</p>\n'
-            '<p>If you did not ask for it, ignore this email: no one can sign '
-            'in without the code.</p>',
-      );
+final SmtpClient<AuthMail> emailCodeEmail = SmtpClientBuilder<AuthMail>('auth-email-code')
+  ..subject((mail) => 'Your sign-in code')
+  ..text(
+    (mail) =>
+        'Your sign-in code is ${mail.secret}. It expires in '
+        '${mail.lifetime.inMinutes} minutes.\n\n'
+        'If you did not ask for it, ignore this email: no one can sign '
+        'in without the code.',
+  )
+  ..html(
+    (mail) =>
+        '<p>Your sign-in code is '
+        '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
+        'in ${mail.lifetime.inMinutes} minutes.</p>\n'
+        '<p>If you did not ask for it, ignore this email: no one can sign '
+        'in without the code.</p>',
+  );
 
 /// The email of the code that proves the owner of a session again before
 /// a sensitive change, named `auth-reauthentication-code`.
-final SmtpClient<AuthMail> reauthenticationCodeEmail =
-    SmtpClientBuilder<AuthMail>('auth-reauthentication-code')
-      ..subject((mail) => 'Confirm it is you')
-      ..text(
-        (mail) =>
-            'Your confirmation code is ${mail.secret}. It expires in '
-            '${mail.lifetime.inMinutes} minutes.\n\n'
-            'It was asked to change the security of your account. If it '
-            'was not you, change your password.',
-      )
-      ..html(
-        (mail) =>
-            '<p>Your confirmation code is '
-            '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
-            'in ${mail.lifetime.inMinutes} minutes.</p>\n'
-            '<p>It was asked to change the security of your account. If it '
-            'was not you, change your password.</p>',
-      );
+final SmtpClient<AuthMail> reauthenticationCodeEmail = SmtpClientBuilder<AuthMail>('auth-reauthentication-code')
+  ..subject((mail) => 'Confirm it is you')
+  ..text(
+    (mail) =>
+        'Your confirmation code is ${mail.secret}. It expires in '
+        '${mail.lifetime.inMinutes} minutes.\n\n'
+        'It was asked to change the security of your account. If it '
+        'was not you, change your password.',
+  )
+  ..html(
+    (mail) =>
+        '<p>Your confirmation code is '
+        '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
+        'in ${mail.lifetime.inMinutes} minutes.</p>\n'
+        '<p>It was asked to change the security of your account. If it '
+        'was not you, change your password.</p>',
+  );
 
 /// The email of the code that proves a new address before it replaces the
 /// old one, named `auth-email-change-code`.
-final SmtpClient<AuthMail> emailChangeCodeEmail =
-    SmtpClientBuilder<AuthMail>('auth-email-change-code')
-      ..subject((mail) => 'Confirm your new email')
-      ..text(
-        (mail) =>
-            'Your confirmation code is ${mail.secret}. It expires in '
-            '${mail.lifetime.inMinutes} minutes.\n\n'
-            'If you did not ask to use this address, ignore this email.',
-      )
-      ..html(
-        (mail) =>
-            '<p>Your confirmation code is '
-            '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
-            'in ${mail.lifetime.inMinutes} minutes.</p>\n'
-            '<p>If you did not ask to use this address, ignore this email.</p>',
-      );
+final SmtpClient<AuthMail> emailChangeCodeEmail = SmtpClientBuilder<AuthMail>('auth-email-change-code')
+  ..subject((mail) => 'Confirm your new email')
+  ..text(
+    (mail) =>
+        'Your confirmation code is ${mail.secret}. It expires in '
+        '${mail.lifetime.inMinutes} minutes.\n\n'
+        'If you did not ask to use this address, ignore this email.',
+  )
+  ..html(
+    (mail) =>
+        '<p>Your confirmation code is '
+        '<strong>${htmlEscape.convert(mail.secret)}</strong>. It expires '
+        'in ${mail.lifetime.inMinutes} minutes.</p>\n'
+        '<p>If you did not ask to use this address, ignore this email.</p>',
+  );
 
 /// scribe's template of the email of [purpose], which a role uses unless
 /// `AuthClientBuilder.emails` gave its own.

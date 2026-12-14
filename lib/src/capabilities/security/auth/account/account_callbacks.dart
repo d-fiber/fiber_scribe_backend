@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/account/account_event.dart';
-import 'package:scribe/src/capabilities/shared/callbacks.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../shared/callbacks.dart';
+import 'account_event.dart';
 
 /// The logger of `auth`, whose lines carry the scope `auth`.
 const Logger _log = Logger('auth');

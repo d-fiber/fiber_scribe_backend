@@ -75,8 +75,7 @@ void main() {
   Map<String, Object?>? decoded(RealtimeEvent? event) =>
       event == null ? null : jsonDecode(event.data) as Map<String, Object?>;
 
-  Future<Order> aliceOrder() async =>
-      ok(await asCaller(account(alice), () => orderTable.insert(orderDraft())));
+  Future<Order> aliceOrder() async => ok(await asCaller(account(alice), () => orderTable.insert(orderDraft())));
 
   test(
     'shows the row to the caller who reads it, and left to one who does not',

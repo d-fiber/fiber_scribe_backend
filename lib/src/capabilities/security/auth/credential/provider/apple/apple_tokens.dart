@@ -30,14 +30,15 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/apple/apple_signing.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/sealed_box.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../../../clients/cloud/http/cloud_exception.dart';
+import '../../../../../../process/logging/logger.dart';
+import '../../../../../../types/values/clock.dart';
+import '../../../crypto/encoding/base64_url.dart';
+import '../../../crypto/sealed_box.dart';
+import '../../../tables/gen/database.dart';
+import 'apple_signing.dart';
 
 /// The journal of `auth`, which names a revocation Apple did not confirm.
 const Logger _log = Logger('auth');
@@ -170,13 +171,12 @@ final class AppleTokens {
 
   /// [grant], issued to [clientId], sealed for the credential of
   /// [accountId].
-  String seal(AccountId accountId, String clientId, AppleGrant grant) =>
-      _box.seal(
-        utf8.encode(
-          jsonEncode({'client': clientId, 'token': grant.refreshToken}),
-        ),
-        accountId,
-      );
+  String seal(AccountId accountId, String clientId, AppleGrant grant) => _box.seal(
+    utf8.encode(
+      jsonEncode({'client': clientId, 'token': grant.refreshToken}),
+    ),
+    accountId,
+  );
 
   /// Revokes the refresh token [sealed] holds for [accountId], as [revoke]
   /// does, and answers whether Apple confirmed.
@@ -221,13 +221,12 @@ final class AppleTokens {
   void close() => _client.close();
 
   /// Posts [fields] as a form to the endpoint [name].
-  Future<CloudResponse> _post(String name, Map<String, String> fields) =>
-      _client.send(
-        'POST',
-        _base.resolve(name),
-        headers: const {'content-type': 'application/x-www-form-urlencoded'},
-        body: utf8.encode(Uri(queryParameters: fields).query),
-      );
+  Future<CloudResponse> _post(String name, Map<String, String> fields) => _client.send(
+    'POST',
+    _base.resolve(name),
+    headers: const {'content-type': 'application/x-www-form-urlencoded'},
+    body: utf8.encode(Uri(queryParameters: fields).query),
+  );
 
   /// The `sub` of the identity token [idToken] Apple returned with a
   /// grant, or null when the token was not issued to [clientId].
@@ -253,6 +252,5 @@ final class AppleTokens {
   }
 
   /// [json] encoded as one part of a JSON Web Token.
-  static String _part(Map<String, Object?> json) =>
-      encodeBase64Url(utf8.encode(jsonEncode(json)));
+  static String _part(Map<String, Object?> json) => encodeBase64Url(utf8.encode(jsonEncode(json)));
 }

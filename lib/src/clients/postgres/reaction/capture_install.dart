@@ -27,15 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/reaction/capture.dart';
-import 'package:scribe/src/clients/postgres/reaction/row_operation.dart';
-import 'package:scribe/src/clients/postgres/reaction/table_reactions.dart';
-import 'package:scribe/src/clients/postgres/reaction/trigger_outbox.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../process/logging/logger.dart';
+import '../database/database.dart';
+import '../sql/raw/column.dart';
+import '../sql/raw/row.dart';
+import '../sql/sql_identifier.dart';
+import 'capture.dart';
+import 'row_operation.dart';
+import 'table_reactions.dart';
+import 'trigger_outbox.dart';
 
 /// The logger of the installation, whose lines carry the scope
 /// `trigger:install`.
@@ -145,8 +145,7 @@ Future<List<Capture>> installCaptures(
 /// ```
 List<ReactionKey> reactionKeys(List<TableReactions<Object?>> declared) => [
   for (final reactions in declared)
-    for (final operation in reactions.operations)
-      ReactionKey(reactions.table, operation),
+    for (final operation in reactions.operations) ReactionKey(reactions.table, operation),
 ];
 
 /// The key of each operation a reaction of the project is declared to on
@@ -154,8 +153,7 @@ List<ReactionKey> reactionKeys(List<TableReactions<Object?>> declared) => [
 /// watched.
 List<ReactionKey> reactedKeys(List<TableReactions<Object?>> declared) => [
   for (final reactions in declared)
-    for (final operation in reactions.reacted)
-      ReactionKey(reactions.table, operation),
+    for (final operation in reactions.reacted) ReactionKey(reactions.table, operation),
 ];
 
 /// Records in `__trigger_declared__` that an instance reacts now to each
@@ -322,8 +320,7 @@ Future<int> _writeFunctions(List<Capture> captures) async {
     if (row != null &&
         row.get(const Column<String>('source')) == capture.source &&
         !row.get(const Column<bool>('definer')) &&
-        row.get(const Column<List<Object?>>('settings')).join('\n') ==
-            Capture.settings.join('\n')) {
+        row.get(const Column<List<Object?>>('settings')).join('\n') == Capture.settings.join('\n')) {
       continue;
     }
     await Postgres.internalSql(

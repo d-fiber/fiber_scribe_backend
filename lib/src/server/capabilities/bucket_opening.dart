@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/storage/bucket/bucket_capability.dart';
+import 'capability.dart';
 
 /// The storage, which opens when `BUCKET_URL` is set and brings its
 /// reconciliation, a cron.

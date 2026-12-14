@@ -32,7 +32,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/types/errors/refusal.dart';
+import '../../types/errors/refusal.dart';
 
 /// The form a body carries, parsed from its content type.
 ///

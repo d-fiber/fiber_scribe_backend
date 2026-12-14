@@ -45,12 +45,10 @@ String testUrl(String name, String example) {
 }
 
 /// The SMTP side of the Mailpit of the dev stack.
-String smtpTestUrl() =>
-    testUrl('SMTP_TEST_URL', 'smtp://tester:secret@localhost:59425');
+String smtpTestUrl() => testUrl('SMTP_TEST_URL', 'smtp://tester:secret@localhost:59425');
 
 /// The API of the Mailpit of the dev stack.
-Uri mailpitApi() =>
-    Uri.parse(testUrl('MAILPIT_TEST_URL', 'http://127.0.0.1:59426'));
+Uri mailpitApi() => Uri.parse(testUrl('MAILPIT_TEST_URL', 'http://127.0.0.1:59426'));
 
 /// The message [id] as Mailpit stored it, read through its API: the
 /// lines Mailpit adds on top, `Bcc` with the envelope recipients no header
@@ -80,9 +78,7 @@ Future<Map<String, Object?>> receivedWithSubject(String subject) async {
     }
 
     for (var attempt = 0; attempt < 20; attempt++) {
-      final found =
-          (await get('/api/v1/search', {'query': 'subject:"$subject"'}))!
-              as Map<String, Object?>;
+      final found = (await get('/api/v1/search', {'query': 'subject:"$subject"'}))! as Map<String, Object?>;
       final messages = found['messages'] as List<Object?>? ?? const [];
       if (messages.isNotEmpty) {
         final id = (messages.first! as Map<String, Object?>)['ID'];

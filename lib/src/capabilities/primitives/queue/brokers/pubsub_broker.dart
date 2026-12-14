@@ -28,14 +28,15 @@
 // in legal action.
 
 import 'package:engine/services.dart' show QueueBrokerHandle;
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_url.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
-import 'package:scribe/src/clients/cloud/google/google_api.dart';
-import 'package:scribe/src/clients/cloud/google/google_service_account.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/google/google_api.dart';
+import '../../../../clients/cloud/google/google_service_account.dart';
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/values/clock.dart';
+import '../addressing/queue_url.dart';
+import '../declaration/queue_name.dart';
+import 'broker.dart';
 
 /// The logger of the package, for the warning on a subscription without
 /// a dead-letter policy.
@@ -135,8 +136,7 @@ final class PubSubBroker implements Broker {
   }
 
   @override
-  Future<void> publish(String queue, String body) =>
-      cloudCall(() => _broker.publish(queue, body, now: Clock.now()));
+  Future<void> publish(String queue, String body) => cloudCall(() => _broker.publish(queue, body, now: Clock.now()));
 
   /// At most [max] messages of [queue], pulled every second until one
   /// comes or [wait] passes, then hidden for [visibility], at most ten
@@ -180,8 +180,7 @@ final class PubSubBroker implements Broker {
 
   @override
   Future<void> acknowledge(String queue, ReceivedMessage message) => cloudCall(
-    () =>
-        _broker.acknowledge(queue, message.receipt as String, now: Clock.now()),
+    () => _broker.acknowledge(queue, message.receipt as String, now: Clock.now()),
   );
 
   /// Null: Pub/Sub does not count the messages of a subscription through

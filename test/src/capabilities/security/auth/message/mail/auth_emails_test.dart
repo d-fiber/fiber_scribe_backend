@@ -49,9 +49,7 @@ Future<Map<String, Object?>> _receivedBy(String address) async {
     }
 
     for (var attempt = 0; attempt < 20; attempt++) {
-      final found =
-          (await get('/api/v1/search', {'query': 'to:"$address"'}))!
-              as Map<String, Object?>;
+      final found = (await get('/api/v1/search', {'query': 'to:"$address"'}))! as Map<String, Object?>;
       final messages = found['messages'] as List<Object?>? ?? const [];
       if (messages.isNotEmpty) {
         final id = (messages.first! as Map<String, Object?>)['ID'];

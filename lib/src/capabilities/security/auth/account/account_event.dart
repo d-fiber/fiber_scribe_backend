@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../../../types/models/json_model.dart';
 
 /// What happened to an account, as the callbacks of `AuthCapability` hear
 /// it: who, of which role, and how, never a secret nor an address.

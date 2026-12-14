@@ -28,9 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
+import '../cron_event.dart';
+import '../run/cron_try.dart';
+import '../run/outcome.dart';
 
 /// One piece of news about a try of a cron, which the runner and the loop
 /// tell every `CronObserver`.

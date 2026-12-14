@@ -109,15 +109,13 @@ final class Envelope {
   /// ```dart
   /// Envelope.startOf('01a0'); // {"id":"01a0",
   /// ```
-  static String startOf(String id) =>
-      '{"id":${jsonEncode(id).replaceAllMapped(_noncharacters, _escaped)},';
+  static String startOf(String id) => '{"id":${jsonEncode(id).replaceAllMapped(_noncharacters, _escaped)},';
 
   /// The two noncharacters SQS refuses in a message, U+FFFE and U+FFFF.
   static final RegExp _noncharacters = RegExp('[\uFFFE\uFFFF]');
 
   /// The JSON escape of the noncharacter [match] found.
-  static String _escaped(Match match) =>
-      '\\u${match[0]!.codeUnitAt(0).toRadixString(16)}';
+  static String _escaped(Match match) => '\\u${match[0]!.codeUnitAt(0).toRadixString(16)}';
 
   /// This envelope at [attempt], for a retry.
   Envelope at(int attempt) => Envelope(id: id, data: data, attempt: attempt);

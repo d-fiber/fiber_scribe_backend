@@ -42,8 +42,7 @@ final class Conjunction extends Condition {
   final List<Condition> conditions;
 
   @override
-  void writeTo(SqlStatement statement) =>
-      _writeGroup(statement, conditions, ' AND ');
+  void writeTo(SqlStatement statement) => _writeGroup(statement, conditions, ' AND ');
 }
 
 /// Rows that match at least one condition of a list, written between
@@ -59,8 +58,7 @@ final class Disjunction extends Condition {
   final List<Condition> conditions;
 
   @override
-  void writeTo(SqlStatement statement) =>
-      _writeGroup(statement, conditions, ' OR ');
+  void writeTo(SqlStatement statement) => _writeGroup(statement, conditions, ' OR ');
 }
 
 /// The rows that do not match a condition: those where it is false or

@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:engine/services.dart' as engine;
-import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../process/config/kit_address.dart';
+import '../../../types/errors/programming_error.dart';
 
 export 'package:engine/services.dart' show ValkeyNode, ValkeyTopology;
 
@@ -64,8 +64,7 @@ export 'package:engine/services.dart' show ValkeyNode, ValkeyTopology;
 /// url.pool; // 2
 /// final client = ValkeyClient(url);
 /// ```
-extension type ValkeyUrl._(engine.ValkeyUrl _address)
-    implements engine.ValkeyUrl {
+extension type ValkeyUrl._(engine.ValkeyUrl _address) implements engine.ValkeyUrl {
   /// The address in [raw], read for the variable [variable], trusting only
   /// [certificateAuthority] when given.
   ///

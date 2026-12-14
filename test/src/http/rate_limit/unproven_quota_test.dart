@@ -73,9 +73,8 @@ Handler _guarded() {
       .addMiddleware(requestScope())
       .addMiddleware(
         bearerAuthentication<AuthenticatedCaller>(
-          authenticator: (context, token) async => token == 'good'
-              ? const AuthenticatedCaller(id: 'ana', role: 'member')
-              : null,
+          authenticator: (context, token) async =>
+              token == 'good' ? const AuthenticatedCaller(id: 'ana', role: 'member') : null,
         ),
       )
       .addHandler(router.call);
@@ -90,17 +89,14 @@ Handler _basicGuarded(Future<void> held, void Function() checked) {
           authenticator: (context, username, password) async {
             checked();
             await held;
-            return password == 'right'
-                ? const AuthenticatedCaller(id: 'ana', role: 'member')
-                : null;
+            return password == 'right' ? const AuthenticatedCaller(id: 'ana', role: 'member') : null;
           },
         ),
       )
       .addHandler(router.call);
 }
 
-String _basicOf(String password) =>
-    'Basic ${base64Encode(utf8.encode('ana:$password'))}';
+String _basicOf(String password) => 'Basic ${base64Encode(utf8.encode('ana:$password'))}';
 
 Future<List<int>> _statuses(
   Handler handler,
@@ -109,8 +105,7 @@ Future<List<int>> _statuses(
   int calls, {
   Map<String, String> headers = const {},
 }) async => [
-  for (var i = 0; i < calls; i++)
-    (await send(handler, method, path, headers: headers)).status,
+  for (var i = 0; i < calls; i++) (await send(handler, method, path, headers: headers)).status,
 ];
 
 void main() {
@@ -155,8 +150,7 @@ void main() {
     final handler = _basicGuarded(held.future, () => checked++);
 
     final calls = [
-      for (var i = 0; i < 30; i++)
-        send(handler, 'GET', '/me', headers: {'authorization': _basicOf('$i')}),
+      for (var i = 0; i < 30; i++) send(handler, 'GET', '/me', headers: {'authorization': _basicOf('$i')}),
     ];
     await Future<void>.delayed(const Duration(milliseconds: 500));
     held.complete();
@@ -234,9 +228,7 @@ void main() {
   test('never charges an authenticated route reached without an account '
       'or any credentials', () async {
     final router = Router()..all('/me', Endpoints([_Me()]).call);
-    final handler = const Pipeline()
-        .addMiddleware(requestScope())
-        .addHandler(router.call);
+    final handler = const Pipeline().addMiddleware(requestScope()).addHandler(router.call);
 
     final statuses = await _statuses(handler, 'GET', '/me', 25);
 

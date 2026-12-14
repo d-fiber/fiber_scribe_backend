@@ -36,8 +36,7 @@ final class _Count extends Get<void> {
   int value = 1;
 
   @override
-  Result<Map<String, Object?>> call(RequestContext<void> context) =>
-      Ok({'count': value});
+  Result<Map<String, Object?>> call(RequestContext<void> context) => Ok({'count': value});
 }
 
 final class _Text extends Get<void> {
@@ -47,8 +46,7 @@ final class _Text extends Get<void> {
 
 final class _Add extends Post<void> {
   @override
-  Result<Map<String, Object?>> call(RequestContext<void> context) =>
-      const Ok({'added': true});
+  Result<Map<String, Object?>> call(RequestContext<void> context) => const Ok({'added': true});
 }
 
 final class _Signed extends Get<void> {

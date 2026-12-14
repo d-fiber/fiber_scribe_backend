@@ -30,10 +30,11 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/testing/context_double.dart';
-import 'package:scribe/src/testing/matchers/status.dart';
 import 'package:test/test.dart';
+
+import '../../../scribe.dart';
+import '../context_double.dart';
+import 'status.dart';
 
 /// Expects [handler] to answer 405 to every method but [allowedMethods].
 ///

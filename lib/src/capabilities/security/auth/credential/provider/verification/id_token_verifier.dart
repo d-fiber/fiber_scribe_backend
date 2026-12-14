@@ -28,12 +28,13 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/verification/provider_key_set.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/verified_identity.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../../../clients/cloud/http/cloud_exception.dart';
+import '../../../../../../types/values/clock.dart';
+import '../identity_provider.dart';
+import '../verified_identity.dart';
+import 'provider_key_set.dart';
 
 /// Checks the identity tokens a provider gives a client, Google, Apple or
 /// an OpenID Connect provider, so that the server can open a session for
@@ -129,15 +130,14 @@ final class IdTokenVerifier {
 
   /// What [token] proves for the sign-in of [nonce], checked with [keys]
   /// under the issuers, the audiences and the algorithms of [provider].
-  IdTokenVerdict _check(String token, String nonce, ProviderKeys? keys) =>
-      verifyIdToken(
-        token,
-        nonce: nonce,
-        keys: keys,
-        issuers: provider.issuers,
-        audiences: audiences,
-        algorithms: _keys.algorithms,
-        now: Clock.now(),
-        skew: skew,
-      );
+  IdTokenVerdict _check(String token, String nonce, ProviderKeys? keys) => verifyIdToken(
+    token,
+    nonce: nonce,
+    keys: keys,
+    issuers: provider.issuers,
+    audiences: audiences,
+    algorithms: _keys.algorithms,
+    now: Clock.now(),
+    skew: skew,
+  );
 }

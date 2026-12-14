@@ -77,8 +77,7 @@ void main() {
   }
 
   Future<String> enrolled(AuthenticatedCaller caller) async {
-    final started =
-        await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
+    final started = await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
     final issued =
         await asRequest(
               () => user.mfa.confirmTotp(caller, codeOf(started.secret)),
@@ -143,8 +142,7 @@ void main() {
 
   test('takes a recovery code once, and tells the owner', () async {
     final (email, device, caller) = await signedUp();
-    final started =
-        await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
+    final started = await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
     final codes =
         (await asRequest(
                   () => user.mfa.confirmTotp(caller, codeOf(started.secret)),
@@ -249,18 +247,14 @@ void main() {
 
   test('replaces the recovery codes, the old ones spent for good', () async {
     final (email, device, caller) = await signedUp();
-    final started =
-        await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
+    final started = await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
     final old =
         (await asRequest(
                   () => user.mfa.confirmTotp(caller, codeOf(started.secret)),
                 )
                 as RecoveryCodesIssued)
             .codes;
-    final fresh =
-        (await asRequest(() => user.mfa.newRecoveryCodes(caller))
-                as RecoveryCodesIssued)
-            .codes;
+    final fresh = (await asRequest(() => user.mfa.newRecoveryCodes(caller)) as RecoveryCodesIssued).codes;
     expect(fresh, hasLength(10));
     expect(fresh.toSet().intersection(old.toSet()), isEmpty);
     expect(await user.mfa.recoveryCodesLeft(AccountId(caller.id)), 10);

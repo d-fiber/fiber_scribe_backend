@@ -49,8 +49,7 @@ void main() {
   setUp(() async => provider = await FakeProvider.start());
   tearDown(() => provider.close());
 
-  String basic(String user, String secret) =>
-      'Basic ${base64.encode(utf8.encode('$user:$secret'))}';
+  String basic(String user, String secret) => 'Basic ${base64.encode(utf8.encode('$user:$secret'))}';
 
   group('Twilio', () {
     TwilioSender sender() => TwilioSender(

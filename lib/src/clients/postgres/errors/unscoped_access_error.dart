@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/scope/system.dart';
 
 /// A table owned by someone, reached with no request to say who is asking.
 ///

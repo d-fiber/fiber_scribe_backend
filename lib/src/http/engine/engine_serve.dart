@@ -102,14 +102,12 @@ final class EngineDispatch {
   /// of the root zone, which ends the process. The zone is forked once, so a request costs
   /// one `run`. The answer is handed back to the engine, which answers 500
   /// a request whose answer fails before it was written.
-  Future<void> guarded(engine.EngineRequest exchange) =>
-      _zone.run(() => call(exchange));
+  Future<void> guarded(engine.EngineRequest exchange) => _zone.run(() => call(exchange));
 
   /// The zone [guarded] runs every request in.
   static final _zone = Zone.root.fork(
     specification: ZoneSpecification(
-      handleUncaughtError: (self, parent, zone, error, stackTrace) =>
-          _escaped(error, stackTrace),
+      handleUncaughtError: (self, parent, zone, error, stackTrace) => _escaped(error, stackTrace),
     ),
   );
 
@@ -134,8 +132,7 @@ final class EngineDispatch {
       final request = Request._(_EngineSource(exchange));
       if (handler == null) {
         await _answerOnEngine(exchange, Router.routeNotFound);
-      } else if (await _answer(handler, request, exchange)
-          case final response?) {
+      } else if (await _answer(handler, request, exchange) case final response?) {
         await _answerOnEngine(exchange, response);
       }
     } finally {
@@ -284,8 +281,7 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
   }
 
   @override
-  HttpConnectionsInfo connectionsInfo() =>
-      HttpConnectionsInfo()..active = _dispatch.inFlight;
+  HttpConnectionsInfo connectionsInfo() => HttpConnectionsInfo()..active = _dispatch.inFlight;
 
   @override
   StreamSubscription<HttpRequest> listen(
@@ -425,9 +421,7 @@ EngineHttpServer attachEngine(
 void logEngineRecord(engine.LogRecord record) {
   final fields = <String, Object?>{
     for (final MapEntry(:key, :value) in record.fields.entries)
-      key: key == 'query' && value is String
-          ? Redaction.redactText(value)
-          : value,
+      key: key == 'query' && value is String ? Redaction.redactText(value) : value,
   };
   Logger(record.logger.isEmpty ? 'http' : record.logger).log(
     switch (record.level) {
@@ -481,9 +475,7 @@ List<engine.EngineRoute> engineRoutesOf(ScribeRoute route) => [
       bodyTimeout: endpoint.bodyTimeout,
       deadline:
           endpoint.deadline ??
-          (endpoint.bodyTimeout > defaultRequestDeadline
-              ? endpoint.bodyTimeout
-              : defaultRequestDeadline),
+          (endpoint.bodyTimeout > defaultRequestDeadline ? endpoint.bodyTimeout : defaultRequestDeadline),
     ),
 ];
 

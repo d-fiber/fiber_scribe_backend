@@ -99,9 +99,7 @@ void main() {
         reason: 'the row was read at version 1, and is at 2',
       );
       ok(
-        await noteTable
-            .where((o) => o.id.eq(read.id))
-            .update((o) => o.body('again')),
+        await noteTable.where((o) => o.id.eq(read.id)).update((o) => o.body('again')),
       );
       expect((await noteTable.find(read.id))?.version, 3);
       expect(
@@ -122,9 +120,7 @@ void main() {
         held.complete();
         await release.future;
         ok(
-          await noteTable
-              .where((o) => o.id.eq(note.id))
-              .update((o) => o.body('first')),
+          await noteTable.where((o) => o.id.eq(note.id)).update((o) => o.body('first')),
         );
       });
       await held.future;
@@ -136,10 +132,7 @@ void main() {
         reason: 'a worker passes over the row another holds',
       );
       final second = Postgres.transaction(() async {
-        final row = await noteTable
-            .where((o) => o.id.eq(note.id))
-            .forUpdate()
-            .one();
+        final row = await noteTable.where((o) => o.id.eq(note.id)).forUpdate().one();
         return row?.body;
       });
       release.complete();
@@ -370,8 +363,7 @@ void main() {
     test('statements of two scopes run at once each see their own', () async {
       final seen = await Postgres.transaction(
         () => Future.wait([
-          for (var round = 0; round < 20; round++)
-            ownerSeenBy(RowScope.owner(round.isEven ? alice : bob)),
+          for (var round = 0; round < 20; round++) ownerSeenBy(RowScope.owner(round.isEven ? alice : bob)),
         ]),
       );
       expect(seen, [

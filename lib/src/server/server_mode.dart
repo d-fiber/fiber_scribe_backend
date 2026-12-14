@@ -31,16 +31,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/http/alchemy/alchemy.dart';
-import 'package:scribe/src/http/middleware/trusted_origins.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/server/isolate_count.dart';
-import 'package:scribe/src/server/live_reload.dart';
-import 'package:scribe/src/server/scribe_server.dart';
-import 'package:scribe/src/server/server_boot.dart';
-import 'package:scribe/src/server/server_isolate.dart';
-import 'package:scribe/src/server/shutdown.dart';
+import '../http/alchemy/alchemy.dart';
+import '../http/middleware/trusted_origins.dart';
+import '../process/config/environment.dart';
+import '../process/logging/logger.dart';
+import 'isolate_count.dart';
+import 'live_reload.dart';
+import 'scribe_server.dart';
+import 'server_boot.dart';
+import 'server_isolate.dart';
+import 'shutdown.dart';
 
 /// How a [ScribeServer] listens once its services are open: reloading in
 /// place for `scribe dev`, or on every core and stopping cleanly on a signal
@@ -122,8 +122,7 @@ final class DevelopmentMode extends ServerMode {
   final String? alchemySite;
 
   @override
-  InternetAddress get address =>
-      InternetAddress.tryParse(host) ?? InternetAddress.anyIPv6;
+  InternetAddress get address => InternetAddress.tryParse(host) ?? InternetAddress.anyIPv6;
 
   @override
   int get fallbackPort => port;

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/shared/name_rule.dart';
+import '../../../shared/name_rule.dart';
 
 /// The name of a queue at its broker, and of the dead-letter queue that
 /// goes with it.

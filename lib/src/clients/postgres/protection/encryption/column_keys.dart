@@ -29,7 +29,7 @@
 
 import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../../types/errors/programming_error.dart';
 
 /// The keys that encrypt the columns declared `encrypted`, from
 /// `DATABASE_ENCRYPTION_KEYS`.

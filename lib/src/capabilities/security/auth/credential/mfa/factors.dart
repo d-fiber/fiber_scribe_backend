@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/recovery_codes.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/totp.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/sealed_box.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../types/values/clock.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../crypto/digests.dart';
+import '../../crypto/sealed_box.dart';
+import '../../tables/gen/database.dart';
+import 'recovery_codes.dart';
+import 'totp.dart';
 
 /// The second factors of the accounts: an authenticator app each, and its
 /// recovery codes.
@@ -51,9 +51,7 @@ import 'package:scribe/src/types/values/identifier.dart';
 /// ```
 final class Factors {
   /// The factors sealed and hashed under [tokenSecret].
-  Factors(String tokenSecret)
-    : _box = SealedBox(tokenSecret, 'totp v1'),
-      _secret = tokenSecret;
+  Factors(String tokenSecret) : _box = SealedBox(tokenSecret, 'totp v1'), _secret = tokenSecret;
 
   /// The box that seals the secrets of the apps.
   final SealedBox _box;
@@ -63,8 +61,7 @@ final class Factors {
   final String _secret;
 
   /// Whether [accountId] has a confirmed authenticator app.
-  Future<bool> enabled(AccountId accountId) async =>
-      (await accountTotpTable.find(accountId))?.confirmedAt != null;
+  Future<bool> enabled(AccountId accountId) async => (await accountTotpTable.find(accountId))?.confirmedAt != null;
 
   /// Starts a new authenticator app for [account], named by [issuer], in
   /// place of an unconfirmed one, and answers its secret in base32 and the
@@ -95,13 +92,11 @@ final class Factors {
 
   /// Whether [code] is the current code of the unconfirmed app of
   /// [accountId], which it confirms when it is.
-  Future<bool> confirm(AccountId accountId, String code) =>
-      _accept(accountId, code, confirmed: false);
+  Future<bool> confirm(AccountId accountId, String code) => _accept(accountId, code, confirmed: false);
 
   /// Whether [code] is the current code of the confirmed app of
   /// [accountId], spent from now on.
-  Future<bool> verify(AccountId accountId, String code) =>
-      _accept(accountId, code, confirmed: true);
+  Future<bool> verify(AccountId accountId, String code) => _accept(accountId, code, confirmed: true);
 
   /// A new set of recovery codes for [accountId], in place of the ones it
   /// had, as its owner reads them once.
@@ -147,11 +142,7 @@ final class Factors {
 
   /// How many recovery codes [accountId] has left.
   Future<int> recoveryCodesLeft(AccountId accountId) async =>
-      (await recoveryCodeTable
-              .where((o) => o.accountId.eq(accountId))
-              .limit(RecoveryCodes.count)
-              .get())
-          .length;
+      (await recoveryCodeTable.where((o) => o.accountId.eq(accountId)).limit(RecoveryCodes.count).get()).length;
 
   /// Removes the app and the recovery codes of [accountId].
   Future<void> remove(AccountId accountId) async {
@@ -173,9 +164,7 @@ final class Factors {
   }) async {
     final factor = await accountTotpTable.find(accountId);
     final sealed = factor?.secret;
-    if (factor == null ||
-        sealed == null ||
-        (factor.confirmedAt != null) != confirmed) {
+    if (factor == null || sealed == null || (factor.confirmedAt != null) != confirmed) {
       return false;
     }
     final secret = _box.open(sealed, _context(accountId));
@@ -183,13 +172,11 @@ final class Factors {
     final now = Clock.now();
     final step = Totp.matchingStep(secret, code, now);
     if (step == null || step <= factor.lastStep) return false;
-    final spent = await accountTotpTable
-        .where((o) => o.accountId.eq(accountId)..lastStep.lt(step))
-        .update((o) {
-          o.lastStep(step);
-          if (!confirmed) o.confirmedAt(now);
-          return o;
-        });
+    final spent = await accountTotpTable.where((o) => o.accountId.eq(accountId)..lastStep.lt(step)).update((o) {
+      o.lastStep(step);
+      if (!confirmed) o.confirmedAt(now);
+      return o;
+    });
     return switch (spent) {
       Written(value: 1) => true,
       _ => false,

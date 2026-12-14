@@ -30,7 +30,7 @@
 import 'dart:math';
 
 import 'package:engine/kit.dart' show totpCode, totpMatchingStep;
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base32.dart';
+import '../../crypto/encoding/base32.dart';
 
 /// The time-based one-time codes of an authenticator app (RFC 6238): six
 /// digits, renewed every thirty seconds, computed with HMAC-SHA1 from a
@@ -58,12 +58,10 @@ abstract final class Totp {
   static final Random _random = Random.secure();
 
   /// A new secret of 20 random bytes, the length of an HMAC-SHA1 key.
-  static List<int> newSecret() =>
-      List.generate(20, (_) => _random.nextInt(256));
+  static List<int> newSecret() => List.generate(20, (_) => _random.nextInt(256));
 
   /// The step [at] falls in: the number of periods since the epoch.
-  static int stepAt(DateTime at) =>
-      at.millisecondsSinceEpoch ~/ period.inMilliseconds;
+  static int stepAt(DateTime at) => at.millisecondsSinceEpoch ~/ period.inMilliseconds;
 
   /// The code of six digits that [secret] gives for [step], computed by
   /// the kit of the engine, so that every server of a project agrees on
@@ -79,8 +77,7 @@ abstract final class Totp {
   ///
   /// Every candidate is compared in constant time, and all of them are,
   /// so the time taken says nothing of which one matched.
-  static int? matchingStep(List<int> secret, String code, DateTime now) =>
-      totpMatchingStep(secret, code, now);
+  static int? matchingStep(List<int> secret, String code, DateTime now) => totpMatchingStep(secret, code, now);
 
   /// The address an authenticator app reads from a QR code, naming the
   /// account [label] at [issuer].

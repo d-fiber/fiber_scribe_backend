@@ -53,8 +53,7 @@ String s3TestUrl() => testUrl(
 );
 
 /// The Cloud Storage emulator of the dev stack.
-String gcsTestUrl() =>
-    testUrl('GCS_TEST_URL', 'gs://fiber-test?emulator=127.0.0.1:59403');
+String gcsTestUrl() => testUrl('GCS_TEST_URL', 'gs://fiber-test?emulator=127.0.0.1:59403');
 
 /// Creates the two buckets of [address], [s3TestUrl] by default, when they
 /// do not exist yet.

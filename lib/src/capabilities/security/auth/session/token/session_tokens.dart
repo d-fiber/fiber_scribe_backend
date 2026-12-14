@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
+import '../../tables/gen/database.dart';
 
 /// What a client keeps once a session is open.
 @immutable

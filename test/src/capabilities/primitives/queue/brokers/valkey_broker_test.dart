@@ -73,8 +73,7 @@ void main() {
     }
 
     Future<Object?> pendingCount() async =>
-        ((await client.command(['XPENDING', 'q:$queue', ValkeyBroker.group]))!
-            as List<Object?>)[0];
+        ((await client.command(['XPENDING', 'q:$queue', ValkeyBroker.group]))! as List<Object?>)[0];
 
     test('leaves nothing pending when deleted while pending', () async {
       await broker.publish(queue, 'job');

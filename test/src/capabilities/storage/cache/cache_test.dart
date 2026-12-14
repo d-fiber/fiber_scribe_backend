@@ -51,8 +51,7 @@ final class _BrokenStore implements CacheStore {
   Future<void> set(String key, String value, Duration ttl) async => _fail();
 
   @override
-  Future<void> setMany(List<(String, String, Duration)> entries) async =>
-      _fail();
+  Future<void> setMany(List<(String, String, Duration)> entries) async => _fail();
 
   @override
   Future<void> delete(List<String> keys) async => _fail();
@@ -93,19 +92,16 @@ final class _ExtensionCounter implements CacheStore {
   Future<List<String?>> getMany(List<String> keys) => inner.getMany(keys);
 
   @override
-  Future<void> set(String key, String value, Duration ttl) =>
-      inner.set(key, value, ttl);
+  Future<void> set(String key, String value, Duration ttl) => inner.set(key, value, ttl);
 
   @override
-  Future<void> setMany(List<(String, String, Duration)> entries) =>
-      inner.setMany(entries);
+  Future<void> setMany(List<(String, String, Duration)> entries) => inner.setMany(entries);
 
   @override
   Future<void> delete(List<String> keys) => inner.delete(keys);
 
   @override
-  Future<bool> claim(String key, String token, Duration hold) =>
-      inner.claim(key, token, hold);
+  Future<bool> claim(String key, String token, Duration hold) => inner.claim(key, token, hold);
 
   @override
   Future<bool> release(String key, String token) => inner.release(key, token);
@@ -129,8 +125,7 @@ Future<void> _storeEnvelopeUnderK(CacheStore store, String envelope) async {
 final class _Count extends JsonModel {
   const _Count(this.n);
 
-  factory _Count.fromJson(Map<String, Object?> json) =>
-      _Count(json['n']! as int);
+  factory _Count.fromJson(Map<String, Object?> json) => _Count(json['n']! as int);
 
   final int n;
 
@@ -549,8 +544,7 @@ void main() {
         expect(
           await cache.get('k'),
           isNull,
-          reason:
-              'the envelope says it expired, so the stored value is not served',
+          reason: 'the envelope says it expired, so the stored value is not served',
         );
       },
     );
@@ -568,10 +562,7 @@ void main() {
 
     test('an entry of another generation, or of none, is a miss', () async {
       final cache = _counter();
-      final expires = clock
-          .now()
-          .add(const Duration(seconds: 30))
-          .millisecondsSinceEpoch;
+      final expires = clock.now().add(const Duration(seconds: 30)).millisecondsSinceEpoch;
       await _storeEnvelopeUnderK(
         store,
         '{"v":{"n":5},"e":$expires,"c":0,"g":"generation-0"}',

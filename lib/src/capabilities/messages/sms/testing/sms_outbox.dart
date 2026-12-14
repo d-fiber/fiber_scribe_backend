@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
-import 'package:scribe/src/capabilities/messages/sms/sms_client.dart';
+import '../message/sms_message.dart';
+import '../sms_client.dart';
 
 /// The SMS a test sent, caught before the queue, each with the template
 /// and the data it was sent with.
@@ -77,8 +77,7 @@ final class SmsOutbox {
   /// `SmsClient.send` calls it in place of the queue once the outbox is
   /// installed.
   @internal
-  void record<T>(SmsClient<T> template, T data, SmsMessage message) =>
-      _sent.add((template, data, message));
+  void record<T>(SmsClient<T> template, T data, SmsMessage message) => _sent.add((template, data, message));
 
   /// Records [message], a code `auth` wrote without a template.
   @internal

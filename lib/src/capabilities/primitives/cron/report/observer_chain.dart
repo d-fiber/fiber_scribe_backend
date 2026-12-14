@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import 'cron_news.dart';
+import 'cron_observer.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');

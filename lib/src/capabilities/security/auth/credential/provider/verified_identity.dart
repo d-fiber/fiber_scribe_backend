@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
+import 'identity_provider.dart';
 
 /// A person a provider vouches for.
 @immutable

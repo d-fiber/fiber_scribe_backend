@@ -64,8 +64,7 @@ final class FakeProvider {
   }
 
   /// Starts a provider on a free port of the loopback.
-  static Future<FakeProvider> start() async =>
-      FakeProvider._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+  static Future<FakeProvider> start() async => FakeProvider._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
 
   /// The server that answers.
   final HttpServer _server;

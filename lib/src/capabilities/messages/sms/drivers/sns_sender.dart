@@ -28,11 +28,12 @@
 // in legal action.
 
 import 'package:engine/services.dart' show SmsDriverHandle;
-import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
-import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/aws/aws_api.dart';
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../types/values/clock.dart';
+import '../message/sms_message.dart';
+import '../transport/sms_sender.dart';
 
 /// The SMS of Amazon SNS, sent by publishing to a phone number.
 ///

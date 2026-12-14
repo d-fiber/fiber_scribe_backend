@@ -54,8 +54,7 @@ final class Query<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
     extends QueryBase<T, W, U, Query<T, W, U>> {
   /// The query of every row of `session`.
   @internal
-  Query(TableSession<T, Object, W, U, Object> session)
-    : super._(_QueryState(session));
+  Query(TableSession<T, Object, W, U, Object> session) : super._(_QueryState(session));
 
   /// A query on [state], for the steps that stay at this one.
   const Query._(super.state) : super._();
@@ -74,8 +73,7 @@ final class Query<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
   /// `AND`, each value sent as a parameter. Throws an [ArgumentError] when
   /// [filter] writes no condition: an empty `where` would read as a bound
   /// on a write that touches every row.
-  FilteredQuery<T, W, U> where(Filter<W> filter) =>
-      FilteredQuery._(_state.copyWith(condition: _filtered(filter)));
+  FilteredQuery<T, W, U> where(Filter<W> filter) => FilteredQuery._(_state.copyWith(condition: _filtered(filter)));
 
   /// This query, sorted by the column [column] names.
   ///
@@ -164,8 +162,7 @@ final class Query<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
       _state.copyWith(condition: also == null ? among : among & also),
     );
     return [
-      for (final row in await query._rows())
-        row.toColumnMap()['row']! as Map<String, Object?>,
+      for (final row in await query._rows()) row.toColumnMap()['row']! as Map<String, Object?>,
     ];
   }
 
@@ -216,11 +213,7 @@ final class Query<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
 /// final shipped = await paid.update((o) => o.status('shipped'));
 /// final removed = await orderTable.where((o) => o.id.eq(id)).delete();
 /// ```
-final class FilteredQuery<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>
->
+final class FilteredQuery<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
     extends QueryBase<T, W, U, FilteredQuery<T, W, U>>
     with _Writes<T, W, U, FilteredQuery<T, W, U>> {
   /// A query on [state], once a condition is given or the whole table
@@ -228,16 +221,14 @@ final class FilteredQuery<
   const FilteredQuery._(super.state) : super._();
 
   @override
-  FilteredQuery<T, W, U> _next(_QueryState<T, W, U> state) =>
-      FilteredQuery._(state);
+  FilteredQuery<T, W, U> _next(_QueryState<T, W, U> state) => FilteredQuery._(state);
 
   /// This query, keeping only the rows that also match every condition
   /// [filter] writes.
   ///
   /// The new conditions join those of this query by `AND`. Throws an
   /// [ArgumentError] when [filter] writes no condition.
-  FilteredQuery<T, W, U> where(Filter<W> filter) =>
-      _next(_state.copyWith(condition: _filtered(filter)));
+  FilteredQuery<T, W, U> where(Filter<W> filter) => _next(_state.copyWith(condition: _filtered(filter)));
 
   /// This query, sorted by the column [column] names.
   ///
@@ -271,19 +262,14 @@ final class FilteredQuery<
 ///     .order((o) => o.createdAt, descending: true)
 ///     .page(context.pageRequest());
 /// ```
-final class SortedQuery<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>
->
+final class SortedQuery<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
     extends QueryBase<T, W, U, SortedQuery<T, W, U>>
     with _Pages<T, W, U, SortedQuery<T, W, U>> {
   /// A query on [state], once an order is given.
   const SortedQuery._(super.state) : super._();
 
   @override
-  SortedQuery<T, W, U> _next(_QueryState<T, W, U> state) =>
-      SortedQuery._(state);
+  SortedQuery<T, W, U> _next(_QueryState<T, W, U> state) => SortedQuery._(state);
 
   /// This query, keeping only the rows that match every condition [filter]
   /// writes.
@@ -323,28 +309,20 @@ final class SortedQuery<
 ///     .order((o) => o.createdAt, descending: true)
 ///     .pageAfter(context.cursorRequest());
 /// ```
-final class FilteredSortedQuery<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>
->
+final class FilteredSortedQuery<T extends JsonModel, W extends Where<W>, U extends Updates<U>>
     extends QueryBase<T, W, U, FilteredSortedQuery<T, W, U>>
-    with
-        _Pages<T, W, U, FilteredSortedQuery<T, W, U>>,
-        _Writes<T, W, U, FilteredSortedQuery<T, W, U>> {
+    with _Pages<T, W, U, FilteredSortedQuery<T, W, U>>, _Writes<T, W, U, FilteredSortedQuery<T, W, U>> {
   /// A query on [state], once a condition and an order are both given.
   const FilteredSortedQuery._(super.state) : super._();
 
   @override
-  FilteredSortedQuery<T, W, U> _next(_QueryState<T, W, U> state) =>
-      FilteredSortedQuery._(state);
+  FilteredSortedQuery<T, W, U> _next(_QueryState<T, W, U> state) => FilteredSortedQuery._(state);
 
   /// This query, keeping only the rows that also match every condition
   /// [filter] writes.
   ///
   /// Throws an [ArgumentError] when [filter] writes no condition.
-  FilteredSortedQuery<T, W, U> where(Filter<W> filter) =>
-      _next(_state.copyWith(condition: _filtered(filter)));
+  FilteredSortedQuery<T, W, U> where(Filter<W> filter) => _next(_state.copyWith(condition: _filtered(filter)));
 
   /// This query, sorted by the column [column] names after the orders given
   /// before.

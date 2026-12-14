@@ -144,9 +144,7 @@ final class _DyingAtOnceBroker implements Broker {
 
   @override
   Future<void> publish(String queue, String body) => inner.publish(
-    queue.endsWith(QueueClient.deadSuffix)
-        ? queue
-        : '$queue${QueueClient.deadSuffix}',
+    queue.endsWith(QueueClient.deadSuffix) ? queue : '$queue${QueueClient.deadSuffix}',
     body,
   );
 
@@ -169,8 +167,7 @@ final class _DyingAtOnceBroker implements Broker {
   ) => inner.extend(queue, message, visibility);
 
   @override
-  Future<void> acknowledge(String queue, ReceivedMessage message) =>
-      inner.acknowledge(queue, message);
+  Future<void> acknowledge(String queue, ReceivedMessage message) => inner.acknowledge(queue, message);
 
   @override
   Future<int?> waiting(String queue) => inner.waiting(queue);

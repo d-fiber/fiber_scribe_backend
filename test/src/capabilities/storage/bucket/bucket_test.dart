@@ -91,8 +91,7 @@ void main() {
     final videos = BucketClientBuilder('videos')
       ..private('videos/{id}')
       ..accept(const [FileType.mp4], maxSize: const Size.megabytes(20));
-    final video = patterned(2 * uploadPartBytes + 4321)
-      ..setAll(4, 'ftypisom'.codeUnits);
+    final video = patterned(2 * uploadPartBytes + 4321)..setAll(4, 'ftypisom'.codeUnits);
     final id = Identifier.next();
     addTearDown(() => videos.remove([id]));
 

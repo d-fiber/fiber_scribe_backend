@@ -163,8 +163,7 @@ void main() {
   });
 
   test('counts every isolate of the process into the same metrics', () async {
-    final counter = Metrics.counter('app_total', help: 'A.', labels: ['x'])
-      ..add(['a']);
+    final counter = Metrics.counter('app_total', help: 'A.', labels: ['x'])..add(['a']);
 
     await Isolate.run(
       () => Metrics.counter('app_total', help: 'A.', labels: ['x'])

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../types/errors/programming_error.dart';
 
 /// Migrations that cannot be applied as declared.
 ///
@@ -78,6 +78,5 @@ final class MigrationError extends ProgrammingError {
   MigrationError.folder(super.message);
 
   /// An error for [owner] registering its migrations twice.
-  MigrationError.duplicate(String owner)
-    : super('The migrations of $owner are registered twice.');
+  MigrationError.duplicate(String owner) : super('The migrations of $owner are registered twice.');
 }

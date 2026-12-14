@@ -85,8 +85,7 @@ void main() {
     test('caps the processors of the machine at the cgroup quota', () async {
       final folder = await Directory.systemTemp.createTemp('cpu_max');
       addTearDown(() => folder.delete(recursive: true));
-      final cpuMax = File('${folder.path}/cpu.max')
-        ..writeAsStringSync('100000 100000\n');
+      final cpuMax = File('${folder.path}/cpu.max')..writeAsStringSync('100000 100000\n');
 
       expect(availableProcessors(cpuMaxPath: cpuMax.path), 1);
     });

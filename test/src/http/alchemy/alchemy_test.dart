@@ -371,10 +371,7 @@ void main() {
       );
       request.headers.set('x-scribe-alchemy', '1');
       final response = await request.close();
-      final first = await utf8.decoder
-          .bind(response)
-          .first
-          .timeout(const Duration(seconds: 5));
+      final first = await utf8.decoder.bind(response).first.timeout(const Duration(seconds: 5));
 
       expect(response.headers.contentType?.mimeType, 'text/event-stream');
       expect(first, ': watching\n\n', reason: 'the stream is still open');

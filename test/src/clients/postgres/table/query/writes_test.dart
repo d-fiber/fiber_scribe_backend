@@ -135,8 +135,7 @@ void main() {
         );
         expect(ok(changed), 2, reason: "bob's row stays out of alice's write");
         final rows = {
-          for (final order in await orderTable.unscoped(testSystem).all.get())
-            order.id: (order.status, order.note),
+          for (final order in await orderTable.unscoped(testSystem).all.get()) order.id: (order.status, order.note),
         };
         expect(rows[mine.id], ('shipped', 'fast'));
         expect(rows[also.id], ('cancelled', null));
@@ -159,8 +158,7 @@ void main() {
           final order = ok(await orderTable.insert(orderDraft()));
           final one = orderTable.where((o) => o.id.eq(order.id));
           await Future.wait([
-            for (var i = 0; i < 10; i++)
-              one.update((o) => o.incrementTotal(-1)),
+            for (var i = 0; i < 10; i++) one.update((o) => o.incrementTotal(-1)),
           ]);
           expect((await orderTable.find(order.id))?.total, 90);
           ok(await one.update((o) => o.status('paid')..incrementTotal(5)));
@@ -245,10 +243,7 @@ void main() {
       );
       expect(refusalKind(stray), RefusalKind.conflict);
       ok(
-        await orderTable
-            .unscoped(testSystem)
-            .where((o) => o.id.eq(order.id))
-            .delete(),
+        await orderTable.unscoped(testSystem).where((o) => o.id.eq(order.id)).delete(),
       );
       expect(await noteTable.all.get(), isEmpty);
     });

@@ -50,11 +50,7 @@ part of 'query.dart';
 ///     .get();
 /// final (order, lines, large) = rows.first; // Order, int, int
 /// ```
-final class RelatedCount<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel
->
+final class RelatedCount<PW extends Where<PW>, P extends JsonModel, C extends JsonModel>
     extends RelationLink<PW, P, int> {
   /// The count of the rows [_rows] reads.
   const RelatedCount._(this._rows);

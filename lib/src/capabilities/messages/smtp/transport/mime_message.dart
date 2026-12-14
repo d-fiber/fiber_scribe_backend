@@ -30,10 +30,11 @@
 import 'dart:typed_data';
 
 import 'package:engine/kit.dart' hide MailAddress;
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_attachment.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../types/values/clock.dart';
+import '../address/mail_address.dart';
+import '../message/email.dart';
+import '../message/mail_attachment.dart';
 
 /// [email], whose sender is set, as the kit and the SMTP mailer of
 /// `scribe/core` take it, its `Date` saying [at], or now.
@@ -74,8 +75,7 @@ MimeEmail mimeEmail(Email email, {DateTime? at}) => MimeEmail(
   text: email.text,
   html: email.html,
   attachments: [
-    for (final file in email.attachments.map(_read))
-      MimeAttachment(file.filename, file.contentType),
+    for (final file in email.attachments.map(_read)) MimeAttachment(file.filename, file.contentType),
   ],
 );
 
@@ -97,5 +97,4 @@ BytesAttachment _read(MailAttachment attachment) => switch (attachment) {
 };
 
 /// [address] as the kit takes it.
-MimeAddress _address(MailAddress address) =>
-    MimeAddress(address.email, name: address.name);
+MimeAddress _address(MailAddress address) => MimeAddress(address.email, name: address.name);

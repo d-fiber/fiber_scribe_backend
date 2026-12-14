@@ -30,18 +30,18 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_capability.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_entry.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/capabilities/storage/cache/distributed_lock.dart';
-import 'package:scribe/src/capabilities/storage/cache/stampede/early_refresh.dart';
-import 'package:scribe/src/capabilities/storage/cache/stampede/local_flight.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import '../../../types/values/clock.dart';
+import '../../../types/values/identifier.dart';
+import '../../shared/declaration_seal.dart';
+import 'cache_capability.dart';
+import 'cache_entry.dart';
+import 'cache_store.dart';
+import 'distributed_lock.dart';
+import 'stampede/early_refresh.dart';
+import 'stampede/local_flight.dart';
 
 part 'stampede/cache_fill.dart';
 
@@ -181,8 +181,7 @@ final class CacheClient<T extends JsonModel> {
   }
 
   /// The lock an [upsert] of [id] holds while it computes.
-  DistributedLock _lockOf(String id) =>
-      DistributedLock(_lockKeyOf(id), hold: CacheCapability.lockHold);
+  DistributedLock _lockOf(String id) => DistributedLock(_lockKeyOf(id), hold: CacheCapability.lockHold);
 
   /// The value under [id], or `null` on a miss.
   ///
@@ -236,8 +235,7 @@ final class CacheClient<T extends JsonModel> {
       store.delete([for (final id in values.keys) _lockKeyOf(id)]),
     ]);
     await store.setMany([
-      for (final MapEntry(key: id, :value) in values.entries)
-        _entry(_keyOf(id), value, Duration.zero, generation),
+      for (final MapEntry(key: id, :value) in values.entries) _entry(_keyOf(id), value, Duration.zero, generation),
     ]);
   }
 

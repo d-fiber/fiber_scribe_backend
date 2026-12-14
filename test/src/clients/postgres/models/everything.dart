@@ -52,8 +52,7 @@ final class Receipt with _$Receipt {
     this.note,
   });
 
-  factory Receipt.fromJson(Map<String, Object?> json) =>
-      _$ReceiptFromJson(json);
+  factory Receipt.fromJson(Map<String, Object?> json) => _$ReceiptFromJson(json);
 
   final String id;
   final int total;

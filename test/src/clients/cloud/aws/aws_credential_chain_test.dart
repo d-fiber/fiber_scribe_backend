@@ -72,10 +72,7 @@ void main() {
             'AccessKeyId': 'ASIA$issued',
             'SecretAccessKey': 'secret',
             'Token': 'token',
-            'Expiration': clock
-                .now()
-                .add(const Duration(hours: 1))
-                .toIso8601String(),
+            'Expiration': clock.now().add(const Duration(hours: 1)).toIso8601String(),
           },
         );
       });

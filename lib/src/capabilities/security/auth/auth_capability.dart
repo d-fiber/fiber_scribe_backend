@@ -28,31 +28,32 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/schedule.dart';
-import 'package:scribe/src/capabilities/security/auth/account/account_callbacks.dart';
-import 'package:scribe/src/capabilities/security/auth/account/account_event.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/email_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_bans.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_deletion.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/role_change.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_settings.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/password_hasher.dart';
-import 'package:scribe/src/capabilities/security/auth/runtime/auth_runtime.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/session_tokens.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/auth/authentication.dart';
-import 'package:scribe/src/http/auth/credentials.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../clients/postgres/evolution/migrations/migrations.dart';
+import '../../../clients/postgres/table/write/write_result.dart';
+import '../../../http/auth/authentication.dart';
+import '../../../http/auth/credentials.dart';
+import '../../../http/routing/pipeline.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import '../../../types/scope/caller.dart';
+import '../../../types/values/clock.dart';
+import '../../primitives/cron/cron_client.dart';
+import '../../primitives/cron/schedule/schedule.dart';
+import 'account/account_callbacks.dart';
+import 'account/account_event.dart';
+import 'account/change/account_change.dart';
+import 'account/change/email_proof.dart';
+import 'account/lifecycle/account_bans.dart';
+import 'account/lifecycle/account_deletion.dart';
+import 'account/lifecycle/role_change.dart';
+import 'auth_client.dart';
+import 'auth_settings.dart';
+import 'credential/password/password_hasher.dart';
+import 'runtime/auth_runtime.dart';
+import 'session/token/session_tokens.dart';
+import 'tables/gen/database.dart';
 
 /// The journal of `auth`, which names the roles opened and what a sweep
 /// removed.
@@ -214,11 +215,10 @@ abstract final class AuthCapability {
   /// `context.caller` read it. The header belongs to `auth` from then on: a
   /// middleware of the project that reads another bearer token would never
   /// see it.
-  static Middleware authentication() =>
-      bearerAuthentication<AuthenticatedCaller>(
-        authenticator: (context, token) => callerOf(token),
-        applies: (context) async => BearerToken.of(context.request) != null,
-      );
+  static Middleware authentication() => bearerAuthentication<AuthenticatedCaller>(
+    authenticator: (context, token) => callerOf(token),
+    applies: (context) async => BearerToken.of(context.request) != null,
+  );
 
   /// The caller the access token [token] proves, or null when it proves
   /// nothing.
@@ -265,12 +265,10 @@ abstract final class AuthCapability {
 
   /// Closes the session [sessionId]; its access tokens stop being accepted
   /// within ten seconds on every instance.
-  static Future<void> signOut(SessionId sessionId) =>
-      AuthCapability.runtime.sessions.revoke(sessionId);
+  static Future<void> signOut(SessionId sessionId) => AuthCapability.runtime.sessions.revoke(sessionId);
 
   /// Closes every session of [accountId].
-  static Future<void> signOutEverywhere(AccountId accountId) =>
-      AuthCapability.runtime.sessions.revokeAll(accountId);
+  static Future<void> signOutEverywhere(AccountId accountId) => AuthCapability.runtime.sessions.revokeAll(accountId);
 
   /// Bans [accountId] for [reason], until [until] or for good, and closes
   /// its sessions.
@@ -346,8 +344,7 @@ abstract final class AuthCapability {
   /// ```dart
   /// await AuthCapability.deleteAccount(AccountId(id));
   /// ```
-  static Future<bool> deleteAccount(AccountId accountId) =>
-      deleteAccountOf(accountId);
+  static Future<bool> deleteAccount(AccountId accountId) => deleteAccountOf(accountId);
 
   /// Sends [accountId] a link that proves its email, and answers whether
   /// one was sent.
@@ -357,8 +354,7 @@ abstract final class AuthCapability {
   /// proved, when its role is no longer declared, or when three links went
   /// to the account in the last quarter of an hour, so that a route which
   /// exposes it cannot flood an inbox. Only the last link sent works.
-  static Future<bool> requestEmailVerification(AccountId accountId) =>
-      sendEmailProof(accountId);
+  static Future<bool> requestEmailVerification(AccountId accountId) => sendEmailProof(accountId);
 
   /// Spends the email link [link], and answers whether it proved an email.
   ///
@@ -385,8 +381,7 @@ abstract final class AuthCapability {
 
   /// Runs [callback] each time a session opens for an existing account,
   /// as [onAccountCreated] says.
-  static void onSignedIn(Future<void> Function(AccountEvent event) callback) =>
-      _callbacks.signedIn.add(callback);
+  static void onSignedIn(Future<void> Function(AccountEvent event) callback) => _callbacks.signedIn.add(callback);
 
   /// Runs [callback] each time a password is replaced, by a reset link
   /// (method `reset`) or by its owner (method `password`), as
@@ -397,8 +392,7 @@ abstract final class AuthCapability {
 
   /// Runs [callback] each time an account is banned and its sessions
   /// closed, as [onAccountCreated] says.
-  static void onBanned(Future<void> Function(AccountEvent event) callback) =>
-      _callbacks.banned.add(callback);
+  static void onBanned(Future<void> Function(AccountEvent event) callback) => _callbacks.banned.add(callback);
 
   /// Runs [callback] each time the owner of an account replaces its email
   /// (method `email`) or its phone (method `phone`), as [onAccountCreated]
@@ -439,8 +433,7 @@ abstract final class AuthCapability {
   /// for tests that sign their own identity tokens; it applies to the
   /// first verification of that provider from then on.
   @visibleForTesting
-  static void useProviderKeys(String name, Uri keys) =>
-      _providerKeys[name] = keys;
+  static void useProviderKeys(String name, Uri keys) => _providerKeys[name] = keys;
 
   /// Closes the HTTP clients that fetch the keys of Google and Apple and
   /// check leaked passwords; nothing before [open].
@@ -465,8 +458,7 @@ abstract final class AuthCapability {
   ///
   /// Throws a [BindingError] before [open].
   @internal
-  static AuthRuntime get runtime =>
-      _runtime ?? (throw BindingError('auth', 'AuthCapability.open'));
+  static AuthRuntime get runtime => _runtime ?? (throw BindingError('auth', 'AuthCapability.open'));
 
   /// The work of [sweep]: removes the expired tokens, sessions and bans,
   /// and writes how many.

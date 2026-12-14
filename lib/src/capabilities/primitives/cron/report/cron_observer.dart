@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
+import 'cron_news.dart';
 
 /// A reader told how the tries of the crons go, such as the log, the state in
 /// Valkey or the cron events.

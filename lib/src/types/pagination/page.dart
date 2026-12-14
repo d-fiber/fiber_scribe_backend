@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/pagination/page_request.dart';
+import 'page_request.dart';
 
 /// A page of a list, and whether another one follows.
 ///

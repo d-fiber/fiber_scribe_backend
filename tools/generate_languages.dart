@@ -172,14 +172,10 @@ String identifierOf(String englishName) {
   for (final MapEntry(key: letter, value: plain) in _plain.entries) {
     name = name.replaceAll(letter, plain);
   }
-  final words = name
-      .split(RegExp('[^A-Za-z]+'))
-      .where((word) => word.isNotEmpty)
-      .toList();
+  final words = name.split(RegExp('[^A-Za-z]+')).where((word) => word.isNotEmpty).toList();
   return [
     words.first.toLowerCase(),
-    for (final word in words.skip(1))
-      word[0].toUpperCase() + word.substring(1).toLowerCase(),
+    for (final word in words.skip(1)) word[0].toUpperCase() + word.substring(1).toLowerCase(),
   ].join();
 }
 

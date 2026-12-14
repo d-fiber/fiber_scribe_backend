@@ -243,8 +243,7 @@ void main() {
       final sender = _Sender(null);
       SmsCapability.openWith(sender);
       await SmsCapability.send(to: '+33612345678', text: 'Your code 482913');
-      final envelope =
-          jsonDecode(broker.bodies('sms').single) as Map<String, Object?>;
+      final envelope = jsonDecode(broker.bodies('sms').single) as Map<String, Object?>;
       final data = envelope['data']! as Map<String, Object?>;
       final sealed = data['sealed']! as String;
       data['sealed'] = sealed.replaceRange(

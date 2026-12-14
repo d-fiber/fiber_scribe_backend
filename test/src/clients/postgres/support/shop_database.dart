@@ -97,14 +97,12 @@ final bob = CustomerId(Identifier.next());
 
 /// Runs [body] in a request whose caller is [caller].
 Future<T> asCaller<T>(Caller caller, Future<T> Function() body) {
-  final scope = RequestScope(requestId: 'req-${Identifier.next()}')
-    ..identify(caller);
+  final scope = RequestScope(requestId: 'req-${Identifier.next()}')..identify(caller);
   return RequestScope.run(scope, body);
 }
 
 /// A signed-in caller of the role `user`, of identifier [id].
-AuthenticatedCaller account(String id) =>
-    AuthenticatedCaller(id: id, role: 'user');
+AuthenticatedCaller account(String id) => AuthenticatedCaller(id: id, role: 'user');
 
 /// An order to write, of [status] and [total], owned by [ownerId] when
 /// given.

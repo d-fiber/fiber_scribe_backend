@@ -28,8 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_status.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../types/models/json_model.dart';
+import 'run/cron_status.dart';
 
 /// Why an occurrence of a cron did not run, as the callbacks of
 /// `CronCapability.onSkipped` hear it.

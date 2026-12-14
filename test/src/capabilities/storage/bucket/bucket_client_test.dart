@@ -135,8 +135,7 @@ final class _CheckedStore implements CheckedObjectStore {
   }
 
   @override
-  Future<Uint8List?> get(String key, Visibility visibility) =>
-      memory.get(key, visibility);
+  Future<Uint8List?> get(String key, Visibility visibility) => memory.get(key, visibility);
 
   @override
   Future<void> put(
@@ -148,15 +147,13 @@ final class _CheckedStore implements CheckedObjectStore {
   }) => throw StateError('a leaf wrote without the hash it computed');
 
   @override
-  Future<void> remove(Iterable<String> keys, Visibility visibility) =>
-      memory.remove(keys, visibility);
+  Future<void> remove(Iterable<String> keys, Visibility visibility) => memory.remove(keys, visibility);
 
   @override
   Uri publicUrl(String key) => memory.publicUrl(key);
 
   @override
-  Future<Uri> signedUrl(String key, Duration validity) =>
-      memory.signedUrl(key, validity);
+  Future<Uri> signedUrl(String key, Duration validity) => memory.signedUrl(key, validity);
 
   @override
   Future<void> close() => memory.close();
@@ -204,8 +201,7 @@ List<int> _be32(int value) => [
   value & 0xFF,
 ];
 
-Uint8List _fullBox(String type, List<int> body) =>
-    _box(ascii.encode(type), [0, 0, 0, 0, ...body]);
+Uint8List _fullBox(String type, List<int> body) => _box(ascii.encode(type), [0, 0, 0, 0, ...body]);
 
 Uint8List _actionCamera(List<int> place) {
   final ftyp = _box(ascii.encode('ftyp'), ascii.encode('mp41\x00\x00\x00\x00'));
@@ -262,10 +258,9 @@ Stream<List<int>> _chunked(Uint8List bytes) async* {
   }
 }
 
-BucketClientBuilder _contracts(String template) =>
-    BucketClientBuilder('contracts')
-      ..private(template)
-      ..accept(const [FileType.pdf], maxSize: const Size.megabytes(1));
+BucketClientBuilder _contracts(String template) => BucketClientBuilder('contracts')
+  ..private(template)
+  ..accept(const [FileType.pdf], maxSize: const Size.megabytes(1));
 
 void main() {
   late MemoryObjectStore store;

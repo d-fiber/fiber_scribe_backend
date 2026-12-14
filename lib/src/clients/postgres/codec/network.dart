@@ -89,9 +89,7 @@ final class PgCidr {
 
   @override
   bool operator ==(Object other) =>
-      other is PgCidr &&
-      other.prefix == prefix &&
-      other.address.address == address.address;
+      other is PgCidr && other.prefix == prefix && other.address.address == address.address;
 
   @override
   int get hashCode => Object.hash(address.address, prefix);
@@ -139,8 +137,7 @@ extension type const MacAddress._(String value) implements String {
 /// which a `cidr` column holds instead.
 InternetAddress pgDecodeInet(Object? value) {
   final text = value! as String;
-  return InternetAddress.tryParse(text) ??
-      (throw FormatException('An inet with a mask; use a cidr column', text));
+  return InternetAddress.tryParse(text) ?? (throw FormatException('An inet with a mask; use a cidr column', text));
 }
 
 /// [value] as an `inet` value.

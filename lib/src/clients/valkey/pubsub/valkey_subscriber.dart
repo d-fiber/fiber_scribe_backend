@@ -28,8 +28,9 @@
 // in legal action.
 
 import 'package:engine/services.dart' as engine;
-import 'package:scribe/src/clients/valkey/valkey_exception.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../process/logging/logger.dart';
+import '../valkey_exception.dart';
 
 /// The journal of the subscriber: broken subscriptions and failed
 /// message handlers.

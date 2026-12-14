@@ -28,12 +28,13 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
-import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
-import 'package:scribe/src/capabilities/messages/sms/sms_capability.dart';
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/capabilities/shared/name_rule.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../types/errors/programming_error.dart';
+import '../../shared/declaration_seal.dart';
+import '../../shared/name_rule.dart';
+import 'address/phone_number.dart';
+import 'message/sms_message.dart';
+import 'sms_capability.dart';
 
 /// An SMS the project writes once and sends with different data.
 ///

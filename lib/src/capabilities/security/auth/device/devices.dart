@@ -29,14 +29,14 @@
 
 import 'dart:math';
 
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/values/clock.dart';
+import '../../../../types/values/identifier.dart';
+import '../crypto/digests.dart';
+import '../crypto/encoding/base64_url.dart';
+import '../tables/gen/database.dart';
+import 'device_proof.dart';
 
 /// The journal of `auth`, which names a device token that did not match.
 const Logger _log = Logger('auth');
@@ -111,9 +111,7 @@ final class Devices {
       );
       return const ImpersonatedDevice();
     }
-    return Clock.now().isBefore(device.trustedUntil)
-        ? TrustedDevice(device)
-        : const UnknownDevice();
+    return Clock.now().isBefore(device.trustedUntil) ? TrustedDevice(device) : const UnknownDevice();
   }
 
   /// Trusts [proof] for [accountId] for [trustWindow], and answers the
@@ -139,9 +137,7 @@ final class Devices {
       trustedUntil: now.add(trustWindow),
       lastSeenAt: now,
     );
-    final written = existing == null
-        ? await deviceTable.insert(device)
-        : await deviceTable.upsert(device);
+    final written = existing == null ? await deviceTable.insert(device) : await deviceTable.upsert(device);
     return switch (written) {
       Written(:final value) => (value, token),
       Rejected(:final refusal) => throw StateError(
@@ -164,9 +160,7 @@ final class Devices {
   /// The sessions opened on it go with it, through the foreign key of
   /// `__sessions__`.
   Future<bool> remove(AccountId accountId, DeviceId deviceId) async =>
-      switch (await deviceTable
-          .where((o) => o.id.eq(deviceId)..accountId.eq(accountId))
-          .delete()) {
+      switch (await deviceTable.where((o) => o.id.eq(deviceId)..accountId.eq(accountId)).delete()) {
         Written(:final value) => value > 0,
         Rejected() => false,
       };

@@ -28,10 +28,11 @@
 // in legal action.
 
 import 'package:engine/services.dart';
-import 'package:scribe/src/clients/postgres/connection/database_session.dart';
-import 'package:scribe/src/clients/postgres/errors/migration_error.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../../process/logging/logger.dart';
+import '../../connection/database_session.dart';
+import '../../errors/migration_error.dart';
+import 'migration.dart';
 
 /// The logger of the migrations, whose lines carry the scope
 /// `database:migrations`.
@@ -147,11 +148,10 @@ final class Migrator {
 
   /// Writes [event] to the log of the migrations.
   static void _logged(PostgresMigrationEvent event) => switch (event) {
-    PostgresMigrationApplying(:final owner, :final version, :final name) =>
-      _log.info(
-        'applying migration',
-        fields: {'owner': owner, 'version': version, 'name': name},
-      ),
+    PostgresMigrationApplying(:final owner, :final version, :final name) => _log.info(
+      'applying migration',
+      fields: {'owner': owner, 'version': version, 'name': name},
+    ),
     PostgresIndexDropped(:final index) => _log.warning(
       'dropping an index a failed build left invalid',
       fields: {'index': index},

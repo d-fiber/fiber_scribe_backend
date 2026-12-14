@@ -31,7 +31,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../types/errors/programming_error.dart';
 
 /// The name of the file of sealed values `scribe build` writes into the
 /// working directory of the server.

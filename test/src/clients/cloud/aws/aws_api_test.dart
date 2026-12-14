@@ -35,8 +35,7 @@ import 'package:test/test.dart';
 import '../../../support/clients.dart';
 import '../support/fake_endpoint.dart';
 
-const String _helloHash =
-    '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
+const String _helloHash = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
 
 void main() {
   late FakeEndpoint endpoint;
@@ -70,8 +69,7 @@ void main() {
   });
 
   test('signs the hash its caller passes, without hashing again', () async {
-    const given =
-        '0000000000000000000000000000000000000000000000000000000000000000';
+    const given = '0000000000000000000000000000000000000000000000000000000000000000';
 
     await api.send(
       'PUT',

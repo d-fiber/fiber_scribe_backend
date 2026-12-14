@@ -78,9 +78,7 @@ final class _DeliveryLedger {
     ]);
     if (taken != null) return _Claim.taken;
     final state = await Valkey.client.command(['GET', key]);
-    return state == _DeliveryState.handled.name
-        ? _Claim.handled
-        : _Claim.handling;
+    return state == _DeliveryState.handled.name ? _Claim.handled : _Claim.handling;
   }
 
   /// Marks this delivery handled for [rememberFor] after an answer of

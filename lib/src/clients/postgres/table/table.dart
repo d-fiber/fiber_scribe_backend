@@ -31,19 +31,20 @@ import 'dart:async';
 
 import 'package:engine/kit.dart' show TableSchema;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
-import 'package:scribe/src/clients/postgres/reaction/row_change.dart';
-import 'package:scribe/src/clients/postgres/reaction/table_reactions.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
-import 'package:scribe/src/clients/postgres/table/field/field.dart';
-import 'package:scribe/src/clients/postgres/table/query/query.dart';
-import 'package:scribe/src/clients/postgres/table/session/table_session.dart';
-import 'package:scribe/src/clients/postgres/table/updates.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/scope/system.dart';
+
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import '../../../types/scope/system.dart';
+import '../reaction/reactions.dart';
+import '../reaction/row_change.dart';
+import '../reaction/table_reactions.dart';
+import '../sql/sql_identifier.dart';
+import 'condition/condition.dart';
+import 'field/field.dart';
+import 'query/query.dart';
+import 'session/table_session.dart';
+import 'updates.dart';
+import 'write/write_result.dart';
 
 /// A table, written by the generator of `scribe_cli` from a declared
 /// table, whose rows are read and written as its model.
@@ -192,14 +193,12 @@ final class TableClient<
   /// The condition the rows of this table a caller reads meet, past the
   /// owner filter when [system] is given; null when it reads every row.
   @internal
-  Condition? readReach(System? system) =>
-      _sessionFor(system).reach(write: false);
+  Condition? readReach(System? system) => _sessionFor(system).reach(write: false);
 
   /// The queries of this table without the owner filter, which the
   /// generated `unscoped(system)` of the table answers.
   @internal
-  TableSession<T, K, W, U, D> withoutOwnerFilter(System system) =>
-      TableSession(this).withoutOwnerFilter(system);
+  TableSession<T, K, W, U, D> withoutOwnerFilter(System system) => TableSession(this).withoutOwnerFilter(system);
 
   /// The session of a table read along with a query: under the owner
   /// filter, or past it when the query holds the proof [system], so that a
@@ -211,8 +210,7 @@ final class TableClient<
   Query<T, W, U> get all => TableSession(this).all;
 
   /// The rows that match every condition [filter] writes.
-  FilteredQuery<T, W, U> where(Filter<W> filter) =>
-      TableSession(this).where(filter);
+  FilteredQuery<T, W, U> where(Filter<W> filter) => TableSession(this).where(filter);
 
   /// The row whose key is [id], or `null`.
   Future<T?> find(K id) => TableSession(this).find(id);
@@ -253,29 +251,24 @@ final class TableClient<
   Future<WriteResult<T>> insert(D value) => TableSession(this).insert(value);
 
   /// Writes [values] as new rows in one statement, all or none.
-  Future<WriteResult<List<T>>> insertAll(List<D> values) =>
-      TableSession(this).insertAll(values);
+  Future<WriteResult<List<T>>> insertAll(List<D> values) => TableSession(this).insertAll(values);
 
   /// Writes [value], replacing the row with the same key if it exists.
   Future<WriteResult<T>> upsert(D value) => TableSession(this).upsert(value);
 
   /// Sets on each row of key `K` the values its function writes, every row
   /// in one statement, and answers how many rows changed.
-  Future<WriteResult<int>> updateEach(List<(K, U Function(U o))> changes) =>
-      TableSession(this).updateEach(changes);
+  Future<WriteResult<int>> updateEach(List<(K, U Function(U o))> changes) => TableSession(this).updateEach(changes);
 
   /// Writes the rows of [values] whose key or unique value is free, and
   /// answers those written.
-  Future<WriteResult<List<T>>> insertMissing(List<D> values) =>
-      TableSession(this).insertMissing(values);
+  Future<WriteResult<List<T>>> insertMissing(List<D> values) => TableSession(this).insertMissing(values);
 
   /// Writes [values], replacing the rows with the same key, all or none.
-  Future<WriteResult<List<T>>> upsertAll(List<D> values) =>
-      TableSession(this).upsertAll(values);
+  Future<WriteResult<List<T>>> upsertAll(List<D> values) => TableSession(this).upsertAll(values);
 
   /// Deletes the rows whose keys are [keys], and answers how many.
-  Future<WriteResult<int>> deleteEach(List<K> keys) =>
-      TableSession(this).deleteEach(keys);
+  Future<WriteResult<int>> deleteEach(List<K> keys) => TableSession(this).deleteEach(keys);
 
   /// Writes every row of [values], [batchSize] at a time, all or none,
   /// and answers how many it wrote.
@@ -305,8 +298,7 @@ final class TableClient<
   /// a [StateError] once `Postgres.migrate` installed the reactions, and an
   /// [ArgumentError] on a view, a table of the server, or a table whose
   /// name is longer than 51 characters.
-  void onCreated(FutureOr<void> Function(CreatedRow<T> change) reaction) =>
-      _reactions.onCreated(reaction);
+  void onCreated(FutureOr<void> Function(CreatedRow<T> change) reaction) => _reactions.onCreated(reaction);
 
   /// Runs [reaction] for each row of this table updated, once the
   /// transaction that updated it commits.
@@ -320,8 +312,7 @@ final class TableClient<
   ///   if (change.changed((o) => o.status)) await notify(change.after);
   /// });
   /// ```
-  void onUpdated(FutureOr<void> Function(UpdatedRow<T> change) reaction) =>
-      _reactions.onUpdated(reaction);
+  void onUpdated(FutureOr<void> Function(UpdatedRow<T> change) reaction) => _reactions.onUpdated(reaction);
 
   /// Runs [reaction] for each row deleted from this table, once the
   /// transaction that deleted it commits.
@@ -333,10 +324,8 @@ final class TableClient<
   /// ```dart
   /// orderTable.onDeleted((change) => invoice.remove([change.row.id]));
   /// ```
-  void onDeleted(FutureOr<void> Function(DeletedRow<T> change) reaction) =>
-      _reactions.onDeleted(reaction);
+  void onDeleted(FutureOr<void> Function(DeletedRow<T> change) reaction) => _reactions.onDeleted(reaction);
 
   /// The reactions declared on this table, created at the first one.
-  TableReactions<T> get _reactions =>
-      Reactions.of(name, schema, read, textColumns);
+  TableReactions<T> get _reactions => Reactions.of(name, schema, read, textColumns);
 }

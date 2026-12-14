@@ -28,9 +28,10 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/http/rate_limit/drivers/rate_limit_driver.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
+
+import '../rate_decision.dart';
+import '../rate_limit.dart';
+import 'rate_limit_driver.dart';
 
 /// The limits counted in the memory of this instance, while Valkey cannot
 /// be reached.
@@ -77,8 +78,7 @@ final class LocalRateLimiter implements RateLimitDriver {
   /// Gives back one call counted on [bucket] under [limit], one emission
   /// interval taken off its arrival time.
   @override
-  void refund(RateLimit limit, String bucket) =>
-      _buckets.refund(_keyOf(limit, bucket), _ruleOf(limit), _now);
+  void refund(RateLimit limit, String bucket) => _buckets.refund(_keyOf(limit, bucket), _ruleOf(limit), _now);
 
   /// Forgets every bucket, once Valkey counts again.
   void clear() => _buckets.clear();
@@ -89,8 +89,7 @@ final class LocalRateLimiter implements RateLimitDriver {
   /// The key [bucket] is counted under for [limit]: the key of the limit,
   /// then the bucket, as `ValkeyRateLimiter` and `MemoryRateLimiter` count
   /// it.
-  static String _keyOf(RateLimit limit, String bucket) =>
-      '${limit.key}:$bucket';
+  static String _keyOf(RateLimit limit, String bucket) => '${limit.key}:$bucket';
 
   /// [limit] as the kit counts it.
   static RateRule _ruleOf(RateLimit limit) => RateRule(

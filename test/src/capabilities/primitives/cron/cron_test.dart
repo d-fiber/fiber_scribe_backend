@@ -92,8 +92,7 @@ void main() {
 
   test('refuses at open a cron without a schedule or a work', () {
     final unscheduled = CronClientBuilder('unscheduled')..run((_) async {});
-    final idle = CronClientBuilder('idle')
-      ..schedule(Schedule.every(const Duration(minutes: 1)));
+    final idle = CronClientBuilder('idle')..schedule(Schedule.every(const Duration(minutes: 1)));
     expect(
       () => CronCapability.open(crons: [unscheduled]),
       throwsA(
@@ -118,8 +117,7 @@ void main() {
 
   test('refuses a second schedule or a second work', () {
     expect(
-      () =>
-          everyMinute('rescheduled', () async {})..schedule(Schedule.hourly()),
+      () => everyMinute('rescheduled', () async {})..schedule(Schedule.hourly()),
       throwsA(isA<DuplicateDeclarationError>()),
     );
     expect(

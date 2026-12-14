@@ -28,9 +28,10 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../process/config/kit_address.dart';
+import '../../../types/errors/programming_error.dart';
+import 'visibility.dart';
 
 /// The address of the buckets, read from `BUCKET_URL`, whose scheme picks
 /// the driver.
@@ -59,8 +60,7 @@ extension type BucketUrl._(BucketAddress _address) implements BucketAddress {
   ///
   /// The kit reads it, so that a server in any language accepts and
   /// refuses the same addresses.
-  factory BucketUrl.parse(String raw) =>
-      BucketUrl._(configuredAddress(() => readBucketAddress(raw)));
+  factory BucketUrl.parse(String raw) => BucketUrl._(configuredAddress(() => readBucketAddress(raw)));
 
   /// The bucket of the objects of [visibility].
   ///
@@ -78,10 +78,8 @@ extension type BucketUrl._(BucketAddress _address) implements BucketAddress {
 /// [S3Address.endpoint] is the server for anything but S3 itself, which
 /// is then addressed with the bucket in the path; null for S3, addressed
 /// with the bucket in the host.
-extension type S3BucketUrl._(S3Address _address)
-    implements S3Address, BucketUrl {}
+extension type S3BucketUrl._(S3Address _address) implements S3Address, BucketUrl {}
 
 /// Buckets on Google Cloud Storage, on an emulator reached in plain HTTP
 /// without a token when [GcsAddress.emulator] is set.
-extension type GcsBucketUrl._(GcsAddress _address)
-    implements GcsAddress, BucketUrl {}
+extension type GcsBucketUrl._(GcsAddress _address) implements GcsAddress, BucketUrl {}

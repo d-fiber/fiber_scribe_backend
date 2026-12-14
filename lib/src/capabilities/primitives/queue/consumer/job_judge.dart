@@ -27,17 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/settlement.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/job_retry.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/job_id.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/job_interruption.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/queue_message.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/shared/job_seal.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../shared/job_seal.dart';
+import '../brokers/broker.dart';
+import '../declaration/job_retry.dart';
+import '../job/envelope.dart';
+import '../job/job_id.dart';
+import '../job/job_interruption.dart';
+import '../job/queue_message.dart';
+import '../queue_client.dart';
+import 'settlement.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.
@@ -118,8 +118,7 @@ final class JobJudge<T extends JsonModel> {
   /// key leaves the job to one that holds it; once its attempts are spent,
   /// the key is not coming and the job is buried.
   Settlement unopened(ReceivedMessage delivery, UnknownSealKey error) {
-    final attempt =
-        Envelope.decode(delivery.body).attempt + delivery.redeliveries;
+    final attempt = Envelope.decode(delivery.body).attempt + delivery.redeliveries;
     final fields = {'queue': queue.name, 'attempt': attempt};
     if (_retry.exhausted(attempt)) {
       _log.error('job sealed under a key not held, buried', fields: fields);

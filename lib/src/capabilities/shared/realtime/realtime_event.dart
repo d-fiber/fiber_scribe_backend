@@ -27,9 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:engine/kit.dart'
-    show compareRealtimePlaces, eventFrame, isRealtimePlace;
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
+import 'package:engine/kit.dart' show compareRealtimePlaces, eventFrame, isRealtimePlace;
+import 'topic.dart';
 
 /// One event as a client receives it: the [topicId] it was published on
 /// and its [data], already encoded as JSON.

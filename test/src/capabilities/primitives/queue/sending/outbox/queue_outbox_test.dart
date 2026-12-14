@@ -176,8 +176,7 @@ void main() {
     'parks a delayed job of a transaction for what is left of its delay',
     () async {
       await Postgres.transaction(
-        () =>
-            receipts.push(const Note('later'), delay: const Duration(hours: 1)),
+        () => receipts.push(const Note('later'), delay: const Duration(hours: 1)),
       );
       await QueueCapability.drain();
       expect(handled, isEmpty);

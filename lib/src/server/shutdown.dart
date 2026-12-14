@@ -36,12 +36,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_capability.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/http/web_socket/upgrade.dart';
-import 'package:scribe/src/process/metrics/metrics.dart';
-import 'package:scribe/src/server/capabilities/server_capabilities.dart';
+import '../capabilities/primitives/cron/cron_capability.dart';
+import '../capabilities/shared/realtime/realtime_bus.dart';
+import '../http/runtime.dart';
+import '../http/web_socket/upgrade.dart';
+import '../process/metrics/metrics.dart';
+import 'capabilities/server_capabilities.dart';
 
 /// Waits for SIGTERM or SIGINT, then shuts [server] down without cutting
 /// what is in flight, and completes once it is down.
@@ -134,8 +134,7 @@ Future<void> shutDown(
   await RealtimeBus.closeCurrent();
   final sockets = closeWebSockets(Subscription.goingAwayCode, 'going away');
   final deadline = DateTime.now().add(grace);
-  while (server.connectionsInfo().active > 0 &&
-      DateTime.now().isBefore(deadline)) {
+  while (server.connectionsInfo().active > 0 && DateTime.now().isBefore(deadline)) {
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }
   await server.close(force: true);

@@ -29,9 +29,9 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/shared/failure_log.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/backoff.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/values/backoff.dart';
+import '../../../shared/failure_log.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.

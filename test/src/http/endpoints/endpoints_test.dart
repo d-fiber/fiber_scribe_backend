@@ -73,8 +73,7 @@ final class _Thrower extends Put<void> {
 
 final class _Raw extends Patch<void> {
   @override
-  Result call(RequestContext<void> context) =>
-      Response(body: 'raw', headers: {'x-kind': 'raw'});
+  Result call(RequestContext<void> context) => Response(body: 'raw', headers: {'x-kind': 'raw'});
 }
 
 final class _Crash extends Options<void> {
@@ -89,15 +88,13 @@ final class _Rest extends Get<void> {
 
 final class _OwnHead extends Head<void> {
   @override
-  Result call(RequestContext<void> context) =>
-      const Ok(null, headers: {'x-head': 'own'});
+  Result call(RequestContext<void> context) => const Ok(null, headers: {'x-head': 'own'});
 }
 
 final class _User extends JsonModel {
   const _User(this.name);
 
-  factory _User.fromJson(Map<String, Object?> json) =>
-      _User(json['name']! as String);
+  factory _User.fromJson(Map<String, Object?> json) => _User(json['name']! as String);
 
   final String name;
 
@@ -119,12 +116,10 @@ final class _Body<T> extends Post<T> {
 
 final class _ReadsJson extends Post<void> {
   @override
-  Future<Result> call(RequestContext<void> context) async =>
-      Ok({'got': await context.request.json()});
+  Future<Result> call(RequestContext<void> context) async => Ok({'got': await context.request.json()});
 }
 
-String _members(int count) =>
-    '{${[for (var index = 0; index < count; index++) '"k$index":0'].join(',')}}';
+String _members(int count) => '{${[for (var index = 0; index < count; index++) '"k$index":0'].join(',')}}';
 
 final class _Sort extends Get<void> {
   @override
@@ -265,8 +260,7 @@ void main() {
     });
 
     test('gives a mounted file the parameters of its folder', () {
-      final router = Router()
-        ..mount('/users/<user>', Endpoints([_Rest()]).call);
+      final router = Router()..mount('/users/<user>', Endpoints([_Rest()]).call);
 
       expect(
         send(router.call, 'GET', '/users/ana'),

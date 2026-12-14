@@ -238,8 +238,7 @@ abstract class Upload<T> extends Endpoint<T> {
       ),
     };
     final data = json['data'];
-    final uploads = PendingUploads.current
-      ..checkStart(name, size, maxFileBytes: maxFileBytes);
+    final uploads = PendingUploads.current..checkStart(name, size, maxFileBytes: maxFileBytes);
     await start(
       UploadStartContext(context, _dataOf(data), name: name, size: size),
     );
@@ -344,8 +343,7 @@ final class ReceivedFile {
   ReceivedFile(this.name, this.size, this._read);
 
   /// The file [name] whose bytes are [bytes], for a test.
-  ReceivedFile.fromBytes(String name, List<int> bytes)
-    : this(name, bytes.length, () => Stream.value(bytes));
+  ReceivedFile.fromBytes(String name, List<int> bytes) : this(name, bytes.length, () => Stream.value(bytes));
 
   /// The name of the file, as the client sent it.
   final String name;

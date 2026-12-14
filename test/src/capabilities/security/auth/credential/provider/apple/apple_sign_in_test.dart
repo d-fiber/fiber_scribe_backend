@@ -70,20 +70,15 @@ void main() {
     await apple.close();
   });
 
-  String appleToken(String subject, String nonce, {String? email}) =>
-      signTestToken({
-        'iss': 'https://appleid.apple.com',
-        'aud': _client,
-        'sub': subject,
-        'email': ?email,
-        'email_verified': email != null,
-        'nonce': sha256Hex(nonce),
-        'exp':
-            DateTime.now()
-                .add(const Duration(minutes: 30))
-                .millisecondsSinceEpoch ~/
-            1000,
-      });
+  String appleToken(String subject, String nonce, {String? email}) => signTestToken({
+    'iss': 'https://appleid.apple.com',
+    'aud': _client,
+    'sub': subject,
+    'email': ?email,
+    'email_verified': email != null,
+    'nonce': sha256Hex(nonce),
+    'exp': DateTime.now().add(const Duration(minutes: 30)).millisecondsSinceEpoch ~/ 1000,
+  });
 
   Future<SignInResult> signIn(
     String subject, {
@@ -114,8 +109,7 @@ void main() {
       .one();
 
   Map<String, Object?> part(String token, int index) =>
-      jsonDecode(utf8.decode(decodeBase64Url(token.split('.')[index])))
-          as Map<String, Object?>;
+      jsonDecode(utf8.decode(decodeBase64Url(token.split('.')[index]))) as Map<String, Object?>;
 
   bool signedByProjectKey(String secret) {
     final parts = secret.split('.');

@@ -201,9 +201,7 @@ void main() {
           uri.resolve('/poll'),
           timeout: const Duration(seconds: 5),
         );
-        final sent = await capped
-            .send('GET', uri.resolve('/send'))
-            .timeout(const Duration(seconds: 2));
+        final sent = await capped.send('GET', uri.resolve('/send')).timeout(const Duration(seconds: 2));
         released.complete();
 
         expect(sent.status, 200);

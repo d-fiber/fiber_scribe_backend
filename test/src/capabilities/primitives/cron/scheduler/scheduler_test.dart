@@ -165,8 +165,7 @@ void main() {
       await scheduler.settled();
       expect(runs, 0);
       final skip = harness.log.entries.singleWhere(
-        (e) =>
-            e['message'] == 'occurrence skipped, the lock could not be taken',
+        (e) => e['message'] == 'occurrence skipped, the lock could not be taken',
       );
       expect(skip['severity'], 'ERROR', reason: 'an Error is a fault');
       expect(skip['stack_trace'], isNotNull);
@@ -184,8 +183,7 @@ void main() {
       await scheduler.settled();
       expect(runs, 0);
       final skip = harness.log.entries.singleWhere(
-        (e) =>
-            e['message'] == 'occurrence skipped, the pause could not be read',
+        (e) => e['message'] == 'occurrence skipped, the pause could not be read',
       );
       expect(skip['severity'], 'WARNING');
       expect(skip['reason'], contains('store down'));
@@ -205,9 +203,7 @@ void main() {
       await scheduler.settled();
       expect(
         harness.log.entries.singleWhere(
-          (e) =>
-              e['message'] ==
-              'running lock not released, it expires on its own',
+          (e) => e['message'] == 'running lock not released, it expires on its own',
         )['severity'],
         'ERROR',
       );
@@ -240,10 +236,9 @@ void main() {
   );
 
   group('catch-up', () {
-    CronClientBuilder nightly(void Function() run) =>
-        CronClientBuilder('nightly')
-          ..schedule(Schedule.daily(const [TimeOfDay(3)]))
-          ..run((_) async => run());
+    CronClientBuilder nightly(void Function() run) => CronClientBuilder('nightly')
+      ..schedule(Schedule.daily(const [TimeOfDay(3)]))
+      ..run((_) async => run());
 
     test(
       'runs, on start, the occurrence of its window the fleet missed',
@@ -293,20 +288,15 @@ void main() {
   });
 
   group('jitter', () {
-    CronClient spread(String name, List<DateTime> starts) =>
-        CronClientBuilder(name)
-          ..schedule(Schedule.every(const Duration(hours: 1)))
-          ..run((_) async {
-            starts.add(Clock.now());
-          })
-          ..jitter(const Duration(minutes: 10));
+    CronClient spread(String name, List<DateTime> starts) => CronClientBuilder(name)
+      ..schedule(Schedule.every(const Duration(hours: 1)))
+      ..run((_) async {
+        starts.add(Clock.now());
+      })
+      ..jitter(const Duration(minutes: 10));
 
     Future<void> walk(List<Scheduler> schedulers, Duration span) async {
-      for (
-        var elapsed = Duration.zero;
-        elapsed < span;
-        elapsed += const Duration(seconds: 5)
-      ) {
+      for (var elapsed = Duration.zero; elapsed < span; elapsed += const Duration(seconds: 5)) {
         for (final scheduler in schedulers) {
           scheduler.tick();
           await scheduler.settled();
@@ -340,8 +330,7 @@ void main() {
     test('draws the same delay for an occurrence on every instance', () {
       final occurrence = DateTime.utc(2026, 10, 1, 10);
       final delays = {
-        for (var instance = 0; instance < 3; instance++)
-          spread('hourly-report', []).startOf(occurrence),
+        for (var instance = 0; instance < 3; instance++) spread('hourly-report', []).startOf(occurrence),
       };
       expect(delays, hasLength(1));
       expect(delays.single, isNot(occurrence));
@@ -350,8 +339,7 @@ void main() {
     test('starts crons sharing an instant apart', () async {
       final starts = <DateTime>[];
       final scheduler = Scheduler([
-        for (final name in ['alpha', 'bravo', 'charlie', 'delta', 'echo'])
-          spread(name, starts),
+        for (final name in ['alpha', 'bravo', 'charlie', 'delta', 'echo']) spread(name, starts),
       ]);
       harness.clock.advance(const Duration(minutes: 59, seconds: 30));
       await walk([scheduler], const Duration(minutes: 11));

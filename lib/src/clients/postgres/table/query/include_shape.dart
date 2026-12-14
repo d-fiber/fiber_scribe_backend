@@ -55,8 +55,7 @@ sealed class _Shape<C extends JsonModel, E> {
 /// cast lives here once rather than at each `and`.
 extension _OneRelation<C extends JsonModel, X> on _Shape<C, (C, X)> {
   /// This shape with [second] loaded for each row as well.
-  _With2<C, X, Y> withSecond<Y>(RelationLink<dynamic, C, Y> second) =>
-      _With2((this as _With1<C, X>).first, second);
+  _With2<C, X, Y> withSecond<Y>(RelationLink<dynamic, C, Y> second) => _With2((this as _With1<C, X>).first, second);
 }
 
 /// The shape of a row with two relations, which an `and` grows by a third.
@@ -130,8 +129,7 @@ final class _With2<C extends JsonModel, X, Y> extends _Shape<C, (C, X, Y)> {
 }
 
 /// Each row with what three relations load for it.
-final class _With3<C extends JsonModel, X, Y, Z>
-    extends _Shape<C, (C, X, Y, Z)> {
+final class _With3<C extends JsonModel, X, Y, Z> extends _Shape<C, (C, X, Y, Z)> {
   /// Each row with what [first], [second] and [third] load for it.
   const _With3(this.first, this.second, this.third);
 

@@ -31,9 +31,10 @@ import 'dart:io';
 
 import 'package:engine/services.dart' show GoogleMetadataAccount;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../types/values/clock.dart';
+import '../http/cloud_client.dart';
+import '../http/cloud_exception.dart';
 
 /// The service account the container runs as on Google Cloud: its OAuth
 /// access token, and its email.
@@ -69,16 +70,13 @@ final class GoogleServiceAccount {
   /// `metadata.google.internal` otherwise.
   GoogleServiceAccount({String? metadataHost, CloudClient? client})
     : this._(
-        metadataHost ??
-            Platform.environment['GCE_METADATA_HOST'] ??
-            'metadata.google.internal',
+        metadataHost ?? Platform.environment['GCE_METADATA_HOST'] ?? 'metadata.google.internal',
         client ?? CloudClient(),
       );
 
   /// The account of the metadata server at [host], called through
   /// [_client].
-  GoogleServiceAccount._(String host, this._client)
-    : _account = GoogleMetadataAccount(_client.engine, host: host);
+  GoogleServiceAccount._(String host, this._client) : _account = GoogleMetadataAccount(_client.engine, host: host);
 
   /// How long before its expiration the token is renewed.
   static const Duration renewal = Duration(minutes: 1);

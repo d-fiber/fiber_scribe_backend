@@ -28,12 +28,13 @@
 // in legal action.
 
 import 'package:engine/kit.dart' show TableSchema;
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
-import 'package:scribe/src/clients/postgres/sql/row_json.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
+
+import '../../database/database.dart';
+import '../../evolution/migrations/migrations.dart';
+import '../../sql/row_json.dart';
+import '../../sql/sql_identifier.dart';
+import '../encryption/column_keys.dart';
+import 'row_scope.dart';
 
 /// Every row that the account [ownerId] owns, table by table, a thousand
 /// rows at a time in the order of the key, without its secrets and
@@ -68,8 +69,7 @@ Stream<(String, Map<String, Object?>)> exportOwnerRows(String ownerId) async* {
         '($keyList) > '
         '(${[for (var i = 0; i < keys.length; i++) '\$${i + 2}'].join(', ')})';
     final row = rowJsonSql('t', {
-      for (final column in schema.textColumns)
-        column: textValueSql('t', column),
+      for (final column in schema.textColumns) column: textValueSql('t', column),
     });
     List<Object?>? after;
     while (true) {

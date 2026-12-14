@@ -136,8 +136,7 @@ T pgLimitBits<T extends String>(
   if (!RegExp(r'^[01]*$').hasMatch(value)) {
     throw ColumnValueError(field, 'holds only the digits 0 and 1');
   }
-  if (length != null &&
-      (exact ? value.length != length : value.length > length)) {
+  if (length != null && (exact ? value.length != length : value.length > length)) {
     throw ColumnValueError(
       field,
       exact ? 'holds exactly $length bits' : 'holds at most $length bits',

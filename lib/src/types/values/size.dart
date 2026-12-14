@@ -51,8 +51,7 @@ final class Size implements Comparable<Size> {
   const Size.megabytes(int megabytes) : this.bytes(megabytes * 1024 * 1024);
 
   /// A size of [gigabytes] times 1024 megabytes.
-  const Size.gigabytes(int gigabytes)
-    : this.bytes(gigabytes * 1024 * 1024 * 1024);
+  const Size.gigabytes(int gigabytes) : this.bytes(gigabytes * 1024 * 1024 * 1024);
 
   /// The number of bytes this size stands for.
   final int bytes;

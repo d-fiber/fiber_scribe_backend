@@ -31,8 +31,8 @@ import 'dart:async';
 
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/connection/database_session.dart';
-import 'package:scribe/src/clients/postgres/connection/local_settings.dart';
+import 'database_session.dart';
+import 'local_settings.dart';
 
 /// A transaction in progress, or a transaction opened inside one, carried by
 /// the zone `Postgres.transaction` runs its body in.
@@ -268,8 +268,7 @@ final class ZoneTransaction {
     Future<R> Function(DatabaseSession session) run, {
     bool trusted = true,
   }) {
-    final refuses =
-        Zone.current[_guardKey] as bool Function(PostgresServerError)?;
+    final refuses = Zone.current[_guardKey] as bool Function(PostgresServerError)?;
     return _line.turn(() {
       _checkTurn();
       return _line.statement(settings, run, refuses: refuses, trusted: trusted);
@@ -692,9 +691,7 @@ final class _FrameSession implements DatabaseSession {
 final class _LeaseSession implements DatabaseSession {
   /// The session of [_lease], whose first statement sends [before] just
   /// before it and [after] just after it.
-  _LeaseSession(this._lease, {String? before, String? after})
-    : _before = before,
-      _after = after;
+  _LeaseSession(this._lease, {String? before, String? after}) : _before = before, _after = after;
 
   /// The connection lent to the transaction.
   final PostgresLease _lease;

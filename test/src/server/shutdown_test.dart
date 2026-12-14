@@ -44,10 +44,7 @@ void main() {
         'test/src/support/signal_server.dart',
       ]);
       addTearDown(server.kill);
-      final lines = server.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .asBroadcastStream();
+      final lines = server.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
       final port = int.parse(
         (await lines.firstWhere(
           (line) => line.startsWith('port '),

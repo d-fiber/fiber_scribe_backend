@@ -50,11 +50,9 @@ void main() {
         .addMiddleware(requestScope())
         .addMiddleware(
           bearerAuthentication<AuthenticatedCaller>(
-            authenticator: (context, token) async => token == 'good'
-                ? const AuthenticatedCaller(id: 'a1', role: 'user')
-                : null,
-            applies: (context) async =>
-                context.request.headers.containsKey('authorization'),
+            authenticator: (context, token) async =>
+                token == 'good' ? const AuthenticatedCaller(id: 'a1', role: 'user') : null,
+            applies: (context) async => context.request.headers.containsKey('authorization'),
           ),
         );
 
@@ -102,8 +100,7 @@ void main() {
   });
 
   group('requestScope correlation', () {
-    const traceparent =
-        '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+    const traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
 
     Handler correlated(Map<String, String> variables) {
       Environment.current = Environment(variables);
@@ -181,14 +178,12 @@ void main() {
         addTearDown(Logger.reset);
         Environment.current = Environment({'TRUSTED_PROXY_HOPS': '1'});
         addTearDown(() => Environment.current = Environment(const {}));
-        final handler = const Pipeline()
-            .addMiddleware(requestScope())
-            .addHandler(
-              (context) {
-                const Logger('test:trace').info('served');
-                return Response(body: TraceContext.current!.spanId);
-              },
-            );
+        final handler = const Pipeline().addMiddleware(requestScope()).addHandler(
+          (context) {
+            const Logger('test:trace').info('served');
+            return Response(body: TraceContext.current!.spanId);
+          },
+        );
 
         final reply = await send(
           handler,

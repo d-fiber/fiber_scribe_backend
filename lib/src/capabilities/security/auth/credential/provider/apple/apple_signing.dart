@@ -28,9 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/key/es256_key.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../../../../process/config/environment.dart';
+import '../../../../../../types/errors/programming_error.dart';
+import '../../../crypto/key/es256_key.dart';
 
 /// The key and the identifiers a project signs its calls to Apple with,
 /// read from `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`.

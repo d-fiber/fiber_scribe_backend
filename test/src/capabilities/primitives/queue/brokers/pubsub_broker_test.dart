@@ -37,8 +37,7 @@ import 'package:test/test.dart';
 
 import '../support/environment.dart';
 
-PubSubBroker _broker(String url) =>
-    PubSubBroker(QueueUrl.parse(url) as PubSubQueueUrl);
+PubSubBroker _broker(String url) => PubSubBroker(QueueUrl.parse(url) as PubSubQueueUrl);
 
 Future<void> _publishRaw(String topic, String data) async {
   final url = QueueUrl.parse(pubSubTestUrl()) as PubSubQueueUrl;

@@ -45,5 +45,4 @@ import 'package:engine/kit.dart' as kit;
 /// sameSecret('s3cret', 's3cre'); // false
 /// sameSecret('', ''); // false
 /// ```
-bool sameSecret(String secret, String presented) =>
-    kit.isSameSecret(secret, presented);
+bool sameSecret(String secret, String presented) => kit.isSameSecret(secret, presented);

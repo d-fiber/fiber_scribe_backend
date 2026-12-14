@@ -37,12 +37,7 @@ part of 'query.dart';
 /// may write no row, a constraint Postgres refuses and a database out of
 /// reach come back as a refusal, never as an exception. A write on a view
 /// throws a [StateError].
-base mixin _Writes<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>,
-  Q extends QueryBase<T, W, U, Q>
->
+base mixin _Writes<T extends JsonModel, W extends Where<W>, U extends Updates<U>, Q extends QueryBase<T, W, U, Q>>
     on QueryBase<T, W, U, Q> {
   /// Sets the values [values] writes on the rows of this query, and answers
   /// how many changed.
@@ -59,8 +54,7 @@ base mixin _Writes<
   /// an `invalid` failure naming the field, before anything is sent.
   ///
   /// Throws an [ArgumentError] when [values] sets no column.
-  Future<WriteResult<int>> update(U Function(U o) values) async =>
-      _count(_updateStatement(values));
+  Future<WriteResult<int>> update(U Function(U o) values) async => _count(_updateStatement(values));
 
   /// [update], answering the rows as stored.
   ///
@@ -69,8 +63,7 @@ base mixin _Writes<
   ///     .where((o) => o.status.eq('paid'))
   ///     .updateReturning((o) => o.status('shipped'));
   /// ```
-  Future<WriteResult<List<T>>> updateReturning(U Function(U o) values) async =>
-      _returning(_updateStatement(values));
+  Future<WriteResult<List<T>>> updateReturning(U Function(U o) values) async => _returning(_updateStatement(values));
 
   /// Gives the rows of this query to the account [owner], and answers how
   /// many changed hands; the code a generated `transferTo` calls.
@@ -167,9 +160,7 @@ base mixin _Writes<
   /// ```
   Future<WriteResult<List<T>>> deleteReturning() async {
     final column = _session.table.schema.deletedAt;
-    final statement = column == null
-        ? _purgeStatement()
-        : _markStatement(column, deleted: true);
+    final statement = column == null ? _purgeStatement() : _markStatement(column, deleted: true);
     return _returning(statement);
   }
 
@@ -189,13 +180,12 @@ base mixin _Writes<
   );
 
   /// How many rows [statement] writes, or its refusal.
-  Future<WriteResult<int>> _count(WriteResult<SqlStatement> statement) async =>
-      statement.then(
-        (statement) => WriteFailure.capture(
-          _session.table.name,
-          () async => (await _session.execute(statement)).affectedRows,
-        ),
-      );
+  Future<WriteResult<int>> _count(WriteResult<SqlStatement> statement) async => statement.then(
+    (statement) => WriteFailure.capture(
+      _session.table.name,
+      () async => (await _session.execute(statement)).affectedRows,
+    ),
+  );
 
   /// The statement of [purge], or the refusal of a caller who may write
   /// none of the rows.

@@ -29,13 +29,13 @@
 
 import 'dart:io';
 
-import 'package:scribe/src/http/auth/same_secret.dart';
-import 'package:scribe/src/http/messages/method.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/metrics/metrics.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../process/config/environment.dart';
+import '../../process/metrics/metrics.dart';
+import '../../types/errors/programming_error.dart';
+import '../auth/same_secret.dart';
+import '../messages/method.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
 
 /// The path a scraper reads the metrics of the server on, which no route
 /// of a project answers.

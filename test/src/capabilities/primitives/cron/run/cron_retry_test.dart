@@ -38,8 +38,7 @@ void main() {
     final policy = CronRetry(10);
     expect(
       [
-        for (var attempt = 1; attempt <= 7; attempt++)
-          policy.delayAfter(attempt),
+        for (var attempt = 1; attempt <= 7; attempt++) policy.delayAfter(attempt),
       ],
       const [
         Duration(seconds: 10),
@@ -63,8 +62,7 @@ void main() {
     expect(
       policy.retryAt(1, failedAt, failedAt.add(const Duration(seconds: 10))),
       isNull,
-      reason:
-          'a retry at the instant of the next occurrence would run beside it',
+      reason: 'a retry at the instant of the next occurrence would run beside it',
     );
   });
 

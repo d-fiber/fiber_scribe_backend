@@ -29,15 +29,15 @@
 
 import 'dart:io';
 
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/server/server_migrations.dart';
-import 'package:scribe/src/server/server_mode.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../capabilities/primitives/cron/cron_client.dart';
+import '../capabilities/primitives/queue/queue_client.dart';
+import '../capabilities/security/auth/auth_client.dart';
+import '../http/routing/pipeline.dart';
+import '../http/runtime.dart';
+import '../process/config/environment.dart';
+import '../types/models/json_model.dart';
+import 'server_migrations.dart';
+import 'server_mode.dart';
 
 /// The server of a scribe project: what opens before it listens, the routes
 /// it serves, and how it starts, stops and reloads.

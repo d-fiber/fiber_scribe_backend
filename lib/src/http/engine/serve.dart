@@ -83,9 +83,7 @@ Future<HttpServer> serve(
       'must be from 1 to $_engineMaxRequests',
     );
   }
-  final bound = address is InternetAddress
-      ? address
-      : (await InternetAddress.lookup('$address')).first;
+  final bound = address is InternetAddress ? address : (await InternetAddress.lookup('$address')).first;
   return startEngine(
     settings: engine.EngineSettings(
       address: bound.address,

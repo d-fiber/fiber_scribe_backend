@@ -30,11 +30,12 @@
 import 'dart:convert';
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../../../clients/cloud/http/cloud_exception.dart';
+import '../../../../../../process/logging/logger.dart';
+import '../../../../../../types/values/clock.dart';
+import '../identity_provider.dart';
 
 /// The journal of `auth`, which names a provider whose discovery document
 /// cannot be used.
@@ -224,9 +225,7 @@ final class ProviderKeySet {
   /// Whether [uri] can be trusted to serve keys or a discovery document:
   /// https, or http on this machine, where the tests serve theirs.
   static bool isSecureAddress(Uri uri) =>
-      uri.scheme == 'https' ||
-      (uri.scheme == 'http' &&
-          (uri.host == 'localhost' || uri.host == '127.0.0.1'));
+      uri.scheme == 'https' || (uri.scheme == 'http' && (uri.host == 'localhost' || uri.host == '127.0.0.1'));
 
   /// How long keys served with [cacheControl] stay trusted: its `max-age`,
   /// an hour without one, between a minute and a day.

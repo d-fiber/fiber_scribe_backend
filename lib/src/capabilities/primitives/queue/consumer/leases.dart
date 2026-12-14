@@ -29,8 +29,8 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../brokers/broker.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.

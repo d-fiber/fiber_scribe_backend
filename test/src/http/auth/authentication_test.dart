@@ -62,15 +62,13 @@ Response _greet(RequestContext context) {
   return Response(body: 'hello ${context.read<_User>().name}');
 }
 
-String _basic(String credentials) =>
-    'Basic ${base64Encode(utf8.encode(credentials))}';
+String _basic(String credentials) => 'Basic ${base64Encode(utf8.encode(credentials))}';
 
 void main() {
   group('basicAuthentication', () {
     final handler = _greet.use(
       basicAuthentication<_User>(
-        authenticator: (context, username, password) async =>
-            password == 'p:w' ? _User(username) : null,
+        authenticator: (context, username, password) async => password == 'p:w' ? _User(username) : null,
       ),
     );
 
@@ -114,8 +112,7 @@ void main() {
   group('bearerAuthentication', () {
     final handler = _greet.use(
       bearerAuthentication<_User>(
-        authenticator: (context, token) async =>
-            token == 'good' ? const _User('ada') : null,
+        authenticator: (context, token) async => token == 'good' ? const _User('ada') : null,
         applies: (context) async => context.request.headers['x-public'] == null,
       ),
     );
@@ -190,8 +187,7 @@ void main() {
   group('cookieAuthentication', () {
     final handler = _greet.use(
       cookieAuthentication<_User>(
-        authenticator: (context, cookies) async =>
-            cookies['session'] == 'a=b' ? _User(cookies['name']!) : null,
+        authenticator: (context, cookies) async => cookies['session'] == 'a=b' ? _User(cookies['name']!) : null,
       ),
     );
 

@@ -27,9 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/types/values/identifier.dart';
 import 'package:test/test.dart';
+
+import '../../../../types/values/identifier.dart';
+import '../cache_store.dart';
 
 /// Checks that a [CacheStore] keeps the promises the cache is written
 /// against, so that the in-memory store and Valkey are interchangeable.

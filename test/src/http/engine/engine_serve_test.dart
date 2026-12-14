@@ -53,8 +53,7 @@ final class _Reply extends Get<void> {
 }
 
 final class _Slow extends Get<void> {
-  _Slow(this.delay, this.deadline, {Duration? bodyTimeout})
-    : _bodyTimeout = bodyTimeout ?? Request.defaultBodyTimeout;
+  _Slow(this.delay, this.deadline, {Duration? bodyTimeout}) : _bodyTimeout = bodyTimeout ?? Request.defaultBodyTimeout;
 
   final Duration delay;
 
@@ -73,8 +72,7 @@ final class _Slow extends Get<void> {
   }
 }
 
-engine.EngineRoute _routeOf(Endpoint<void> endpoint) =>
-    engineRoutesOf(ScribeRoute('/', Endpoints([endpoint]))).single;
+engine.EngineRoute _routeOf(Endpoint<void> endpoint) => engineRoutesOf(ScribeRoute('/', Endpoints([endpoint]))).single;
 
 (List<engine.EngineRoute>, EngineDispatch) _table(
   String body, {

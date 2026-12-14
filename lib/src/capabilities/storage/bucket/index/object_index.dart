@@ -27,38 +27,29 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/pagination/page.dart';
-import 'package:scribe/src/types/pagination/page_request.dart';
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../types/pagination/page.dart';
+import '../../../../types/pagination/page_request.dart';
+import 'gen/database.dart';
+import 'stored_object.dart';
 
 /// The object indexed at [key], or null.
-Future<IndexedObject?> findObject(ObjectKey key) =>
-    indexedObjectTable.find(key);
+Future<IndexedObject?> findObject(ObjectKey key) => indexedObjectTable.find(key);
 
 /// Writes [object] into the index, replacing the row of the same key, and
 /// answers the row as stored.
-Future<WriteResult<IndexedObject>> indexObject(IndexedObjectDraft object) =>
-    indexedObjectTable.upsert(object);
+Future<WriteResult<IndexedObject>> indexObject(IndexedObjectDraft object) => indexedObjectTable.upsert(object);
 
 /// The objects whose key starts with [prefix], in key order.
 ///
 /// `startsWith` escapes `%`, `_` and `\`, so `user_1/` never lists
 /// `userX1/`.
 Future<Page<IndexedObject>> objectsUnder(String prefix, PageRequest request) =>
-    indexedObjectTable
-        .where((o) => o.key.startsWith(prefix))
-        .order((o) => o.key)
-        .page(request);
+    indexedObjectTable.where((o) => o.key.startsWith(prefix)).order((o) => o.key).page(request);
 
 /// Up to [count] objects whose key starts with [prefix], for a removal.
 Future<List<IndexedObject>> firstObjectsUnder(String prefix, int count) =>
-    indexedObjectTable
-        .where((o) => o.key.startsWith(prefix))
-        .order((o) => o.key)
-        .limit(count)
-        .get();
+    indexedObjectTable.where((o) => o.key.startsWith(prefix)).order((o) => o.key).limit(count).get();
 
 /// Removes the rows of [keys] from the index.
 Future<WriteResult<int>> forgetObjects(Iterable<ObjectKey> keys) =>

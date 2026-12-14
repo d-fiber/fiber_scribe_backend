@@ -75,8 +75,7 @@ void main() {
     ..onUpdated(seen.add)
     ..onDeleted(seen.add);
 
-  Future<List<Row>> sql(String text, [List<Object?> values = const []]) =>
-      Postgres.unscopedSql(_system, text, values);
+  Future<List<Row>> sql(String text, [List<Object?> values = const []]) => Postgres.unscopedSql(_system, text, values);
 
   Future<int> outbox() async => (await sql(
     'SELECT count(*)::int AS n FROM __trigger_outbox__',
@@ -86,8 +85,7 @@ void main() {
     while (await Reactions.deliver() > 0) {}
   }
 
-  Future<void> makeDue() =>
-      sql('UPDATE __trigger_outbox__ SET next_attempt_at = now()');
+  Future<void> makeDue() => sql('UPDATE __trigger_outbox__ SET next_attempt_at = now()');
 
   Future<void> forgetDeclarations() => sql(
     "UPDATE __trigger_declared__ SET seen_at = now() - interval '2 days'",
@@ -151,8 +149,7 @@ void main() {
     expect(
       (seen.single as CreatedRow<Parcel>).row.price,
       Decimal.parse('1234567890.12'),
-      reason:
-          'to_jsonb writes a numeric as a number, which the model reads as text',
+      reason: 'to_jsonb writes a numeric as a number, which the model reads as text',
     );
   });
 
@@ -546,8 +543,7 @@ void main() {
     );
     final clock = Stopwatch()..start();
     Postgres.start();
-    while ((await Postgres.changeBacklog()).waiting > 0 &&
-        clock.elapsed < const Duration(seconds: 5)) {
+    while ((await Postgres.changeBacklog()).waiting > 0 && clock.elapsed < const Duration(seconds: 5)) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     expect(seen, hasLength(150));
@@ -585,16 +581,16 @@ void main() {
     expect(() => parcelTable.onDeleted(seen.add), throwsStateError);
   });
 
-  TableClient<Parcel, ParcelId, ParcelWhere, ParcelUpdate, ParcelDraft>
-  watchedParcels(FutureOr<void> Function(RowChange<Parcel> change) watcher) =>
-      TableClient(
-        parcelTable.schema,
-        read: parcelTable.read,
-        write: parcelTable.write,
-        columns: parcelTable.columns,
-        updates: parcelTable.updates,
-        watcher: watcher,
-      );
+  TableClient<Parcel, ParcelId, ParcelWhere, ParcelUpdate, ParcelDraft> watchedParcels(
+    FutureOr<void> Function(RowChange<Parcel> change) watcher,
+  ) => TableClient(
+    parcelTable.schema,
+    read: parcelTable.read,
+    write: parcelTable.write,
+    columns: parcelTable.columns,
+    updates: parcelTable.updates,
+    watcher: watcher,
+  );
 
   test(
     'tells a watcher of every operation, beside the reaction to one of them',

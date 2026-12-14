@@ -30,8 +30,8 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
+import '../realtime_event.dart';
+import 'realtime_transport.dart';
 
 /// The transport of a single process: an event goes straight back to it,
 /// in a later microtask, as it would come back from Valkey, and the events
@@ -95,8 +95,7 @@ final class MemoryTransport implements RealtimeTransport {
   }) async {
     final places = _places[family];
     final dropped = _dropped[family];
-    if (places == null ||
-        (dropped != null && RealtimeEvent.compareIds(after, dropped) < 0)) {
+    if (places == null || (dropped != null && RealtimeEvent.compareIds(after, dropped) < 0)) {
       return (events: const <RealtimeEvent>[], complete: false);
     }
     final kept = _kept[family]!;
@@ -126,8 +125,7 @@ final class MemoryTransport implements RealtimeTransport {
   }
 
   @override
-  Future<Map<String, String>> presenceOn(String topicId) async =>
-      Map.of(_presence[topicId] ?? const {});
+  Future<Map<String, String>> presenceOn(String topicId) async => Map.of(_presence[topicId] ?? const {});
 
   @override
   Future<void> holdPresence(

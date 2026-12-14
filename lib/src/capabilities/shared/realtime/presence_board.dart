@@ -33,17 +33,12 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:engine/kit.dart'
-    show
-        presenceField,
-        presenceJoin,
-        presenceLeave,
-        readPresenceChange,
-        readPresenceField;
+import 'package:engine/kit.dart' show presenceField, presenceJoin, presenceLeave, readPresenceChange, readPresenceField;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/presence.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../process/logging/logger.dart';
+import 'presence.dart';
+import 'transport/realtime_transport.dart';
 
 /// The logger of the presences, whose lines carry the scope `realtime`.
 const Logger _log = Logger('realtime');
@@ -196,8 +191,7 @@ final class PresenceBoard {
   /// tick would then run them side by side, each adding its round trips
   /// to Valkey while the one before it is still at work.
   @visibleForTesting
-  Future<void> renewNow() =>
-      _renewal ??= _renew().whenComplete(() => _renewal = null);
+  Future<void> renewNow() => _renewal ??= _renew().whenComplete(() => _renewal = null);
 
   /// Holds again every presence of this instance, then removes and tells
   /// the lapsed presences of the topics its sockets are on, [_renewedAtOnce]
@@ -211,8 +205,7 @@ final class PresenceBoard {
     final topics = byTopic.entries.toList();
     for (var start = 0; start < topics.length; start += _renewedAtOnce) {
       await Future.wait([
-        for (final MapEntry(key: topicId, value: entries)
-            in topics.skip(start).take(_renewedAtOnce))
+        for (final MapEntry(key: topicId, value: entries) in topics.skip(start).take(_renewedAtOnce))
           _renewTopic(topicId, entries),
       ]);
     }
@@ -236,8 +229,7 @@ final class PresenceBoard {
   Future<void> _hold(String topicId, Map<String, _Held> entries) {
     final until = DateTime.now().add(lease).millisecondsSinceEpoch;
     return _transport.holdPresence(topicId, {
-      for (final MapEntry(key: ref, value: held) in entries.entries)
-        ref: presenceField(held.key, held.state, until),
+      for (final MapEntry(key: ref, value: held) in entries.entries) ref: presenceField(held.key, held.state, until),
     }, keep: _keep);
   }
 
@@ -270,8 +262,7 @@ final class PresenceBoard {
   }
 
   /// The change that tells the arrival of [ref], [held].
-  static String _joinOf(String ref, _Held held) =>
-      presenceJoin(ref, held.key, held.state);
+  static String _joinOf(String ref, _Held held) => presenceJoin(ref, held.key, held.state);
 
   /// The change [payload] reads as, or null for another shape or one
   /// past [_maxChangeBytes].

@@ -68,17 +68,14 @@ void main() {
                 as SignedIn)
             .session;
     if (proven) {
-      await accountTable
-          .where((o) => o.id.eq(session.accountId))
-          .update((o) => o.emailVerifiedAt(Clock.now()));
+      await accountTable.where((o) => o.id.eq(session.accountId)).update((o) => o.emailVerifiedAt(Clock.now()));
     }
     final caller = AuthenticatedCaller(
       id: session.accountId,
       role: 'user',
       sessionId: session.sessionId,
     );
-    final started =
-        await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
+    final started = await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
     await asRequest(
       () => user.mfa.confirmTotp(
         caller,

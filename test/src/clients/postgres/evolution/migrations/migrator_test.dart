@@ -56,9 +56,7 @@ void main() {
     final direct = Platform.environment['DATABASE_TEST_DIRECT_URL'];
     await Postgres.open(
       '$url&schema=$schema&query_timeout_ms=300',
-      directUrl: direct == null
-          ? null
-          : '$direct&schema=$schema&query_timeout_ms=300',
+      directUrl: direct == null ? null : '$direct&schema=$schema&query_timeout_ms=300',
     );
     Migrations.register('slow', const [
       Migration('wait', 'SELECT pg_sleep(0.8); CREATE TABLE waited (id int)'),
@@ -131,9 +129,7 @@ void main() {
     final direct = Platform.environment['DATABASE_TEST_DIRECT_URL'];
     await Postgres.open(
       '$url&schema=$schema&pool=2&query_timeout_ms=300',
-      directUrl: direct == null
-          ? null
-          : '$direct&schema=$schema&pool=2&query_timeout_ms=300',
+      directUrl: direct == null ? null : '$direct&schema=$schema&pool=2&query_timeout_ms=300',
     );
     Migrations.register('failing', const [
       Migration.concurrently('outside', 'SELECT 1'),

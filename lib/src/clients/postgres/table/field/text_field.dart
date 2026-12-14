@@ -49,15 +49,13 @@ base mixin _TextConditions<W extends Where<W>> on _Column<W> {
   /// it reads every row: a search box over many rows belongs to a
   /// `tsvector` column, which no field searches and `Postgres.unscopedSql`
   /// queries.
-  W contains(String text) =>
-      _where._add(Prefix.anywhere(name, text, ignoreCase: false));
+  W contains(String text) => _where._add(Prefix.anywhere(name, text, ignoreCase: false));
 
   /// The rows whose value holds [text] anywhere, whatever the case of its
   /// letters, `ILIKE`.
   ///
   /// Like [contains], it reads every row of a large table.
-  W containsIgnoringCase(String text) =>
-      _where._add(Prefix.anywhere(name, text, ignoreCase: true));
+  W containsIgnoringCase(String text) => _where._add(Prefix.anywhere(name, text, ignoreCase: true));
 }
 
 /// A text column, ordered, and searched by prefix.
@@ -77,17 +75,14 @@ base mixin _TextConditions<W extends Where<W>> on _Column<W> {
 /// ```dart
 /// orderTable.where((o) => o.status.startsWith('refund'))
 /// ```
-final class TextField<W extends Where<W>, V extends String>
-    extends OrderedField<W, V>
-    with _TextConditions<W> {
+final class TextField<W extends Where<W>, V extends String> extends OrderedField<W, V> with _TextConditions<W> {
   /// The text column [name] of [where], whose JSON [decode] reads.
   TextField._(super.where, super.name, super.decode, super.encode) : super._();
 }
 
 /// A text column that accepts null, searched as a [TextField] is; a null
 /// value matches no search.
-final class NullableTextField<W extends Where<W>, V extends String>
-    extends NullableOrderedField<W, V>
+final class NullableTextField<W extends Where<W>, V extends String> extends NullableOrderedField<W, V>
     with _TextConditions<W> {
   /// The text column [name] of [where] that accepts null, whose JSON
   /// [decode] reads.

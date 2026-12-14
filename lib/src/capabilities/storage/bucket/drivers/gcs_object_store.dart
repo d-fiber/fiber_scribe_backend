@@ -30,15 +30,16 @@
 import 'dart:typed_data';
 
 import 'package:engine/services.dart' show ObjectStoreHandle;
-import 'package:scribe/src/capabilities/storage/bucket/bucket_url.dart';
-import 'package:scribe/src/capabilities/storage/bucket/drivers/service_part_upload.dart';
-import 'package:scribe/src/capabilities/storage/bucket/drivers/service_resumable.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/clients/cloud/google/google_api.dart';
-import 'package:scribe/src/clients/cloud/google/google_service_account.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/google/google_api.dart';
+import '../../../../clients/cloud/google/google_service_account.dart';
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../types/values/clock.dart';
+import '../bucket_url.dart';
+import '../object_store.dart';
+import '../visibility.dart';
+import 'service_part_upload.dart';
+import 'service_resumable.dart';
 
 /// An [ObjectStore] on Google Cloud Storage, through its JSON API.
 ///
@@ -56,9 +57,7 @@ import 'package:scribe/src/types/values/clock.dart';
 /// final store = GcsObjectStore(BucketUrl.parse('gs://files') as GcsBucketUrl);
 /// await store.signedUrl('users/42/contract', const Duration(minutes: 10));
 /// ```
-final class GcsObjectStore
-    with ServiceResumable
-    implements CheckedObjectStore, ResumableObjectStore {
+final class GcsObjectStore with ServiceResumable implements CheckedObjectStore, ResumableObjectStore {
   /// A store on the buckets [url] names.
   ///
   /// [account] gives the token of the container, unless the address names
@@ -163,14 +162,13 @@ final class GcsObjectStore
   /// Removes each of [keys], one after the other; a key already gone is
   /// no failure.
   @override
-  Future<void> remove(Iterable<String> keys, Visibility visibility) =>
-      cloudCall(
-        () => _store.remove(
-          keys.toList(),
-          now: Clock.now(),
-          private: visibility == Visibility.private,
-        ),
-      );
+  Future<void> remove(Iterable<String> keys, Visibility visibility) => cloudCall(
+    () => _store.remove(
+      keys.toList(),
+      now: Clock.now(),
+      private: visibility == Visibility.private,
+    ),
+  );
 
   @override
   Future<PartUpload> openUpload(

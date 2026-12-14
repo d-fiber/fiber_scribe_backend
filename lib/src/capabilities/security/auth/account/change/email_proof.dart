@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../http/rate_limit/rate_limiter.dart';
+import '../../../../../types/values/clock.dart';
+import '../../auth_capability.dart';
+import '../../limits/auth_limits.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
 
 /// Sends [accountId] a link that proves its email, and answers whether one
 /// was sent; the work of `AuthCapability.requestEmailVerification`.

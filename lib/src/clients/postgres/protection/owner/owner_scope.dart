@@ -28,11 +28,12 @@
 // in legal action.
 
 import 'package:engine/kit.dart' show MembershipSchema;
-import 'package:scribe/src/clients/postgres/errors/unscoped_access_error.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/scope/system.dart';
+
+import '../../../../types/scope/caller.dart';
+import '../../../../types/scope/request_scope.dart';
+import '../../../../types/scope/system.dart';
+import '../../errors/unscoped_access_error.dart';
+import '../../table/condition/condition.dart';
 
 /// Whose rows a query on a table may reach.
 ///
@@ -221,8 +222,7 @@ final class MemberOf extends OwnerScope {
   final String accountId;
 
   @override
-  Condition ownedRows({required bool write}) =>
-      GroupMembership(membership, accountId, write: write);
+  Condition ownedRows({required bool write}) => GroupMembership(membership, accountId, write: write);
 
   @override
   Map<String, Object?> claim(

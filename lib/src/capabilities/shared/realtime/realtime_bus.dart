@@ -35,17 +35,18 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/presence_board.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/memory_transport.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/valkey_transport.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/scope/caller.dart';
+
+import '../../../clients/valkey/connection/valkey_client.dart';
+import '../../../clients/valkey/valkey.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/refusal.dart';
+import '../../../types/scope/caller.dart';
+import 'presence_board.dart';
+import 'realtime_event.dart';
+import 'topic.dart';
+import 'transport/memory_transport.dart';
+import 'transport/realtime_transport.dart';
+import 'transport/valkey_transport.dart';
 
 /// The logger of the bus, whose lines carry the scope `realtime`.
 const Logger _log = Logger('realtime');
@@ -104,8 +105,7 @@ final class RealtimeBus {
   /// milliseconds up to 5 seconds between tries; the events published
   /// meanwhile are lost for the clients of this instance. [close] closes
   /// the subscription, not [client], which belongs to whoever opened it.
-  factory RealtimeBus.over(ValkeyClient client) =>
-      RealtimeBus._((listener) => ValkeyTransport(client, listener));
+  factory RealtimeBus.over(ValkeyClient client) => RealtimeBus._((listener) => ValkeyTransport(client, listener));
 
   /// A bus over the transport [connect] builds, for a test that makes a
   /// transport fail on purpose.
@@ -121,8 +121,7 @@ final class RealtimeBus {
   /// Reading it first throws a [StateError] when Valkey is not open, which
   /// only happens in a server built by hand.
   // ignore: prefer_constructors_over_static_methods
-  static RealtimeBus get current =>
-      _current ??= RealtimeBus.over(Valkey.client);
+  static RealtimeBus get current => _current ??= RealtimeBus.over(Valkey.client);
 
   static set current(RealtimeBus bus) => _current = bus;
 
@@ -188,8 +187,7 @@ final class RealtimeBus {
   /// ```dart
   /// await bus.publish(Topic('todo', '7'), {'id': 7, 'done': true});
   /// ```
-  Future<void> publish(Topic topic, Object? data) =>
-      publishEncoded(topic, jsonEncode(data));
+  Future<void> publish(Topic topic, Object? data) => publishEncoded(topic, jsonEncode(data));
 
   /// Sends [payload], a JSON text, to every client following [topic], as
   /// [publish] does, for a caller that sends the same event on several
@@ -263,8 +261,7 @@ final class RealtimeBus {
     final keep = _keeps[family];
     if (keep == null || !RealtimeEvent.isId(after)) return missed;
     final kept = int.tryParse(after.split('-').first);
-    if (kept == null ||
-        DateTime.now().millisecondsSinceEpoch - kept > keep.inMilliseconds) {
+    if (kept == null || DateTime.now().millisecondsSinceEpoch - kept > keep.inMilliseconds) {
       return missed;
     }
     try {
@@ -321,8 +318,7 @@ final class RealtimeBus {
   /// read the state of the table once its socket opened would otherwise
   /// miss a change made in between.
   @internal
-  static void prepareWith(String name, Future<void> Function() prepare) =>
-      _preparations[name] = prepare;
+  static void prepareWith(String name, Future<void> Function() prepare) => _preparations[name] = prepare;
 
   /// Runs what each family of [topics] waits for before its events reach
   /// this bus ([prepareWith]), once per family, all together; completes at
@@ -335,8 +331,7 @@ final class RealtimeBus {
   /// such as the database being out of reach.
   Future<void> prepare(Iterable<Topic> topics) async {
     final preparations = [
-      for (final name in {for (final topic in topics) topic.name})
-        ?_preparations[name],
+      for (final name in {for (final topic in topics) topic.name}) ?_preparations[name],
     ];
     if (preparations.isEmpty) return;
     try {

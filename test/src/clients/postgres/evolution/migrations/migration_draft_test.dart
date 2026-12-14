@@ -32,8 +32,7 @@ import 'package:test/test.dart';
 
 void main() {
   test('gathers the SQL of the differences, and keeps the others as notes', () {
-    const missing =
-        '- orders.note does not exist:\nALTER TABLE "orders" ADD COLUMN "note" text;';
+    const missing = '- orders.note does not exist:\nALTER TABLE "orders" ADD COLUMN "note" text;';
     const required =
         '- orders.legacy refuses null without a default, and the model does '
         'not write it, so every insert fails.';

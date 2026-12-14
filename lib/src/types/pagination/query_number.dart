@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/types/errors/refusal.dart';
+import '../errors/refusal.dart';
 
 /// The whole number the query parameter [name] holds, or [fallback] when it
 /// is absent or empty.
@@ -46,8 +46,7 @@ import 'package:scribe/src/types/errors/refusal.dart';
 int readQueryNumber(Map<String, String> query, String name, int fallback) {
   final raw = query[name];
   if (raw == null || raw.isEmpty) return fallback;
-  return kit.wholeNumber(raw) ??
-      (throw Refusal.invalid('$name is not a number', field: name));
+  return kit.wholeNumber(raw) ?? (throw Refusal.invalid('$name is not a number', field: name));
 }
 
 /// Checks that [size] is a page size from 1 to [maxSize].

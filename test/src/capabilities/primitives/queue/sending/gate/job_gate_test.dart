@@ -82,8 +82,7 @@ final class _FlakyBroker implements Broker {
   ) => inner.extend(queue, message, visibility);
 
   @override
-  Future<void> acknowledge(String queue, ReceivedMessage message) =>
-      inner.acknowledge(queue, message);
+  Future<void> acknowledge(String queue, ReceivedMessage message) => inner.acknowledge(queue, message);
 
   @override
   Future<int?> waiting(String queue) => inner.waiting(queue);
@@ -134,14 +133,12 @@ void main() {
     Migrations.reset();
   });
 
-  QueueClientBuilder<Note> notes(String name) =>
-      textQueue(name, (message) async => handled.add(message.data.text));
+  QueueClientBuilder<Note> notes(String name) => textQueue(name, (message) async => handled.add(message.data.text));
 
   test(
     'lets one job per key through, and the key again once it expires',
     () async {
-      final queue = notes('unique-jobs')
-        ..unique((job) => job.text, within: const Duration(milliseconds: 400));
+      final queue = notes('unique-jobs')..unique((job) => job.text, within: const Duration(milliseconds: 400));
       await open(queue);
       await queue.push(const Note('account 1'));
       await queue.push(const Note('account 1'));
@@ -154,8 +151,7 @@ void main() {
   );
 
   test('takes no key for a job of a transaction that rolls back', () async {
-    final queue = notes('unique-rolled')
-      ..unique((job) => job.text, within: const Duration(hours: 1));
+    final queue = notes('unique-rolled')..unique((job) => job.text, within: const Duration(hours: 1));
     await open(queue);
     await expectLater(
       Postgres.transaction(() async {
@@ -169,8 +165,7 @@ void main() {
   });
 
   test('takes the key of a job of a transaction once it commits', () async {
-    final queue = notes('unique-committed')
-      ..unique((job) => job.text, within: const Duration(hours: 1));
+    final queue = notes('unique-committed')..unique((job) => job.text, within: const Duration(hours: 1));
     await open(queue);
     await Postgres.transaction(() => queue.push(const Note('account 1')));
     await QueueCapability.drain();
@@ -198,8 +193,7 @@ void main() {
   });
 
   test('refuses a delay on a debounced queue', () async {
-    final queue = notes('debounced-delay')
-      ..debounce((job) => job.text, quiet: const Duration(seconds: 1));
+    final queue = notes('debounced-delay')..debounce((job) => job.text, quiet: const Duration(seconds: 1));
     await open(queue);
     expect(
       () => queue.push(const Note('x'), delay: const Duration(seconds: 2)),
@@ -210,8 +204,7 @@ void main() {
   test(
     'refuses an empty key and one longer than the most a gate takes',
     () async {
-      final queue = notes('long-keys')
-        ..unique((job) => job.text, within: const Duration(seconds: 1));
+      final queue = notes('long-keys')..unique((job) => job.text, within: const Duration(seconds: 1));
       await open(queue);
       expect(() => queue.push(const Note('')), throwsArgumentError);
       expect(
@@ -224,8 +217,7 @@ void main() {
   test(
     'refuses a key holding a NUL character, in a transaction or not',
     () async {
-      final queue = notes('nul-keys')
-        ..unique((job) => job.text, within: const Duration(seconds: 1));
+      final queue = notes('nul-keys')..unique((job) => job.text, within: const Duration(seconds: 1));
       await open(queue);
       expect(() => queue.push(const Note('a\u0000b')), throwsArgumentError);
       await expectLater(
@@ -250,8 +242,7 @@ void main() {
 
   test('frees the key of a job whose departure failed', () async {
     final flaky = _FlakyBroker(MemoryBroker())..failures = 1;
-    final queue = notes('unique-failed')
-      ..unique((job) => job.text, within: const Duration(hours: 1));
+    final queue = notes('unique-failed')..unique((job) => job.text, within: const Duration(hours: 1));
     await QueueCapability.openWith(flaky, queues: [queue]);
     await Postgres.migrate();
     await expectLater(
@@ -301,8 +292,7 @@ void main() {
         system,
         'SELECT count(*)::int AS n FROM $table',
       )).single.get(const Column<int>('n'));
-      final queue = notes('unique-later')
-        ..unique((job) => job.text, within: const Duration(hours: 2));
+      final queue = notes('unique-later')..unique((job) => job.text, within: const Duration(hours: 2));
       await QueueCapability.openWith(broker, queues: [queue], durable: true);
       await Postgres.migrate();
       await Postgres.transaction(
@@ -334,11 +324,9 @@ void main() {
   );
 
   test('refuses a second gate on one queue', () {
-    final queue = notes('two-gates')
-      ..unique((job) => job.text, within: const Duration(seconds: 1));
+    final queue = notes('two-gates')..unique((job) => job.text, within: const Duration(seconds: 1));
     expect(
-      () =>
-          queue.debounce((job) => job.text, quiet: const Duration(seconds: 1)),
+      () => queue.debounce((job) => job.text, quiet: const Duration(seconds: 1)),
       throwsA(isA<DuplicateDeclarationError>()),
     );
   });

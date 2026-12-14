@@ -29,9 +29,10 @@
 
 import 'package:engine/services.dart' show AwsSignedApi;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../types/values/clock.dart';
+import '../http/cloud_client.dart';
+import 'aws_credential_chain.dart';
 
 /// The HTTP API of one AWS service in one region, every call signed with
 /// Signature Version 4 and the current credentials.

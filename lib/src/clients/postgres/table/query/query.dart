@@ -32,26 +32,27 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/codec/column_limits.dart';
-import 'package:scribe/src/clients/postgres/connection/transaction.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/errors/sql_state.dart';
-import 'package:scribe/src/clients/postgres/errors/unsafe_query_error.dart';
-import 'package:scribe/src/clients/postgres/errors/write_failure.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
-import 'package:scribe/src/clients/postgres/table/field/field.dart';
-import 'package:scribe/src/clients/postgres/table/session/table_session.dart';
-import 'package:scribe/src/clients/postgres/table/table.dart';
-import 'package:scribe/src/clients/postgres/table/updates.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/pagination/cursor_page.dart';
-import 'package:scribe/src/types/pagination/page.dart';
-import 'package:scribe/src/types/pagination/page_request.dart';
-import 'package:scribe/src/types/scope/system.dart';
+
+import '../../../../types/errors/refusal.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../../types/pagination/cursor_page.dart';
+import '../../../../types/pagination/page.dart';
+import '../../../../types/pagination/page_request.dart';
+import '../../../../types/scope/system.dart';
+import '../../codec/column_limits.dart';
+import '../../connection/transaction.dart';
+import '../../database/database.dart';
+import '../../errors/sql_state.dart';
+import '../../errors/unsafe_query_error.dart';
+import '../../errors/write_failure.dart';
+import '../../sql/sql_identifier.dart';
+import '../../sql/sql_statement.dart';
+import '../condition/condition.dart';
+import '../field/field.dart';
+import '../session/table_session.dart';
+import '../table.dart';
+import '../updates.dart';
+import '../write/write_result.dart';
 
 part 'grouped_query.dart';
 part 'include_shape.dart';
@@ -113,12 +114,7 @@ part 'writes.dart';
 /// orderTable.all.entireTable().delete();    // every row, said aloud
 /// ```
 @immutable
-sealed class QueryBase<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>,
-  Q extends QueryBase<T, W, U, Q>
-> {
+sealed class QueryBase<T extends JsonModel, W extends Where<W>, U extends Updates<U>, Q extends QueryBase<T, W, U, Q>> {
   /// A query of the step of the subclass on [state], for the constructors
   /// of the four steps.
   const QueryBase._(_QueryState<T, W, U> state) : _state = state;
@@ -149,8 +145,7 @@ sealed class QueryBase<
   ///
   /// With a limit, [get] reads up to [count] rows and never throws for
   /// finding more. Throws an [ArgumentError] for a [count] out of bounds.
-  Q limit(int count) =>
-      _next(_state.copyWith(limit: _rowCount(count, 'count')));
+  Q limit(int count) => _next(_state.copyWith(limit: _rowCount(count, 'count')));
 
   /// This query, skipping the first [count] rows.
   ///
@@ -277,8 +272,7 @@ sealed class QueryBase<
   /// Mixing both throws a [StateError]: a value per row and a count of all
   /// of them belong in a [groupBy]. The type of each entry is the one
   /// [read] returns, a record or a class.
-  Future<List<R>> select<R>(R Function(Selection<W> r) read) =>
-      _selectRows(this, read);
+  Future<List<R>> select<R>(R Function(Selection<W> r) read) => _selectRows(this, read);
 
   /// This query, gathered into one group per value of the column [column]
   /// names; a second call adds a second column.
@@ -394,8 +388,7 @@ sealed class QueryBase<
   /// answer a wrong number.
   Future<V> sum<V extends num>(
     OrderedField<W, V?> Function(W o) column,
-  ) async =>
-      _parseNumber<V>(await _sumText(column(_session.table.columns()).name));
+  ) async => _parseNumber<V>(await _sumText(column(_session.table.columns()).name));
 
   /// The sum of the `numeric` column [column] names over the rows of this
   /// query, exact, zero over no row.
@@ -407,8 +400,7 @@ sealed class QueryBase<
   /// ```
   Future<Decimal> sumDecimal(
     OrderedField<W, Decimal?> Function(W o) column,
-  ) async =>
-      Decimal.parse(await _sumText(column(_session.table.columns()).name));
+  ) async => Decimal.parse(await _sumText(column(_session.table.columns()).name));
 
   /// The sum of the column [column] over the rows of this query, as the
   /// text Postgres writes, so that no digit is lost.
@@ -435,8 +427,7 @@ sealed class QueryBase<
   /// meanwhile is read when it falls after the place reached.
   ///
   /// Throws an [ArgumentError] at once for a [size] out of bounds.
-  Stream<List<T>> inBatches([int size = 500]) =>
-      _batches(_rowCount(size, 'size'));
+  Stream<List<T>> inBatches([int size = 500]) => _batches(_rowCount(size, 'size'));
 
   /// The batches of [inBatches], once [size] is checked: each page by
   /// cursor starts after the last row of the one before, until a page says
@@ -484,9 +475,7 @@ sealed class QueryBase<
     final after = request.after;
     final state = _state.copyWith(
       order: columns,
-      condition: after == null
-          ? null
-          : _withCondition(Keyset(columns, _decodeCursor(after, columns))),
+      condition: after == null ? null : _withCondition(Keyset(columns, _decodeCursor(after, columns))),
     );
     final PostgresAnswer rows;
     try {
@@ -530,9 +519,7 @@ sealed class QueryBase<
   /// transaction would make three.
   Future<R> _together<R>(Future<R> Function() reads) {
     final schema = _session.table.schema;
-    if ((schema.guarded || schema.view != null) &&
-        !_state.fromReplica &&
-        ZoneTransaction.current == null) {
+    if ((schema.guarded || schema.view != null) && !_state.fromReplica && ZoneTransaction.current == null) {
       return Postgres.transaction(reads);
     }
     return reads();
@@ -548,8 +535,7 @@ sealed class QueryBase<
   /// Throws an [ArgumentError] when [filter] writes no condition: an empty
   /// `where` would read as a bound on an update or a delete that touches
   /// every row.
-  Condition _filtered(Filter<W> filter) =>
-      _and(_condition, filter(_session.table.columns()).conditions);
+  Condition _filtered(Filter<W> filter) => _and(_condition, filter(_session.table.columns()).conditions);
 
   /// The `DISTINCT ON (...) ` of this query, or nothing.
   ///
@@ -667,8 +653,7 @@ sealed class QueryBase<
       ?_condition,
       ?also,
       ?_session.reach(write: write),
-      if (_session.table.schema.deletedAt case final column?
-          when !_state.withDeleted && !withDeleted)
+      if (_session.table.schema.deletedAt case final column? when !_state.withDeleted && !withDeleted)
         NullCheck(column, isNull: true),
     ];
     if (conditions.isEmpty) return;

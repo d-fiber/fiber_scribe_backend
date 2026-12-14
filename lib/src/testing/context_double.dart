@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:mocktail/mocktail.dart';
-import 'package:scribe/scribe.dart';
+import '../../scribe.dart';
 
 /// The mocked context a [TestRequestContext] hands to a route, whose
 /// decoded body is a [T].
@@ -133,23 +133,18 @@ class TestRequestContext {
     when(() => mock.path).thenReturn(request.uri.path);
     when(() => mock.headers).thenReturn(request.headers);
     when(() => mock.header(any())).thenAnswer(
-      (invocation) =>
-          request.headers[invocation.positionalArguments.single as String],
+      (invocation) => request.headers[invocation.positionalArguments.single as String],
     );
     when(() => mock.query(any())).thenAnswer(
-      (invocation) =>
-          request.uri.queryParameters[invocation.positionalArguments.single
-              as String],
+      (invocation) => request.uri.queryParameters[invocation.positionalArguments.single as String],
     );
     when(() => mock.requireRole(any())).thenAnswer(
-      (invocation) =>
-          caller.requireRole(invocation.positionalArguments.single as String),
+      (invocation) => caller.requireRole(invocation.positionalArguments.single as String),
     );
     when(mock.requireService).thenAnswer((_) => caller.requireService());
     when(() => mock.param(any())).thenAnswer((invocation) {
       final name = invocation.positionalArguments.single as String;
-      return params[name] ??
-          (throw StateError('No path parameter $name in this context.'));
+      return params[name] ?? (throw StateError('No path parameter $name in this context.'));
     });
     for (final stub in _provided) {
       stub(mock);

@@ -27,18 +27,18 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/account/caller_account.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../types/scope/caller.dart';
+import '../../../../../types/values/clock.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../contact/contact.dart';
+import '../../limits/auth_limits.dart';
+import '../../message/mail/auth_notice.dart';
+import '../../tables/gen/database.dart';
+import '../caller_account.dart';
+import 'account_change.dart';
 
 /// What the owner of an account of one role changes about it: its email,
 /// its phone, or its existence.

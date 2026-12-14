@@ -134,8 +134,7 @@ final class RouteSocket {
 /// final socket = engineRouteSocket(request.acceptWebSocket()!, 'scribe');
 /// ```
 @internal
-RouteSocket engineRouteSocket(engine.EngineSocket socket, String? protocol) =>
-    RouteSocket._(socket, protocol);
+RouteSocket engineRouteSocket(engine.EngineSocket socket, String? protocol) => RouteSocket._(socket, protocol);
 
 /// What the upgrade of a WebSocket throws once the engine accepted its
 /// socket, so that the middleware above the route knows the request

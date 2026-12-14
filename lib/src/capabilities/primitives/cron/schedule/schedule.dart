@@ -29,10 +29,10 @@
 
 import 'package:engine/kit.dart' show CronSchedule, ScheduleDays;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/month_day.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/time_of_day.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/time_zone.g.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/weekday.dart';
+import 'month_day.dart';
+import 'time_of_day.dart';
+import 'time_zone.g.dart';
+import 'weekday.dart';
 
 /// When a cron fires: the instants of its occurrences.
 ///
@@ -203,8 +203,7 @@ sealed class Schedule {
   /// Throws a [StateError] when there is no occurrence within thirty years,
   /// which no factory builds.
   DateTime next(DateTime after) =>
-      _computed.next(after) ??
-      (throw StateError('This pattern has no occurrence in 30 years.'));
+      _computed.next(after) ?? (throw StateError('This pattern has no occurrence in 30 years.'));
 
   /// This schedule as the kit computes it.
   CronSchedule get _computed;
@@ -242,8 +241,7 @@ final class Every extends Schedule {
   /// [period], after checking it is a whole number of minutes, at least
   /// one.
   static Duration _checked(Duration period) {
-    if (period < const Duration(minutes: 1) ||
-        period.inMicroseconds % Duration.microsecondsPerMinute != 0) {
+    if (period < const Duration(minutes: 1) || period.inMicroseconds % Duration.microsecondsPerMinute != 0) {
       throw ArgumentError.value(
         period,
         'period',

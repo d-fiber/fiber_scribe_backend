@@ -27,16 +27,16 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/sms/sms_capability.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_mail.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/message/sms/auth_sms.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
+import '../../../../types/scope/request_scope.dart';
+import '../../../messages/sms/sms_capability.dart';
+import '../../../messages/smtp/address/mail_address.dart';
+import '../../../messages/smtp/smtp_capability.dart';
+import '../auth_client.dart';
+import '../tables/gen/database.dart';
+import '../token/token_purpose.dart';
+import 'mail/auth_mail.dart';
+import 'mail/auth_notice.dart';
+import 'sms/auth_sms.dart';
 
 /// The messages `auth` sends: the emails that carry a code or a link, the
 /// SMS that carry a code, and the notices to the owner of an account.
@@ -65,8 +65,7 @@ final class AuthMessages {
 
   /// Whether an email of [purpose] can reach the owner of an address: the
   /// mail is open, and a link has the address of the application.
-  bool canSend(TokenPurpose purpose) =>
-      SmtpCapability.sends && (purpose.linkPage == null || appUrl != null);
+  bool canSend(TokenPurpose purpose) => SmtpCapability.sends && (purpose.linkPage == null || appUrl != null);
 
   /// Sends [email], in [role], the email of [purpose] carrying [secret],
   /// about [accountId] once the account exists, and answers whether it was

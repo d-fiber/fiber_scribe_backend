@@ -29,9 +29,9 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/clients/postgres/reaction/row_change.dart';
-import 'package:scribe/src/clients/postgres/reaction/row_operation.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../types/errors/programming_error.dart';
+import 'row_change.dart';
+import 'row_operation.dart';
 
 /// The reactions declared on one table, one at most per operation, and the
 /// watchers told of every change.
@@ -53,8 +53,7 @@ final class TableReactions<T> {
 
   /// The reaction declared to each operation, which receives the change of
   /// that operation's own type.
-  final Map<RowOperation, FutureOr<void> Function(RowChange<T> change)>
-  _reactions = {};
+  final Map<RowOperation, FutureOr<void> Function(RowChange<T> change)> _reactions = {};
 
   /// The watchers, told of every change whatever its operation, beside the
   /// reaction declared to it.
@@ -67,31 +66,28 @@ final class TableReactions<T> {
   ///
   /// Throws a [DuplicateDeclarationError] for a second reaction to inserts,
   /// and a [StateError] once installed.
-  void onCreated(FutureOr<void> Function(CreatedRow<T> change) reaction) =>
-      _declare(
-        RowOperation.insert,
-        (change) => reaction(change as CreatedRow<T>),
-      );
+  void onCreated(FutureOr<void> Function(CreatedRow<T> change) reaction) => _declare(
+    RowOperation.insert,
+    (change) => reaction(change as CreatedRow<T>),
+  );
 
   /// Declares [reaction] to each row updated.
   ///
   /// Throws a [DuplicateDeclarationError] for a second reaction to updates,
   /// and a [StateError] once installed.
-  void onUpdated(FutureOr<void> Function(UpdatedRow<T> change) reaction) =>
-      _declare(
-        RowOperation.update,
-        (change) => reaction(change as UpdatedRow<T>),
-      );
+  void onUpdated(FutureOr<void> Function(UpdatedRow<T> change) reaction) => _declare(
+    RowOperation.update,
+    (change) => reaction(change as UpdatedRow<T>),
+  );
 
   /// Declares [reaction] to each row deleted.
   ///
   /// Throws a [DuplicateDeclarationError] for a second reaction to deletes,
   /// and a [StateError] once installed.
-  void onDeleted(FutureOr<void> Function(DeletedRow<T> change) reaction) =>
-      _declare(
-        RowOperation.delete,
-        (change) => reaction(change as DeletedRow<T>),
-      );
+  void onDeleted(FutureOr<void> Function(DeletedRow<T> change) reaction) => _declare(
+    RowOperation.delete,
+    (change) => reaction(change as DeletedRow<T>),
+  );
 
   /// Tells [watcher] of every row inserted, updated or deleted, beside the
   /// reaction declared to each, so that the Postgres trigger records all

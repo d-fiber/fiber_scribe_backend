@@ -35,8 +35,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../process/config/environment.dart';
+import '../types/errors/programming_error.dart';
 
 /// The most isolates a server serves on, 64.
 ///

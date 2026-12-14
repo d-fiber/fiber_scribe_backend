@@ -30,11 +30,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:scribe/src/http/health/health_check.dart';
-import 'package:scribe/src/http/messages/method.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../process/logging/logger.dart';
+import '../messages/method.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
+import 'health_check.dart';
 
 /// The path under which scribe answers its health probes, which no route of
 /// a project answers.
@@ -161,9 +161,7 @@ final class _Readiness {
     final ready = kept != null && _age.elapsed < readinessKept
         ? kept
         : await (_running ??= _check().whenComplete(() => _running = null));
-    return ready
-        ? _probeAnswer(HttpStatus.ok, 'ready')
-        : _probeAnswer(HttpStatus.serviceUnavailable, 'unavailable');
+    return ready ? _probeAnswer(HttpStatus.ok, 'ready') : _probeAnswer(HttpStatus.serviceUnavailable, 'unavailable');
   }
 
   /// Runs every check together within [readinessDeadline], keeps whether

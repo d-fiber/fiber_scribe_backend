@@ -89,8 +89,7 @@ abstract final class Redaction {
   /// map, a list, a text, a number, a boolean nor null becomes its masked
   /// text.
   static Map<String, Object?> redact(Map<String, Object?> fields) => {
-    for (final MapEntry(:key, :value) in fields.entries)
-      key: isSensitiveKey(key) ? mask : _redactValue(value),
+    for (final MapEntry(:key, :value) in fields.entries) key: isSensitiveKey(key) ? mask : _redactValue(value),
   };
 
   /// A copy of [text] where every credential it quotes is masked.
@@ -110,8 +109,7 @@ abstract final class Redaction {
   /// Redaction.redactText('{"password":"hunter2","name":"ada"}');
   /// // {"password":[redacted],"name":"ada"}
   /// ```
-  static String redactText(String text) =>
-      text.isEmpty ? text : kit.redactText(text);
+  static String redactText(String text) => text.isEmpty ? text : kit.redactText(text);
 
   /// [value] with every secret it holds masked, at any depth, a text by
   /// [redactText].

@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/evolution/schema_difference.dart';
+import '../schema_difference.dart';
 
 /// The draft of the next migration, written from the differences
 /// `Postgres.differences` names between the models and the database.

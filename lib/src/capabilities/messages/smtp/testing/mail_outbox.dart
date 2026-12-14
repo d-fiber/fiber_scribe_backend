@@ -28,9 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_client.dart';
+import '../address/mail_address.dart';
+import '../message/email.dart';
+import '../smtp_client.dart';
 
 /// The emails a test sent, caught before the queue, each with the template
 /// and the data it was sent with.
@@ -74,8 +74,7 @@ final class MailOutbox {
   ///
   /// `SmtpClient.send` calls it in place of the queue once the outbox is installed.
   @internal
-  void record<T>(SmtpClient<T> template, T data, Email email) =>
-      _sent.add(SentMail<T>(template, data, email));
+  void record<T>(SmtpClient<T> template, T data, Email email) => _sent.add(SentMail<T>(template, data, email));
 }
 
 /// One email of a [MailOutbox]: the template, its data, and the email it

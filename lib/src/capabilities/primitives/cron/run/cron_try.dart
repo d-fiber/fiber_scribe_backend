@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
+import '../cron_client.dart';
 
 /// One try of an occurrence of a cron, as the loop and its observers name it.
 ///

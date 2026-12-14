@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/shared/failure_log.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../process/logging/logger.dart';
+import 'failure_log.dart';
 
 /// The functions a project gives a capability to hear one kind of news, such
 /// as a cron that failed or an email the service took, run in the process

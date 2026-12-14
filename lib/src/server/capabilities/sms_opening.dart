@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/sms_capability.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/messages/sms/sms_capability.dart';
+import 'capability.dart';
 
 /// The SMS, which open when `SMS_URL` is set and bring their queue.
 ///

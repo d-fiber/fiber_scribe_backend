@@ -34,8 +34,7 @@ part of '../mail_attachment.dart';
 final class _StoredAttachment extends MailAttachment {
   /// The file of [bucket] at the key [arguments] give, named [filename]
   /// in the email.
-  _StoredAttachment(this.bucket, this.arguments, {required String filename})
-    : super._(filename);
+  _StoredAttachment(this.bucket, this.arguments, {required String filename}) : super._(filename);
 
   /// The declaration of the storage the file lives at.
   final BucketClient bucket;
@@ -109,9 +108,7 @@ final class _IndexedAttachment extends _QueuedAttachment {
   @override
   Future<BytesAttachment?> load() async {
     final bytes = await BucketCapability.store.get(key, visibility);
-    return bytes == null
-        ? null
-        : BytesAttachment(bytes, filename: filename, contentType: contentType);
+    return bytes == null ? null : BytesAttachment(bytes, filename: filename, contentType: contentType);
   }
 
   @override

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
+import '../shared/realtime/realtime_bus.dart';
 
 /// The realtime events of the server: the bus every `RealtimeClient`
 /// publishes through, and the limit they share.

@@ -69,9 +69,7 @@ void main() {
     'email': 'ada@example.com',
     'email_verified': true,
     'nonce': _nonce,
-    'exp':
-        clock.now().add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/
-        1000,
+    'exp': clock.now().add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000,
   };
 
   String unsigned(Map<String, Object?> header, String signature) =>

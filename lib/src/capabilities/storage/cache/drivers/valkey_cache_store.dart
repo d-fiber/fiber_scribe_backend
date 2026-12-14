@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/shared/whole_seconds.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
+import '../../../../clients/valkey/connection/valkey_client.dart';
+import '../../../shared/whole_seconds.dart';
+import '../cache_store.dart';
 
 /// The Lua script that deletes the lock at `KEYS[1]` only while it still
 /// holds the token `ARGV[1]`, and returns 1 when it did, 0 otherwise.
@@ -124,8 +124,7 @@ final class ValkeyCacheStore implements CacheStore {
   String _named(String key) => '$prefix$key';
 
   @override
-  Future<String?> get(String key) async =>
-      await _client.command(['GET', _named(key)]) as String?;
+  Future<String?> get(String key) async => await _client.command(['GET', _named(key)]) as String?;
 
   /// Sends one `GET` per key, pipelined, rather than one `MGET`: the keys
   /// of a batch sit in different slots of a Valkey cluster, which refuses an
@@ -146,8 +145,7 @@ final class ValkeyCacheStore implements CacheStore {
 
   @override
   Future<void> setMany(List<CacheWrite> entries) => _client.pipeline([
-    for (final (key, value, ttl) in entries)
-      ['SET', _named(key), value, 'EX', ttl.wholeSeconds],
+    for (final (key, value, ttl) in entries) ['SET', _named(key), value, 'EX', ttl.wholeSeconds],
   ]);
 
   /// Runs [_releaseAfter], one script, so that nothing removes the lock

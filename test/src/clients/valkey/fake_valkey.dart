@@ -113,11 +113,7 @@ final class FakeValkey {
     client.listen(
       (chunk) {
         reader.add(chunk);
-        for (
-          var arguments = reader.next();
-          arguments != null;
-          arguments = reader.next()
-        ) {
+        for (var arguments = reader.next(); arguments != null; arguments = reader.next()) {
           commands.add(arguments);
           final reply = _answer(arguments);
           if (identical(reply, hangUp)) {
@@ -139,8 +135,7 @@ final class FakeValkey {
     final FakeError error => '-${error.message}\r\n',
     final int number => ':$number\r\n',
     final String text => '\$${utf8.encode(text).length}\r\n$text\r\n',
-    final List<Object?> items =>
-      '*${items.length}\r\n${items.map(_encode).join()}',
+    final List<Object?> items => '*${items.length}\r\n${items.map(_encode).join()}',
     _ => throw ArgumentError.value(reply, 'reply', 'not a RESP2 value'),
   };
 }

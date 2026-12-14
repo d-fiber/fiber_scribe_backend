@@ -30,12 +30,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/logging/redaction.dart';
-import 'package:scribe/src/process/logging/trace_context.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../types/errors/programming_error.dart';
+import '../../types/scope/request_scope.dart';
+import '../../types/values/clock.dart';
+import '../config/environment.dart';
+import 'redaction.dart';
+import 'trace_context.dart';
 
 /// How serious a log line is, named as Cloud Logging reads it.
 enum LogLevel {
@@ -87,8 +87,7 @@ enum LogFormat {
   final String Function(Map<String, Object?> entry) _render;
 
   /// The format named [name], in any case, or `null` when none is.
-  static LogFormat? named(String name) =>
-      values.asNameMap()[name.toLowerCase()];
+  static LogFormat? named(String name) => values.asNameMap()[name.toLowerCase()];
 
   /// [entry] written as one line in this format.
   String render(Map<String, Object?> entry) => _render(entry);
@@ -96,8 +95,7 @@ enum LogFormat {
 
 /// [entry] as one line of JSON, a value JSON cannot hold written as its
 /// text.
-String _renderJson(Map<String, Object?> entry) =>
-    jsonEncode(entry, toEncodable: (value) => '$value');
+String _renderJson(Map<String, Object?> entry) => jsonEncode(entry, toEncodable: (value) => '$value');
 
 /// [entry] as `SEVERITY [scope] message key=value`, for a terminal.
 String _renderText(Map<String, Object?> entry) {
@@ -177,9 +175,7 @@ final class Logger {
             'LOG_LEVEL',
             'one of ${LogLevel.values.map((l) => l.name).join(', ')}',
           )),
-      format:
-          LogFormat.named(format) ??
-          (throw ConfigurationError.invalid('LOG_FORMAT', 'json or text')),
+      format: LogFormat.named(format) ?? (throw ConfigurationError.invalid('LOG_FORMAT', 'json or text')),
     );
   }
 
@@ -197,12 +193,10 @@ final class Logger {
   static bool isEnabled(LogLevel level) => level.index >= _minimum.index;
 
   /// Writes a [LogLevel.debug] line.
-  void debug(String message, {Map<String, Object?> fields = const {}}) =>
-      log(LogLevel.debug, message, fields: fields);
+  void debug(String message, {Map<String, Object?> fields = const {}}) => log(LogLevel.debug, message, fields: fields);
 
   /// Writes a [LogLevel.info] line.
-  void info(String message, {Map<String, Object?> fields = const {}}) =>
-      log(LogLevel.info, message, fields: fields);
+  void info(String message, {Map<String, Object?> fields = const {}}) => log(LogLevel.info, message, fields: fields);
 
   /// Writes a [LogLevel.warning] line.
   void warning(String message, {Map<String, Object?> fields = const {}}) =>

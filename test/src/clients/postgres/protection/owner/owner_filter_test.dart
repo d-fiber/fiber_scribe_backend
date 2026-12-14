@@ -75,9 +75,7 @@ void main() {
         ok(await orderTable.insert(orderDraft(total: 1, status: 'paid')));
         ok(await orderTable.insert(orderDraft(total: 2)));
         final shipped = ok(
-          await orderTable
-              .where((o) => o.status.eq('paid'))
-              .updateReturning((o) => o.status('shipped')),
+          await orderTable.where((o) => o.status.eq('paid')).updateReturning((o) => o.status('shipped')),
         );
         expect(
           [for (final o in shipped) (o.total, o.status)],
@@ -312,9 +310,7 @@ void main() {
         Future<List<String>> titles(CustomerId who) => asCaller(
           account(who),
           () async => [
-            for (final document
-                in await documentTable.all.order((o) => o.title).get())
-              document.title,
+            for (final document in await documentTable.all.order((o) => o.title).get()) document.title,
           ],
         );
         await join(alice, ours);
@@ -461,9 +457,7 @@ void main() {
         ok(
           await asCaller(
             account(alice),
-            () => orderTable
-                .where((o) => o.id.eq(bobs.id))
-                .transferTo(alice, testSystem),
+            () => orderTable.where((o) => o.id.eq(bobs.id)).transferTo(alice, testSystem),
           ),
         ),
         0,
@@ -473,9 +467,7 @@ void main() {
         ok(
           await asCaller(
             account(alice),
-            () => orderTable
-                .where((o) => o.id.eq(mine.id))
-                .transferTo(bob, testSystem),
+            () => orderTable.where((o) => o.id.eq(mine.id)).transferTo(bob, testSystem),
           ),
         ),
         1,
@@ -519,10 +511,7 @@ void main() {
           return order;
         });
         ok(
-          await orderTable
-              .unscoped(testSystem)
-              .where((o) => o.id.eq(order.id))
-              .delete(),
+          await orderTable.unscoped(testSystem).where((o) => o.id.eq(order.id)).delete(),
         );
         final history = await orderTable.history(order.id, testSystem);
         expect(
@@ -578,20 +567,19 @@ void main() {
     test(
       'writes the actor of an audited table without row-level security',
       () async {
-        final auditedNotes =
-            TableClient<Note, NoteId, NoteWhere, NoteUpdate, NoteDraft>(
-              TableSchema(
-                'notes',
-                noteTable.schema.columns,
-                version: 'version',
-                changedAt: 'changed_at',
-                audited: true,
-              ),
-              read: noteTable.read,
-              write: noteTable.write,
-              columns: noteTable.columns,
-              updates: noteTable.updates,
-            );
+        final auditedNotes = TableClient<Note, NoteId, NoteWhere, NoteUpdate, NoteDraft>(
+          TableSchema(
+            'notes',
+            noteTable.schema.columns,
+            version: 'version',
+            changedAt: 'changed_at',
+            audited: true,
+          ),
+          read: noteTable.read,
+          write: noteTable.write,
+          columns: noteTable.columns,
+          updates: noteTable.updates,
+        );
         await Postgres.unscopedSql(
           testSystem,
           auditedNotes.schema.auditSql,
@@ -607,17 +595,12 @@ void main() {
           ok(await auditedNotes.insert(NoteDraft(id: id, body: 'first')));
           await Postgres.transaction(() async {
             ok(
-              await auditedNotes
-                  .where((o) => o.id.eq(id))
-                  .update((o) => o.body('second')),
+              await auditedNotes.where((o) => o.id.eq(id)).update((o) => o.body('second')),
             );
           });
         });
         ok(
-          await auditedNotes
-              .unscoped(testSystem)
-              .where((o) => o.id.eq(id))
-              .update((o) => o.body('third')),
+          await auditedNotes.unscoped(testSystem).where((o) => o.id.eq(id)).update((o) => o.body('third')),
         );
         final history = await Postgres.history(testSystem, 'notes', id);
         expect(
@@ -825,9 +808,7 @@ void main() {
         expect(
           await asCaller(
             account(bob),
-            () => documentTable
-                .where((o) => o.id.eq(plan.id))
-                .update((o) => o.title('changed')),
+            () => documentTable.where((o) => o.id.eq(plan.id)).update((o) => o.title('changed')),
           ),
           isA<Written<int>>().having((ok) => ok.value, 'updated', 0),
           reason: 'a viewer updates nothing',
@@ -838,9 +819,7 @@ void main() {
         );
         final unguarded = await asCaller(
           account(bob),
-          () => documentTable
-              .where((o) => o.id.eq(plan.id))
-              .update((o) => o.title('changed')),
+          () => documentTable.where((o) => o.id.eq(plan.id)).update((o) => o.title('changed')),
         );
         await Postgres.unscopedSql(
           testSystem,
@@ -865,9 +844,7 @@ void main() {
           ok(
             await asCaller(
               account(alice),
-              () => documentTable
-                  .where((o) => o.id.eq(plan.id))
-                  .update((o) => o.title('changed')),
+              () => documentTable.where((o) => o.id.eq(plan.id)).update((o) => o.title('changed')),
             ),
           ),
           1,

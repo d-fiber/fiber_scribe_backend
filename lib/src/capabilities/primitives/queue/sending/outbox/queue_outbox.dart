@@ -30,17 +30,17 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/departure.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/gate/job_gate.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/backoff.dart';
+import '../../../../../clients/postgres/database/database.dart';
+import '../../../../../clients/postgres/sql/raw/column.dart';
+import '../../../../../clients/postgres/sql/raw/row.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../../../../types/values/backoff.dart';
+import '../../declaration/queue_name.dart';
+import '../../job/envelope.dart';
+import '../../loop/polling_loop.dart';
+import '../departure.dart';
+import '../gate/job_gate.dart';
+import '../outgoing_job.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.
@@ -179,8 +179,7 @@ final class QueueOutbox {
       [
         queue,
         jsonEncode([
-          for (final job in jobs)
-            {'body': job.body, 'gate': job.gate?.toJson()},
+          for (final job in jobs) {'body': job.body, 'gate': job.gate?.toJson()},
         ]),
         delay.inMilliseconds,
       ],
@@ -311,8 +310,7 @@ FOR UPDATE SKIP LOCKED
               .timeout(left)
               .then<void>(
                 (_) => sent.left.add(index),
-                onError: (Object error, StackTrace stackTrace) =>
-                    sent.failed[index] = (error, stackTrace),
+                onError: (Object error, StackTrace stackTrace) => sent.failed[index] = (error, stackTrace),
               ),
       ]);
     }

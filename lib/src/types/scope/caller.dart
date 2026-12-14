@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../errors/refusal.dart';
+import 'system.dart';
 
 /// Who is making the current request, once something has proven it.
 ///
@@ -81,15 +81,13 @@ sealed class Caller {
   ///     .requireRole('admin')
   ///     .origin; // role:admin
   /// ```
-  System requireRole(String role) =>
-      throw const Refusal.denied('This call is reserved to another role.');
+  System requireRole(String role) => throw const Refusal.denied('This call is reserved to another role.');
 
   /// The proof that this caller is another service, which proved the
   /// internal secret, named `service`.
   ///
   /// Throws a [Refusal.denied], answered `403`, for any other caller.
-  System requireService() =>
-      throw const Refusal.denied('This call is reserved to a service.');
+  System requireService() => throw const Refusal.denied('This call is reserved to a service.');
 }
 
 /// A caller that nothing has proven.
@@ -129,8 +127,7 @@ final class AuthenticatedCaller extends Caller {
   final DateTime? expiresAt;
 
   /// Whether this caller holds every permission in [required].
-  bool grants(Iterable<String> required) =>
-      required.every(permissions.contains);
+  bool grants(Iterable<String> required) => required.every(permissions.contains);
 
   /// This caller itself, the only kind that is an account.
   @override
@@ -139,9 +136,7 @@ final class AuthenticatedCaller extends Caller {
   /// The proof of [role] when it is the [role] of this account, a
   /// [Refusal.denied] otherwise.
   @override
-  System requireRole(String role) => role == this.role
-      ? System.trusted('role:$role')
-      : super.requireRole(role);
+  System requireRole(String role) => role == this.role ? System.trusted('role:$role') : super.requireRole(role);
 }
 
 /// A caller that proved the internal secret, such as another service.

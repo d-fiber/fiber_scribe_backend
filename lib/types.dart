@@ -43,25 +43,14 @@
 library;
 
 export 'src/types/errors/programming_error.dart'
-    show
-        BindingError,
-        ConfigurationError,
-        DuplicateDeclarationError,
-        ProgrammingError;
+    show BindingError, ConfigurationError, DuplicateDeclarationError, ProgrammingError;
 export 'src/types/errors/refusal.dart' show Refusal, RefusalKind;
 export 'src/types/models/gen_model.dart' show GenModel;
-export 'src/types/models/json_model.dart'
-    show JsonModel, Models, UnregisteredModelError;
+export 'src/types/models/json_model.dart' show JsonModel, Models, UnregisteredModelError;
 export 'src/types/pagination/cursor_page.dart' show CursorPage, CursorRequest;
 export 'src/types/pagination/page.dart' show Page;
 export 'src/types/pagination/page_request.dart' show PageRequest;
-export 'src/types/scope/caller.dart'
-    show
-        AnonymousCaller,
-        AuthenticatedCaller,
-        Caller,
-        ServiceCaller,
-        WebhookCaller;
+export 'src/types/scope/caller.dart' show AnonymousCaller, AuthenticatedCaller, Caller, ServiceCaller, WebhookCaller;
 export 'src/types/scope/request_scope.dart' show RequestScope;
 export 'src/types/scope/system.dart' show System;
 export 'src/types/values/clock.dart' show Clock, TimeSource;

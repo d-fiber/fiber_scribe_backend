@@ -31,17 +31,18 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/access_token.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/session_keys.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/session_tokens.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/scope/request_scope.dart';
+import '../../../../types/values/clock.dart';
+import '../../../../types/values/identifier.dart';
+import '../crypto/digests.dart';
+import '../crypto/encoding/base64_url.dart';
+import '../tables/gen/database.dart';
+import 'token/access_token.dart';
+import 'token/session_keys.dart';
+import 'token/session_tokens.dart';
 
 /// The journal of `auth`, which names a session closed because one of its
 /// old refresh tokens came back.
@@ -248,20 +249,14 @@ final class Sessions {
   /// Whether the session [id] of [accountId] is open and its owner proved
   /// who they are on it within [recentProof].
   Future<bool> isRecent(SessionId id, AccountId accountId) async {
-    final session = await sessionTable
-        .where((o) => o.id.eq(id)..accountId.eq(accountId))
-        .one();
+    final session = await sessionTable.where((o) => o.id.eq(id)..accountId.eq(accountId)).one();
     final now = Clock.now();
-    return session != null &&
-        now.isBefore(session.expiresAt) &&
-        now.difference(session.authenticatedAt) <= recentProof;
+    return session != null && now.isBefore(session.expiresAt) && now.difference(session.authenticatedAt) <= recentProof;
   }
 
   /// Records that the owner of the session [id] proved who they are now.
   Future<void> reauthenticated(SessionId id) async {
-    await sessionTable
-        .where((o) => o.id.eq(id))
-        .update((o) => o.authenticatedAt(Clock.now()));
+    await sessionTable.where((o) => o.id.eq(id)).update((o) => o.authenticatedAt(Clock.now()));
   }
 
   /// Removes the session [id]; its access tokens stop being accepted within
@@ -284,9 +279,7 @@ final class Sessions {
   Future<bool> revokeOf(AccountId accountId, SessionId id) async {
     if (!Identifier.isValid(id)) return false;
     _alive.remove(id);
-    return switch (await sessionTable
-        .where((o) => o.id.eq(id)..accountId.eq(accountId))
-        .delete()) {
+    return switch (await sessionTable.where((o) => o.id.eq(id)..accountId.eq(accountId)).delete()) {
       Written(:final value) => value > 0,
       Rejected() => false,
     };
@@ -313,9 +306,7 @@ final class Sessions {
       return;
     }
     _alive.clear();
-    await sessionTable
-        .where((o) => o.accountId.eq(accountId)..deviceId.eq(deviceId))
-        .delete();
+    await sessionTable.where((o) => o.accountId.eq(accountId)..deviceId.eq(deviceId)).delete();
   }
 
   /// The access token [text] proves, when one of [keys] signed it and it
@@ -340,9 +331,7 @@ final class Sessions {
 
   /// Removes the sessions whose refresh token has expired, and answers how
   /// many.
-  Future<int> sweep() async => switch (await sessionTable
-      .where((o) => o.expiresAt.lt(Clock.now()))
-      .delete()) {
+  Future<int> sweep() async => switch (await sessionTable.where((o) => o.expiresAt.lt(Clock.now())).delete()) {
     Written(:final value) => value,
     Rejected() => 0,
   };

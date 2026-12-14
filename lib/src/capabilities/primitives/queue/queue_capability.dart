@@ -30,18 +30,19 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_url.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/pubsub_broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/sqs_broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/valkey_broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/primitives/queue/runtime/queue_runtime.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
-import 'package:scribe/src/capabilities/primitives/queue/testing/pushed_jobs.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../clients/postgres/evolution/migrations/migrations.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import 'addressing/queue_url.dart';
+import 'brokers/broker.dart';
+import 'brokers/pubsub_broker.dart';
+import 'brokers/sqs_broker.dart';
+import 'brokers/valkey_broker.dart';
+import 'queue_client.dart';
+import 'runtime/queue_runtime.dart';
+import 'sending/outgoing_job.dart';
+import 'testing/pushed_jobs.dart';
 
 /// The queues of the server: the broker they run on, the way out of their
 /// jobs, and their consumers.
@@ -174,8 +175,7 @@ abstract final class QueueCapability {
   /// directly, like the dead-letter queue.
   ///
   /// Throws a [BindingError] before [open].
-  static Broker get broker =>
-      _runtime?.broker ?? (throw BindingError('queue', 'QueueCapability.open'));
+  static Broker get broker => _runtime?.broker ?? (throw BindingError('queue', 'QueueCapability.open'));
 
   /// How many messages wait in each queue, `null` where the broker cannot
   /// tell, for a `Service` route of the project; empty before [open].
@@ -183,8 +183,7 @@ abstract final class QueueCapability {
   /// ```dart
   /// final waiting = await QueueCapability.status(); // {'welcome-emails': 3, ...}
   /// ```
-  static Future<Map<String, int?>> status() async =>
-      await _runtime?.status() ?? {};
+  static Future<Map<String, int?>> status() async => await _runtime?.status() ?? {};
 
   /// Runs every queue until it is empty, delayed jobs that are due
   /// included, and answers how many messages were handled; zero before
@@ -223,15 +222,13 @@ abstract final class QueueCapability {
   /// Throws a [BindingError] when [queue] is not the one given to [open]
   /// under its name.
   @internal
-  static Future<bool> cancel(QueueClient<JsonModel> queue, String id) =>
-      _opened(queue).cancel(queue, id);
+  static Future<bool> cancel(QueueClient<JsonModel> queue, String id) => _opened(queue).cancel(queue, id);
 
   /// The runtime [queue] is pushed through.
   ///
   /// Throws a [BindingError] before [open]; the runtime throws the same
   /// when [queue] is not one it opened.
-  static QueueRuntime _opened(QueueClient<JsonModel> queue) =>
-      _runtime ?? (throw QueueRuntime.unopened(queue));
+  static QueueRuntime _opened(QueueClient<JsonModel> queue) => _runtime ?? (throw QueueRuntime.unopened(queue));
 
   /// Keeps every job pushed from now on instead of sending it, and answers
   /// where they are kept.

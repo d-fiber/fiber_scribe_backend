@@ -32,28 +32,29 @@ import 'dart:convert';
 import 'package:engine/kit.dart' show ColumnSchema, PolicySchema;
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/codec/column_limits.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/errors/sql_state.dart';
-import 'package:scribe/src/clients/postgres/errors/write_failure.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/owner_scope.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
-import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
-import 'package:scribe/src/clients/postgres/sql/row_json.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
-import 'package:scribe/src/clients/postgres/table/field/field.dart';
-import 'package:scribe/src/clients/postgres/table/query/query.dart';
-import 'package:scribe/src/clients/postgres/table/table.dart';
-import 'package:scribe/src/clients/postgres/table/updates.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/scope/system.dart';
+
+import '../../../../process/logging/logger.dart';
+import '../../../../types/errors/refusal.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../../types/scope/caller.dart';
+import '../../../../types/scope/request_scope.dart';
+import '../../../../types/scope/system.dart';
+import '../../codec/column_limits.dart';
+import '../../database/database.dart';
+import '../../errors/sql_state.dart';
+import '../../errors/write_failure.dart';
+import '../../protection/owner/owner_scope.dart';
+import '../../protection/owner/row_scope.dart';
+import '../../reaction/reactions.dart';
+import '../../sql/row_json.dart';
+import '../../sql/sql_identifier.dart';
+import '../../sql/sql_statement.dart';
+import '../condition/condition.dart';
+import '../field/field.dart';
+import '../query/query.dart';
+import '../table.dart';
+import '../updates.dart';
+import '../write/write_result.dart';
 
 part 'table_access.dart';
 part 'writes/keyed_writes.dart';
@@ -118,8 +119,7 @@ final class TableSession<
   /// This session without the owner filter, for code that [system] proves
   /// serves no account.
   @internal
-  TableSession<T, K, W, U, D> withoutOwnerFilter(System system) =>
-      TableSession._(table, system);
+  TableSession<T, K, W, U, D> withoutOwnerFilter(System system) => TableSession._(table, system);
 
   @override
   Query<T, W, U> get all => Query(this);

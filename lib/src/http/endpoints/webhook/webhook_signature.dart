@@ -32,7 +32,7 @@
 library;
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/process/config/environment.dart';
+import '../../../process/config/environment.dart';
 
 /// The signature a webhook sender puts on each request, and the variable
 /// that holds the secret it signs with.
@@ -188,8 +188,7 @@ final class _StandardSignature extends WebhookSignature {
 /// carries no timestamp, so it does not stop a replay.
 final class _HmacSignature extends WebhookSignature {
   /// The signature in [header], with its secret in [secret].
-  const _HmacSignature({required this.header, required String secret, this.id})
-    : super._(secret);
+  const _HmacSignature({required this.header, required String secret, this.id}) : super._(secret);
 
   /// The header that holds the signature, such as `x-signature`.
   final String header;

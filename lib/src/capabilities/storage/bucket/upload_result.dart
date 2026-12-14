@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/types/values/size.dart';
+import '../../../types/values/size.dart';
+import 'index/stored_object.dart';
 
 /// What an upload ended as.
 sealed class UploadResult {

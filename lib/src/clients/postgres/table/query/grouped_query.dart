@@ -52,11 +52,7 @@ part of 'query.dart';
 ///     .having((h) => h.count().gt(5))
 ///     .select((g) => (owner: g.value((o) => o.ownerId), orders: g.count()));
 /// ```
-final class GroupedQuery<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>
-> {
+final class GroupedQuery<T extends JsonModel, W extends Where<W>, U extends Updates<U>> {
   /// The groups of [_query] made by [_keys], kept by [_having].
   GroupedQuery._(this._query, this._keys, [this._having = const []]);
 
@@ -70,11 +66,10 @@ final class GroupedQuery<
   final List<_GroupCondition> _having;
 
   /// These groups, made by the column [column] names as well.
-  GroupedQuery<T, W, U> groupBy(Field<W, Object?> Function(W o) column) =>
-      GroupedQuery._(_query, [
-        ..._keys,
-        _GroupKey.of(column(_query._session.table.columns())),
-      ], _having);
+  GroupedQuery<T, W, U> groupBy(Field<W, Object?> Function(W o) column) => GroupedQuery._(_query, [
+    ..._keys,
+    _GroupKey.of(column(_query._session.table.columns())),
+  ], _having);
 
   /// These groups, made by the time the column [column] names cut to its
   /// [unit] as well.
@@ -126,8 +121,7 @@ final class GroupedQuery<
   /// gives an empty list. At most `maxRows` groups are read; more throw an
   /// [UnsafeQueryError]. The two statements share one transaction when that
   /// saves round trips (`QueryBase._together`).
-  Future<List<R>> select<R>(R Function(Selection<W> g) read) =>
-      _query._together(() => _select(read));
+  Future<List<R>> select<R>(R Function(Selection<W> g) read) => _query._together(() => _select(read));
 
   /// The values [select] reads, once in the transaction it chose.
   Future<List<R>> _select<R>(R Function(Selection<W> g) read) async {
@@ -163,8 +157,7 @@ final class GroupedQuery<
 
   /// The JSON of the key written [sql] in each group, as text when it is a
   /// `numeric`, so that no digit is lost.
-  static String _keyExpression(String sql, {required bool text}) =>
-      'to_jsonb($sql${text ? '::text' : ''})';
+  static String _keyExpression(String sql, {required bool text}) => 'to_jsonb($sql${text ? '::text' : ''})';
 
   /// The values of the keys in [row], by label, read from its first
   /// columns in the order of the keys.
@@ -180,8 +173,7 @@ final class GroupedQuery<
   SqlStatement _statement(List<_Aggregate> aggregates, {required int limit}) {
     final text = _query._session.table.textColumns;
     final keys = [
-      for (final key in _keys)
-        _keyExpression(key.sql, text: text.contains(key.label)),
+      for (final key in _keys) _keyExpression(key.sql, text: text.contains(key.label)),
     ];
     if (_query._state.distinctOn.isNotEmpty) {
       throw StateError('A query with a distinctOn is not grouped.');
@@ -212,8 +204,7 @@ final class GroupedQuery<
 /// The values [read] takes from the rows of [query]: one entry per row
 /// when it reads values, one entry for all of them when it reads only
 /// aggregates.
-Future<List<R>>
-_selectRows<T extends JsonModel, W extends Where<W>, U extends Updates<U>, R>(
+Future<List<R>> _selectRows<T extends JsonModel, W extends Where<W>, U extends Updates<U>, R>(
   QueryBase<T, W, U, Object?> query,
   R Function(Selection<W> r) read,
 ) async {
@@ -282,17 +273,15 @@ final class Having<W extends Where<W>> {
   final List<_GroupCondition> _conditions = [];
 
   /// How many rows the group holds.
-  HavingValue<W, int> count() =>
-      HavingValue._(this, const _Aggregate.count(), (v) => v);
+  HavingValue<W, int> count() => HavingValue._(this, const _Aggregate.count(), (v) => v);
 
   /// How many distinct values that are not null the column [column] names
   /// holds in the group.
-  HavingValue<W, int> countDistinct(Field<W, Object?> Function(W o) column) =>
-      HavingValue._(
-        this,
-        _Aggregate.countDistinct(column(_columns()).name),
-        (v) => v,
-      );
+  HavingValue<W, int> countDistinct(Field<W, Object?> Function(W o) column) => HavingValue._(
+    this,
+    _Aggregate.countDistinct(column(_columns()).name),
+    (v) => v,
+  );
 
   /// The sum of the column [column] names over the group, zero over no
   /// value.
@@ -422,8 +411,7 @@ final class _GroupKey {
   const _GroupKey(this.label, this.sql);
 
   /// The key of the column [field], as it is.
-  factory _GroupKey.of(Field<Object?, Object?> field) =>
-      _GroupKey(field.name, _qualified(field.name));
+  factory _GroupKey.of(Field<Object?, Object?> field) => _GroupKey(field.name, _qualified(field.name));
 
   /// The key of the time [field] of [table] cut to [unit], cast back to the
   /// type of its column so that it reads as the column does.
@@ -432,9 +420,7 @@ final class _GroupKey {
     Field<Object?, Object?> field,
     TimeUnit unit,
   ) {
-    final type = table.schema.columns
-        .firstWhere((column) => column.name == field.name)
-        .sqlType;
+    final type = table.schema.columns.firstWhere((column) => column.name == field.name).sqlType;
     return _GroupKey(
       timeLabel(field.name, unit),
       "date_trunc('${unit.name}', ${_qualified(field.name)})::$type",

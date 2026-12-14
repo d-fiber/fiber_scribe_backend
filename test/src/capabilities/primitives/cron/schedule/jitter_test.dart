@@ -46,8 +46,7 @@ void main() {
 
   test('starts within its maximum, and apart for two crons', () {
     final starts = {
-      for (final name in ['alpha', 'bravo', 'charlie', 'delta', 'echo'])
-        jitter.startOf(name, occurrence, following),
+      for (final name in ['alpha', 'bravo', 'charlie', 'delta', 'echo']) jitter.startOf(name, occurrence, following),
     };
     expect(starts.length, greaterThan(1));
     for (final start in starts) {

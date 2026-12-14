@@ -211,12 +211,11 @@ void main() {
       );
 
       test('compares the scheme and the port a browser sends', () async {
-        Future<String> from(String origin, String host, [String? proto]) =>
-            _handshake(server, '/echo', {
-              'origin': origin,
-              'host': host,
-              'x-forwarded-proto': ?proto,
-            });
+        Future<String> from(String origin, String host, [String? proto]) => _handshake(server, '/echo', {
+          'origin': origin,
+          'host': host,
+          'x-forwarded-proto': ?proto,
+        });
 
         expect(await from('http://app.test', 'app.test'), _switching);
         expect(await from('http://app.test', 'app.test:80'), _switching);

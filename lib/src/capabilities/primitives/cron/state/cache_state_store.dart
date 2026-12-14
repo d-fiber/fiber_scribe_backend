@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_keys.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/stored_state.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
+import '../../../storage/cache/cache_store.dart';
+import '../run/cron_try.dart';
+import '../run/outcome.dart';
+import 'cron_keys.dart';
+import 'state_store.dart';
+import 'stored_state.dart';
 
 /// The state of the crons in the store of the cache, three keys per cron,
 /// for crons opened without a database.
@@ -82,22 +82,18 @@ final class CacheStateStore implements StateStore {
     final keys = CronKeys(attempt.cron.name);
     return CacheStore.current.setMany([
       (keys.lastTry, StateStore.endedJson(attempt, outcome), keep),
-      if (outcome is Succeeded)
-        (keys.lastSuccess, outcome.endedAt.toIso8601String(), keep),
+      if (outcome is Succeeded) (keys.lastSuccess, outcome.endedAt.toIso8601String(), keep),
     ]);
   }
 
   @override
-  Future<void> pause(String name) =>
-      CacheStore.current.set(CronKeys(name).paused, '1', pauseFor);
+  Future<void> pause(String name) => CacheStore.current.set(CronKeys(name).paused, '1', pauseFor);
 
   @override
-  Future<void> resume(String name) =>
-      CacheStore.current.delete([CronKeys(name).paused]);
+  Future<void> resume(String name) => CacheStore.current.delete([CronKeys(name).paused]);
 
   @override
-  Future<bool> isPaused(String name) async =>
-      await CacheStore.current.get(CronKeys(name).paused) != null;
+  Future<bool> isPaused(String name) async => await CacheStore.current.get(CronKeys(name).paused) != null;
 
   @override
   Future<List<StoredState>> read(List<String> names) async {

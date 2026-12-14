@@ -35,8 +35,7 @@ import 'package:test/test.dart';
 
 final class _Hello extends Get<void> {
   @override
-  Result<Map<String, Object?>> call(RequestContext<void> context) =>
-      const Ok({'message': 'hello world'});
+  Result<Map<String, Object?>> call(RequestContext<void> context) => const Ok({'message': 'hello world'});
 }
 
 final class _Streamed extends Get<void> {
@@ -51,8 +50,7 @@ final class _Streamed extends Get<void> {
 
 final class _Empty extends Get<void> {
   @override
-  Result<void> call(RequestContext<void> context) =>
-      const Ok(null, status: 204);
+  Result<void> call(RequestContext<void> context) => const Ok(null, status: 204);
 }
 
 late HttpServer _server;

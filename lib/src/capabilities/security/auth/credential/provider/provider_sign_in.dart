@@ -27,26 +27,26 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/account/admission.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_creation.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/apple/apple_tokens.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/verified_identity.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/session/session_opening.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../../clients/cloud/http/cloud_exception.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../http/rate_limit/rate_limiter.dart';
+import '../../../../../types/values/clock.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../account/admission.dart';
+import '../../account/lifecycle/account_creation.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../contact/contact.dart';
+import '../../device/device_proof.dart';
+import '../../limits/auth_limits.dart';
+import '../../session/session_opening.dart';
+import '../../sign_in/sign_in_result.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
+import 'apple/apple_tokens.dart';
+import 'identity_provider.dart';
+import 'verified_identity.dart';
 
 /// A nonce for one sign-in to [role] through a provider, from [device]
 /// ([NonceIssued]), or a refusal when the caller tries too often.
@@ -212,12 +212,8 @@ Future<SignInResult> signInWithProvider(
       method: method,
     );
   }
-  final email = identity.emailVerified
-      ? normalizeEmail(identity.email ?? '')
-      : null;
-  final holder = email == null
-      ? null
-      : await Contact.email.holder(role.name, email);
+  final email = identity.emailVerified ? normalizeEmail(identity.email ?? '') : null;
+  final holder = email == null ? null : await Contact.email.holder(role.name, email);
   final now = Clock.now();
   if (holder != null) {
     if (holder.emailVerifiedAt == null) {

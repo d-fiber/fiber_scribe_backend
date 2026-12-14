@@ -30,8 +30,9 @@
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/webauthn.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+
+import '../../../crypto/encoding/base64_url.dart';
+import 'webauthn.dart';
 
 /// What a client sends back from a passkey, in the JSON form of
 /// `PublicKeyCredential.toJSON()`: the credential, the client data, and
@@ -62,9 +63,7 @@ final class PasskeyResponse {
     if (json case {
       'rawId': final String rawId,
       'type': 'public-key',
-      'response':
-          {'clientDataJSON': final String clientData} &&
-          final Map<String, Object?> response,
+      'response': {'clientDataJSON': final String clientData} && final Map<String, Object?> response,
     }) {
       final id = _bytes(rawId, WebAuthn.maxCredentialId);
       final client = _bytes(clientData, WebAuthn.maxClientData);

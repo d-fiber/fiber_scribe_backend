@@ -32,12 +32,12 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/process/metrics/metrics.dart';
-import 'package:scribe/src/server/scribe_server.dart';
-import 'package:scribe/src/server/server_boot.dart';
-import 'package:scribe/src/server/server_mode.dart';
-import 'package:scribe/src/server/shutdown.dart';
+import '../process/logging/logger.dart';
+import '../process/metrics/metrics.dart';
+import 'scribe_server.dart';
+import 'server_boot.dart';
+import 'server_mode.dart';
+import 'shutdown.dart';
 
 /// The log of the isolates of a server, whose lines carry the scope
 /// `server`.

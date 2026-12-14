@@ -29,7 +29,7 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
+import '../brokers/broker.dart';
 
 /// A broker held in memory, for the tests of a project.
 ///
@@ -62,8 +62,7 @@ final class MemoryBroker implements Broker {
   ];
 
   @override
-  Future<void> declare(String queue) async =>
-      _queues.putIfAbsent(queue, () => []);
+  Future<void> declare(String queue) async => _queues.putIfAbsent(queue, () => []);
 
   @override
   Future<void> publish(String queue, String body) async {
@@ -80,10 +79,7 @@ final class MemoryBroker implements Broker {
     final deadline = DateTime.now().add(wait);
     while (true) {
       final now = DateTime.now();
-      final visible = _list(queue)
-          .where((message) => !message.hiddenUntil.isAfter(now))
-          .take(max)
-          .toList();
+      final visible = _list(queue).where((message) => !message.hiddenUntil.isAfter(now)).take(max).toList();
       if (visible.isNotEmpty || !now.isBefore(deadline)) {
         return [
           for (final message in visible) message.deliver(now.add(visibility)),
@@ -121,9 +117,7 @@ final class MemoryBroker implements Broker {
   ///
   /// Throws a [StateError] when [queue] was never declared, as a real
   /// broker would refuse it.
-  List<_Message> _list(String queue) =>
-      _queues[queue] ??
-      (throw StateError('The queue $queue was never declared.'));
+  List<_Message> _list(String queue) => _queues[queue] ?? (throw StateError('The queue $queue was never declared.'));
 }
 
 /// A message of a [MemoryBroker], with its deliveries and its hiding.

@@ -125,11 +125,9 @@ final class _Admission {
     final scope = RequestScope.current;
     final proven = switch (allowed) {
       AllowedCaller.anonymous => null,
-      AllowedCaller.authenticated when scope?.caller is AuthenticatedCaller =>
-        null,
+      AllowedCaller.authenticated when scope?.caller is AuthenticatedCaller => null,
       AllowedCaller.service when _provesService() => Caller.service,
-      AllowedCaller.webhook when await _endpoint.verify(_context) =>
-        Caller.webhook,
+      AllowedCaller.webhook when await _endpoint.verify(_context) => Caller.webhook,
       _ => throw Refusal.unauthenticated(
         'This route allows ${allowed.name} callers only.',
       ),

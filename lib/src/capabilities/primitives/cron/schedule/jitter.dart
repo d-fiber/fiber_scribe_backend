@@ -82,11 +82,10 @@ final class Jitter {
   /// jitter.startOf('report', DateTime.utc(2026, 10, 1, 10), DateTime.utc(2026, 10, 1, 11));
   /// // 10:09:16.952, the same instant on every instance
   /// ```
-  DateTime startOf(String name, DateTime occurrence, DateTime following) =>
-      jitteredStart(
-        name,
-        max: max,
-        occurrence: occurrence,
-        following: following,
-      );
+  DateTime startOf(String name, DateTime occurrence, DateTime following) => jitteredStart(
+    name,
+    max: max,
+    occurrence: occurrence,
+    following: following,
+  );
 }

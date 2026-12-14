@@ -29,20 +29,20 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/security/auth/account/admission.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_bans.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_claim.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/device/devices.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
+import '../../../../http/rate_limit/rate_decision.dart';
+import '../../../../http/rate_limit/rate_limiter.dart';
+import '../account/admission.dart';
+import '../account/lifecycle/account_bans.dart';
+import '../account/lifecycle/account_claim.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../device/device_proof.dart';
+import '../device/devices.dart';
+import '../limits/auth_limits.dart';
+import '../message/mail/auth_notice.dart';
+import '../sign_in/sign_in_result.dart';
+import '../tables/gen/database.dart';
+import '../token/token_purpose.dart';
 
 /// What a way in already knows of the device a session opens on, which
 /// decides whether an unknown device is challenged, reported, or trusted.
@@ -195,9 +195,7 @@ Future<SignInResult> completeSession(
   List<String>? recoveryCodes,
 }) async {
   final runtime = AuthCapability.runtime;
-  final known =
-      check.provesDevice ||
-      await runtime.devices.standing(account.id, device) is TrustedDevice;
+  final known = check.provesDevice || await runtime.devices.standing(account.id, device) is TrustedDevice;
   final email = account.email;
   if (!known &&
       check.challengesUnknown &&

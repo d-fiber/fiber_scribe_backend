@@ -37,11 +37,8 @@ void main() {
   zones.initializeTimeZones();
 
   test('names every zone of the database, and nothing else', () {
-    final database = tz.timeZoneDatabase.locations.keys
-        .where((name) => name.contains('/'))
-        .toSet();
-    final constants = {for (final zone in TimeZone.values) zone.name}
-      ..remove('UTC');
+    final database = tz.timeZoneDatabase.locations.keys.where((name) => name.contains('/')).toSet();
+    final constants = {for (final zone in TimeZone.values) zone.name}..remove('UTC');
     expect(
       constants.difference(database),
       isEmpty,
@@ -68,9 +65,7 @@ void main() {
 
   test('reads the rules of each zone as timezone does, until 2037', () {
     for (final zone in TimeZone.values) {
-      final location = zone == TimeZone.utc
-          ? tz.UTC
-          : tz.getLocation(zone.name);
+      final location = zone == TimeZone.utc ? tz.UTC : tz.getLocation(zone.name);
       final noon = Schedule.monthly(
         const MonthDay.on(1),
         at: const TimeOfDay(12),

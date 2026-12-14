@@ -41,8 +41,7 @@ const String _notACode = 'not-a-code';
 
 final Random _random = Random();
 
-String _freshAddress() =>
-    '172.${16 + _random.nextInt(16)}.${_random.nextInt(256)}.${_random.nextInt(256)}';
+String _freshAddress() => '172.${16 + _random.nextInt(16)}.${_random.nextInt(256)}.${_random.nextInt(256)}';
 
 Future<T> _from<T>(String ip, Future<T> Function() body) => RequestScope.run(
   RequestScope(requestId: Identifier.next(), ip: ip),
@@ -214,16 +213,14 @@ void main() {
     final (_, _, caller) = await signedUp();
     await asRequest(() => user.mfa.enrollTotp(caller));
     final results = await Future.wait([
-      for (var attempt = 0; attempt < 15; attempt++)
-        asRequest(() => user.mfa.confirmTotp(caller, _notACode)),
+      for (var attempt = 0; attempt < 15; attempt++) asRequest(() => user.mfa.confirmTotp(caller, _notACode)),
     ]);
     expect(_wrongCredentials(results), lessThanOrEqualTo(5));
   });
 
   test('checks five second factors at most of the ones sent at once', () async {
     final (email, device, caller) = await signedUp();
-    final started =
-        await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
+    final started = await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
     await asRequest(
       () => user.mfa.confirmTotp(
         caller,

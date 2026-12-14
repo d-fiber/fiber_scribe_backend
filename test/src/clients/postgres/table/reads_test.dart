@@ -58,9 +58,7 @@ void main() {
           reason: 'an equality on a text column',
         );
         await expectLater(
-          noteTable
-              .where((o) => o.body.isIn(['plain', 'secret\u0000']))
-              .count(),
+          noteTable.where((o) => o.body.isIn(['plain', 'secret\u0000'])).count(),
           throwsA(invalidWithoutValue),
           reason: 'a list of texts',
         );
@@ -94,9 +92,7 @@ void main() {
             reason: 'a find under row-level security',
           );
           await expectLater(
-            orderTable
-                .where((o) => o.id.isIn([const OrderId('not-a-uuid')]))
-                .count(),
+            orderTable.where((o) => o.id.isIn([const OrderId('not-a-uuid')])).count(),
             throwsA(invalidWithoutValue),
             reason: 'a count on a list of keys',
           );
@@ -126,8 +122,7 @@ void main() {
         );
         ok(await orderTable.insert(orderDraft(status: 'plain')));
         Future<List<String>> statuses(Filter<OrderWhere> filter) async => [
-          for (final order in await orderTable.where(filter).get())
-            order.status,
+          for (final order in await orderTable.where(filter).get()) order.status,
         ];
         expect(await statuses((o) => o.extra.hasKey('gift')), ['gift']);
         expect(
@@ -157,9 +152,7 @@ void main() {
           ]),
         );
         Future<List<String>> bodies(Filter<NoteWhere> filter) async => [
-          for (final note
-              in await noteTable.where(filter).order((o) => o.body).get())
-            note.body,
+          for (final note in await noteTable.where(filter).order((o) => o.body).get()) note.body,
         ];
         expect(await bodies((o) => o.body.contains('milk')), [
           'milk_shake 100%',
@@ -296,10 +289,7 @@ void main() {
         ok(await noteTable.insert(noteDraft('gift', orderId: first.id)));
         final orders = await asCaller(
           account(alice),
-          () => orderTable.all
-              .order((o) => o.total)
-              .include((o) => o.orderLines)
-              .get(),
+          () => orderTable.all.order((o) => o.total).include((o) => o.orderLines).get(),
         );
         expect(
           [for (final (order, _) in orders) order.id],
@@ -314,10 +304,7 @@ void main() {
         expect(orders.last.$2, isEmpty);
         final large = await asCaller(
           account(alice),
-          () => orderTable.all
-              .order((o) => o.total)
-              .include((o) => o.orderLines.where((l) => l.quantity.gt(5)))
-              .get(),
+          () => orderTable.all.order((o) => o.total).include((o) => o.orderLines.where((l) => l.quantity.gt(5))).get(),
         );
         expect(
           large.first.$2,
@@ -401,10 +388,7 @@ void main() {
           ok(await noteTable.insert(noteDraft('side', orderId: order.id)));
           final orders = await orderTable.all
               .include(
-                (o) => o.orderLines
-                    .include((l) => l.order)
-                    .and((l) => l.owner)
-                    .and((l) => l.order),
+                (o) => o.orderLines.include((l) => l.order).and((l) => l.owner).and((l) => l.order),
               )
               .get();
           final (_, lines) = orders.single;
@@ -415,10 +399,7 @@ void main() {
           );
           final linesWithOrder = await orderLineTable.all
               .include(
-                (l) => l.order
-                    .include((o) => o.notes)
-                    .and((o) => o.orderLines)
-                    .and((o) => o.orderLines.count),
+                (l) => l.order.include((o) => o.notes).and((o) => o.orderLines).and((o) => o.orderLines.count),
               )
               .get();
           final (_, included) = linesWithOrder.single;
@@ -514,8 +495,7 @@ void main() {
       expect(
         await asCaller(
           account(bob),
-          () =>
-              orderTable.all.groupBy((o) => o.status).select((g) => g.count()),
+          () => orderTable.all.groupBy((o) => o.status).select((g) => g.count()),
         ),
         isEmpty,
         reason: "bob reaches none of alice's rows",
@@ -553,9 +533,7 @@ void main() {
             throwsStateError,
           );
           await expectLater(
-            orderTable.all
-                .groupBy((o) => o.status)
-                .select((g) => g.value((o) => o.total)),
+            orderTable.all.groupBy((o) => o.status).select((g) => g.value((o) => o.total)),
             throwsStateError,
           );
         });
@@ -584,9 +562,7 @@ void main() {
           isFalse,
         );
         expect(
-          await orderTable
-              .where((o) => o.status.eq('lost'))
-              .sum((o) => o.total),
+          await orderTable.where((o) => o.status.eq('lost')).sum((o) => o.total),
           0,
         );
         expect(
@@ -642,9 +618,7 @@ void main() {
           ok(await orderTable.insert(orderDraft(status: status)));
           await Future<void>.delayed(const Duration(milliseconds: 5));
         }
-        final rows = await orderTable.all
-            .order((o) => o.createdAt, descending: true)
-            .get();
+        final rows = await orderTable.all.order((o) => o.createdAt, descending: true).get();
         expect(rows.map((r) => r.status), ['second', 'first']);
       });
     });
@@ -676,8 +650,7 @@ void main() {
         expect(
           await bookingTable.insert(BookingDraft.sample(cardId: 'card_1')),
           isA<Rejected<Booking>>(),
-          reason:
-              'a rule between columns is for the test to meet, not the sample',
+          reason: 'a rule between columns is for the test to meet, not the sample',
         );
         ok(
           await bookingTable.insert(

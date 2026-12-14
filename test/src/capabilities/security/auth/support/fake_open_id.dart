@@ -116,8 +116,7 @@ final class FakeOpenId {
 
   /// Answers [request]: the document, the keys, or a 404.
   Future<void> _answer(HttpRequest request) async {
-    final response = request.response
-      ..headers.set('cache-control', 'public, max-age=3600');
+    final response = request.response..headers.set('cache-control', 'public, max-age=3600');
     switch (request.uri.path) {
       case '/realms/staff/.well-known/openid-configuration':
         discoveries++;

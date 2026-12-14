@@ -33,8 +33,7 @@ import 'package:timezone/data/latest.dart' as zones;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Where the generated type is written, from the root of the package.
-const String _output =
-    'lib/src/capabilities/primitives/cron/schedule/time_zone.g.dart';
+const String _output = 'lib/src/capabilities/primitives/cron/schedule/time_zone.g.dart';
 
 /// Writes `lib/src/capabilities/primitives/cron/schedule/time_zone.g.dart`:
 /// the `TimeZone` type, with one constant per zone of the IANA database the
@@ -59,11 +58,7 @@ const String _output =
 /// ```
 void main() {
   zones.initializeTimeZones();
-  final names =
-      tz.timeZoneDatabase.locations.keys
-          .where((name) => name.contains('/'))
-          .toList()
-        ..sort();
+  final names = tz.timeZoneDatabase.locations.keys.where((name) => name.contains('/')).toList()..sort();
   final identifiers = <String, String>{};
   for (final name in names) {
     final identifier = identifierOf(name);
@@ -109,14 +104,10 @@ String identifierOf(String name) {
   final spelled = name
       .replaceAllMapped(RegExp(r'\+(\d)'), (m) => '/Plus${m[1]}')
       .replaceAllMapped(RegExp(r'-(\d)'), (m) => '/Minus${m[1]}');
-  final words = spelled
-      .split(RegExp('[^A-Za-z0-9]+'))
-      .where((word) => word.isNotEmpty)
-      .toList();
+  final words = spelled.split(RegExp('[^A-Za-z0-9]+')).where((word) => word.isNotEmpty).toList();
   return [
     words.first.toLowerCase(),
-    for (final word in words.skip(1))
-      word[0].toUpperCase() + word.substring(1).toLowerCase(),
+    for (final word in words.skip(1)) word[0].toUpperCase() + word.substring(1).toLowerCase(),
   ].join();
 }
 

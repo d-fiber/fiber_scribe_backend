@@ -57,9 +57,7 @@ void main() {
       sessionId: session.sessionId,
     );
     final authenticator = VirtualAuthenticator();
-    final creation =
-        await asRequest(() => user.passkeys.creationOptions(caller))
-            as PasskeyCreation;
+    final creation = await asRequest(() => user.passkeys.creationOptions(caller)) as PasskeyCreation;
     expect(
       await asRequest(
         () => user.passkeys.register(
@@ -79,9 +77,7 @@ void main() {
     DeviceProof device, {
     bool verified = true,
   }) async {
-    final options =
-        await asRequest(() => user.signIn.passkeyOptions(device: device))
-            as PasskeyChallenge;
+    final options = await asRequest(() => user.signIn.passkeyOptions(device: device)) as PasskeyChallenge;
     return asRequest(
       () => user.signIn.passkey(
         credential: authenticator.get(options.options, verified: verified),
@@ -116,9 +112,7 @@ void main() {
   test('refuses a challenge signed twice, or from another device', () async {
     final (_, authenticator) = await registered();
     final device = freshDevice();
-    final options =
-        await asRequest(() => user.signIn.passkeyOptions(device: device))
-            as PasskeyChallenge;
+    final options = await asRequest(() => user.signIn.passkeyOptions(device: device)) as PasskeyChallenge;
     authenticator.signCount = 1;
     final answer = authenticator.get(options.options);
     expect(
@@ -154,14 +148,12 @@ void main() {
 
   test('asks no authenticator app of a passkey', () async {
     final (caller, authenticator) = await registered();
-    final started =
-        await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
+    final started = await asRequest(() => user.mfa.enrollTotp(caller)) as TotpStarted;
     final secret = <int>[];
     var buffer = 0;
     var bits = 0;
     for (final character in started.secret.split('')) {
-      buffer =
-          (buffer << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(character);
+      buffer = (buffer << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(character);
       bits += 5;
       if (bits >= 8) {
         secret.add((buffer >> (bits - 8)) & 0xff);

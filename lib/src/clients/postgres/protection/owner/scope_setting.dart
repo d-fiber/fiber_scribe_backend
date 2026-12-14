@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
+import '../../sql/sql_identifier.dart';
 
 /// A setting of the Postgres session that tells the row-level security
 /// policies who is asking.
@@ -71,8 +71,7 @@ extension type const ScopeSetting._(String key) implements String {
   /// ScopeSetting.owner.matchSql('owner_id', 'uuid');
   /// // "owner_id" = nullif(current_setting('fiber.owner', true), '')::uuid
   /// ```
-  String matchSql(String column, String type) =>
-      "${SqlIdentifier.quote(column)} = nullif($currentSql, '')::$type";
+  String matchSql(String column, String type) => "${SqlIdentifier.quote(column)} = nullif($currentSql, '')::$type";
 
   /// The SQL condition that [column], cast to text, holds this setting: the
   /// comparison of the policies of a database migrated before [matchSql],
@@ -82,6 +81,5 @@ extension type const ScopeSetting._(String key) implements String {
   /// ScopeSetting.owner.textMatchSql('owner_id');
   /// // "owner_id"::text = current_setting('fiber.owner', true)
   /// ```
-  String textMatchSql(String column) =>
-      '${SqlIdentifier.quote(column)}::text = $currentSql';
+  String textMatchSql(String column) => '${SqlIdentifier.quote(column)}::text = $currentSql';
 }

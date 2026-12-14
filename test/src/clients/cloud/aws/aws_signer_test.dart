@@ -44,8 +44,7 @@ const _s3Example = AwsCredentials(
 
 final _exampleTime = DateTime.utc(2015, 8, 30, 12, 36);
 
-String _signature(Map<String, String> headers) =>
-    headers['authorization']!.split('Signature=').last;
+String _signature(Map<String, String> headers) => headers['authorization']!.split('Signature=').last;
 
 void main() {
   group('AwsSigner', () {
@@ -135,17 +134,16 @@ void main() {
     });
 
     test('signs with the key of each secret, day and region it is given', () {
-      String sign(AwsCredentials credentials, DateTime at, String region) =>
-          _signature(
-            AwsSigner(region: region, service: 'service').sign(
-              method: 'GET',
-              uri: Uri.https('example.amazonaws.com', '/'),
-              headers: const {},
-              payloadHash: AwsSigner.emptyHash,
-              credentials: credentials,
-              at: at,
-            ),
-          );
+      String sign(AwsCredentials credentials, DateTime at, String region) => _signature(
+        AwsSigner(region: region, service: 'service').sign(
+          method: 'GET',
+          uri: Uri.https('example.amazonaws.com', '/'),
+          headers: const {},
+          payloadHash: AwsSigner.emptyHash,
+          credentials: credentials,
+          at: at,
+        ),
+      );
       final nextDay = _exampleTime.add(const Duration(days: 1));
 
       final first = sign(_example, _exampleTime, 'us-east-1');

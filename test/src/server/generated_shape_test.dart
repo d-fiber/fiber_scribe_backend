@@ -48,8 +48,7 @@ final class _Text extends Get<void> {
   Result<String> call(RequestContext<void> context) => Ok(text(context));
 }
 
-Endpoints _answering(String Function(RequestContext<void> context) text) =>
-    Endpoints([_Text(text)]);
+Endpoints _answering(String Function(RequestContext<void> context) text) => Endpoints([_Text(text)]);
 
 List<ScribeRoute> _buildRoutes() {
   final global = _header('x-global');
@@ -83,10 +82,7 @@ List<ScribeRoute> _buildRoutes() {
 
 void main() {
   group('the shape of the server scribe generates', () {
-    final handler = Cascade()
-        .add((context) => Response(statusCode: 404))
-        .add(RouteTable(_buildRoutes()).call)
-        .handler;
+    final handler = Cascade().add((context) => Response(statusCode: 404)).add(RouteTable(_buildRoutes()).call).handler;
 
     test('answers the routes of the root directory', () async {
       final index = await send(handler, 'GET', '/');

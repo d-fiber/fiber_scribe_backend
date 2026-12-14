@@ -63,84 +63,52 @@
 /// ```
 library;
 
-export 'src/capabilities/messages/sms/address/phone_number.dart'
-    show normalizePhone;
+export 'src/capabilities/messages/sms/address/phone_number.dart' show normalizePhone;
 export 'src/capabilities/messages/sms/message/sms_message.dart' show SmsMessage;
 export 'src/capabilities/messages/sms/sms_capability.dart' show SmsCapability;
-export 'src/capabilities/messages/sms/sms_client.dart'
-    show SmsClient, SmsClientBuilder;
+export 'src/capabilities/messages/sms/sms_client.dart' show SmsClient, SmsClientBuilder;
 export 'src/capabilities/messages/sms/transport/sms_sender.dart' show SmsSender;
-export 'src/capabilities/messages/smtp/address/allowed_domains.dart'
-    show AllowedDomains;
-export 'src/capabilities/messages/smtp/address/mail_address.dart'
-    show MailAddress;
+export 'src/capabilities/messages/smtp/address/allowed_domains.dart' show AllowedDomains;
+export 'src/capabilities/messages/smtp/address/mail_address.dart' show MailAddress;
 export 'src/capabilities/messages/smtp/delivery/mail_event.dart' show MailEvent;
-export 'src/capabilities/messages/smtp/drivers/smtp_mailer.dart'
-    show SmtpMailer;
+export 'src/capabilities/messages/smtp/drivers/smtp_mailer.dart' show SmtpMailer;
 export 'src/capabilities/messages/smtp/message/email.dart' show Email;
-export 'src/capabilities/messages/smtp/message/mail_attachment.dart'
-    show BytesAttachment, MailAttachment;
-export 'src/capabilities/messages/smtp/message/mail_language.g.dart'
-    show MailLanguage;
+export 'src/capabilities/messages/smtp/message/mail_attachment.dart' show BytesAttachment, MailAttachment;
+export 'src/capabilities/messages/smtp/message/mail_language.g.dart' show MailLanguage;
 export 'src/capabilities/messages/smtp/message/mail_tag.dart' show MailTag;
-export 'src/capabilities/messages/smtp/smtp_capability.dart'
-    show SmtpCapability;
-export 'src/capabilities/messages/smtp/smtp_client.dart'
-    show SmtpClient, SmtpClientBuilder;
-export 'src/capabilities/messages/smtp/suppression/suppression_list.dart'
-    show SuppressionList;
-export 'src/capabilities/messages/smtp/transport/mail_url.dart'
-    show MailUrl, SmtpCredentials, SmtpSecurity;
-export 'src/capabilities/messages/smtp/transport/mailer.dart'
-    show MailException, MailRefused, MailUnavailable, Mailer;
-export 'src/capabilities/primitives/cron/cron_capability.dart'
-    show CronCapability;
-export 'src/capabilities/primitives/cron/cron_client.dart'
-    show CronClient, CronClientBuilder;
-export 'src/capabilities/primitives/cron/cron_event.dart'
-    show CronEvent, CronSkip;
+export 'src/capabilities/messages/smtp/smtp_capability.dart' show SmtpCapability;
+export 'src/capabilities/messages/smtp/smtp_client.dart' show SmtpClient, SmtpClientBuilder;
+export 'src/capabilities/messages/smtp/suppression/suppression_list.dart' show SuppressionList;
+export 'src/capabilities/messages/smtp/transport/mail_url.dart' show MailUrl, SmtpCredentials, SmtpSecurity;
+export 'src/capabilities/messages/smtp/transport/mailer.dart' show MailException, MailRefused, MailUnavailable, Mailer;
+export 'src/capabilities/primitives/cron/cron_capability.dart' show CronCapability;
+export 'src/capabilities/primitives/cron/cron_client.dart' show CronClient, CronClientBuilder;
+export 'src/capabilities/primitives/cron/cron_event.dart' show CronEvent, CronSkip;
 export 'src/capabilities/primitives/cron/run/cron_run.dart' show CronRun;
 export 'src/capabilities/primitives/cron/run/cron_status.dart' show CronStatus;
 export 'src/capabilities/primitives/cron/schedule/month_day.dart' show MonthDay;
-export 'src/capabilities/primitives/cron/schedule/schedule.dart'
-    show Calendar, Every, Schedule;
-export 'src/capabilities/primitives/cron/schedule/time_of_day.dart'
-    show TimeOfDay;
-export 'src/capabilities/primitives/cron/schedule/time_zone.g.dart'
-    show TimeZone;
+export 'src/capabilities/primitives/cron/schedule/schedule.dart' show Calendar, Every, Schedule;
+export 'src/capabilities/primitives/cron/schedule/time_of_day.dart' show TimeOfDay;
+export 'src/capabilities/primitives/cron/schedule/time_zone.g.dart' show TimeZone;
 export 'src/capabilities/primitives/cron/schedule/weekday.dart' show Weekday;
-export 'src/capabilities/primitives/cron/scheduler/scheduler.dart'
-    show Scheduler;
+export 'src/capabilities/primitives/cron/scheduler/scheduler.dart' show Scheduler;
 export 'src/capabilities/primitives/cron/state/cron_state.dart' show CronState;
 export 'src/capabilities/primitives/queue/addressing/queue_url.dart'
     show PubSubQueueUrl, QueueUrl, SqsQueueUrl, ValkeyQueueUrl;
-export 'src/capabilities/primitives/queue/brokers/broker.dart'
-    show Broker, ReceivedMessage;
-export 'src/capabilities/primitives/queue/brokers/pubsub_broker.dart'
-    show PubSubBroker;
-export 'src/capabilities/primitives/queue/brokers/sqs_broker.dart'
-    show SqsBroker;
-export 'src/capabilities/primitives/queue/dead/dead_letters.dart'
-    show DeadJob, DeadLetters;
-export 'src/capabilities/primitives/queue/declaration/job_retry.dart'
-    show RetryWait;
+export 'src/capabilities/primitives/queue/brokers/broker.dart' show Broker, ReceivedMessage;
+export 'src/capabilities/primitives/queue/brokers/pubsub_broker.dart' show PubSubBroker;
+export 'src/capabilities/primitives/queue/brokers/sqs_broker.dart' show SqsBroker;
+export 'src/capabilities/primitives/queue/dead/dead_letters.dart' show DeadJob, DeadLetters;
+export 'src/capabilities/primitives/queue/declaration/job_retry.dart' show RetryWait;
 export 'src/capabilities/primitives/queue/job/job_id.dart' show JobId;
-export 'src/capabilities/primitives/queue/job/job_interruption.dart'
-    show JobDiscarded, JobInterruption, JobSnoozed;
-export 'src/capabilities/primitives/queue/job/queue_message.dart'
-    show QueueMessage;
-export 'src/capabilities/primitives/queue/queue_capability.dart'
-    show QueueCapability;
-export 'src/capabilities/primitives/queue/queue_client.dart'
-    show QueueClient, QueueClientBuilder;
-export 'src/capabilities/realtime/realtime_capability.dart'
-    show RealtimeCapability;
-export 'src/capabilities/realtime/realtime_client.dart'
-    show RealtimeClient, RealtimeClientBuilder;
-export 'src/capabilities/security/auth/account/account_event.dart'
-    show AccountEvent;
-export 'src/capabilities/security/auth/account/admission.dart'
-    show Admission, Admitted, NotAdmitted;
+export 'src/capabilities/primitives/queue/job/job_interruption.dart' show JobDiscarded, JobInterruption, JobSnoozed;
+export 'src/capabilities/primitives/queue/job/queue_message.dart' show QueueMessage;
+export 'src/capabilities/primitives/queue/queue_capability.dart' show QueueCapability;
+export 'src/capabilities/primitives/queue/queue_client.dart' show QueueClient, QueueClientBuilder;
+export 'src/capabilities/realtime/realtime_capability.dart' show RealtimeCapability;
+export 'src/capabilities/realtime/realtime_client.dart' show RealtimeClient, RealtimeClientBuilder;
+export 'src/capabilities/security/auth/account/account_event.dart' show AccountEvent;
+export 'src/capabilities/security/auth/account/admission.dart' show Admission, Admitted, NotAdmitted;
 export 'src/capabilities/security/auth/account/change/account_change.dart'
     show
         AccountChange,
@@ -151,42 +119,25 @@ export 'src/capabilities/security/auth/account/change/account_change.dart'
         PasskeyCreation,
         RecoveryCodesIssued,
         TotpStarted;
-export 'src/capabilities/security/auth/account/change/account_changes.dart'
-    show AccountChanges;
-export 'src/capabilities/security/auth/auth_capability.dart'
-    show AuthCapability;
-export 'src/capabilities/security/auth/auth_client.dart'
-    show AuthClient, AuthClientBuilder;
+export 'src/capabilities/security/auth/account/change/account_changes.dart' show AccountChanges;
+export 'src/capabilities/security/auth/auth_capability.dart' show AuthCapability;
+export 'src/capabilities/security/auth/auth_client.dart' show AuthClient, AuthClientBuilder;
 export 'src/capabilities/security/auth/auth_settings.dart' show AuthSettings;
-export 'src/capabilities/security/auth/credential/mfa/role_mfa.dart'
-    show RoleMfa;
-export 'src/capabilities/security/auth/credential/passkey/role_passkeys.dart'
-    show RolePasskeys;
-export 'src/capabilities/security/auth/credential/password/password_hasher.dart'
-    show PasswordHasher;
-export 'src/capabilities/security/auth/credential/password/passwords.dart'
-    show Passwords;
-export 'src/capabilities/security/auth/credential/provider/apple/apple_signing.dart'
-    show AppleSigning;
-export 'src/capabilities/security/auth/credential/provider/open_id_settings.dart'
-    show OpenIdSettings;
-export 'src/capabilities/security/auth/crypto/key/es256_key.dart'
-    show Es256PrivateKey;
-export 'src/capabilities/security/auth/device/device_proof.dart'
-    show DeviceProof;
-export 'src/capabilities/security/auth/device/role_devices.dart'
-    show RoleDevices;
-export 'src/capabilities/security/auth/message/mail/auth_mail.dart'
-    show AuthMail;
-export 'src/capabilities/security/auth/message/mail/auth_notice.dart'
-    show AuthNotice, AuthNoticeKind;
+export 'src/capabilities/security/auth/credential/mfa/role_mfa.dart' show RoleMfa;
+export 'src/capabilities/security/auth/credential/passkey/role_passkeys.dart' show RolePasskeys;
+export 'src/capabilities/security/auth/credential/password/password_hasher.dart' show PasswordHasher;
+export 'src/capabilities/security/auth/credential/password/passwords.dart' show Passwords;
+export 'src/capabilities/security/auth/credential/provider/apple/apple_signing.dart' show AppleSigning;
+export 'src/capabilities/security/auth/credential/provider/open_id_settings.dart' show OpenIdSettings;
+export 'src/capabilities/security/auth/crypto/key/es256_key.dart' show Es256PrivateKey;
+export 'src/capabilities/security/auth/device/device_proof.dart' show DeviceProof;
+export 'src/capabilities/security/auth/device/role_devices.dart' show RoleDevices;
+export 'src/capabilities/security/auth/message/mail/auth_mail.dart' show AuthMail;
+export 'src/capabilities/security/auth/message/mail/auth_notice.dart' show AuthNotice, AuthNoticeKind;
 export 'src/capabilities/security/auth/message/sms/auth_sms.dart' show AuthSms;
-export 'src/capabilities/security/auth/session/reauthentication.dart'
-    show Reauthentication;
-export 'src/capabilities/security/auth/session/role_sessions.dart'
-    show RoleSessions;
-export 'src/capabilities/security/auth/session/token/session_tokens.dart'
-    show SessionTokens;
+export 'src/capabilities/security/auth/session/reauthentication.dart' show Reauthentication;
+export 'src/capabilities/security/auth/session/role_sessions.dart' show RoleSessions;
+export 'src/capabilities/security/auth/session/token/session_tokens.dart' show SessionTokens;
 export 'src/capabilities/security/auth/sign_in/sign_in.dart' show SignIn;
 export 'src/capabilities/security/auth/sign_in/sign_in_result.dart'
     show
@@ -201,52 +152,26 @@ export 'src/capabilities/security/auth/sign_in/sign_in_result.dart'
         SignedIn;
 export 'src/capabilities/security/auth/sign_up/sign_up.dart' show SignUp;
 export 'src/capabilities/security/auth/tables/gen/database.dart'
-    show
-        Account,
-        AccountId,
-        Device,
-        DeviceId,
-        Passkey,
-        PasskeyId,
-        Session,
-        SessionId;
-export 'src/capabilities/security/auth/token/token_purpose.dart'
-    show TokenPurpose;
+    show Account, AccountId, Device, DeviceId, Passkey, PasskeyId, Session, SessionId;
+export 'src/capabilities/security/auth/token/token_purpose.dart' show TokenPurpose;
 export 'src/capabilities/shared/realtime/presence.dart' show Presence;
-export 'src/capabilities/shared/realtime/realtime_event.dart'
-    show RealtimeEvent;
+export 'src/capabilities/shared/realtime/realtime_event.dart' show RealtimeEvent;
 export 'src/capabilities/shared/realtime/topic.dart' show Topic;
-export 'src/capabilities/storage/bucket/bucket_capability.dart'
-    show BucketCapability;
-export 'src/capabilities/storage/bucket/bucket_client.dart'
-    show BucketClient, BucketClientBuilder;
-export 'src/capabilities/storage/bucket/bucket_url.dart'
-    show BucketUrl, GcsBucketUrl, S3BucketUrl;
-export 'src/capabilities/storage/bucket/content/file_type.dart'
-    show FileFamily, FileType;
-export 'src/capabilities/storage/bucket/declaration/key_template.dart'
-    show KeyTemplate;
-export 'src/capabilities/storage/bucket/drivers/gcs_object_store.dart'
-    show GcsObjectStore;
-export 'src/capabilities/storage/bucket/drivers/s3_object_store.dart'
-    show S3ObjectStore;
-export 'src/capabilities/storage/bucket/index/stored_object.dart'
-    show ObjectKey, StoredObject;
-export 'src/capabilities/storage/bucket/object_store.dart'
-    show ObjectStore, ResumableObjectStore;
-export 'src/capabilities/storage/bucket/reconciliation.dart'
-    show Reconciliation;
-export 'src/capabilities/storage/bucket/upload_result.dart'
-    show Stored, TooLarge, UploadRejected, UploadResult;
+export 'src/capabilities/storage/bucket/bucket_capability.dart' show BucketCapability;
+export 'src/capabilities/storage/bucket/bucket_client.dart' show BucketClient, BucketClientBuilder;
+export 'src/capabilities/storage/bucket/bucket_url.dart' show BucketUrl, GcsBucketUrl, S3BucketUrl;
+export 'src/capabilities/storage/bucket/content/file_type.dart' show FileFamily, FileType;
+export 'src/capabilities/storage/bucket/declaration/key_template.dart' show KeyTemplate;
+export 'src/capabilities/storage/bucket/drivers/gcs_object_store.dart' show GcsObjectStore;
+export 'src/capabilities/storage/bucket/drivers/s3_object_store.dart' show S3ObjectStore;
+export 'src/capabilities/storage/bucket/index/stored_object.dart' show ObjectKey, StoredObject;
+export 'src/capabilities/storage/bucket/object_store.dart' show ObjectStore, ResumableObjectStore;
+export 'src/capabilities/storage/bucket/reconciliation.dart' show Reconciliation;
+export 'src/capabilities/storage/bucket/upload_result.dart' show Stored, TooLarge, UploadRejected, UploadResult;
 export 'src/capabilities/storage/bucket/visibility.dart' show Visibility;
-export 'src/capabilities/storage/cache/cache_capability.dart'
-    show CacheCapability;
-export 'src/capabilities/storage/cache/cache_client.dart'
-    show CacheClient, CacheClientBuilder;
-export 'src/capabilities/storage/cache/cache_store.dart'
-    show CacheStore, CacheWrite;
-export 'src/capabilities/storage/cache/distributed_lock.dart'
-    show DistributedLock;
+export 'src/capabilities/storage/cache/cache_capability.dart' show CacheCapability;
+export 'src/capabilities/storage/cache/cache_client.dart' show CacheClient, CacheClientBuilder;
+export 'src/capabilities/storage/cache/cache_store.dart' show CacheStore, CacheWrite;
+export 'src/capabilities/storage/cache/distributed_lock.dart' show DistributedLock;
 export 'src/capabilities/storage/database/tables.dart';
-export 'src/clients/cloud/http/cloud_exception.dart'
-    show CloudException, CloudRefusal, CloudUnavailable;
+export 'src/clients/cloud/http/cloud_exception.dart' show CloudException, CloudRefusal, CloudUnavailable;

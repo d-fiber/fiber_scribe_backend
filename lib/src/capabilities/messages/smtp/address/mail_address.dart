@@ -95,8 +95,7 @@ final class MailAddress {
   String get domain => email.substring(email.indexOf('@') + 1);
 
   @override
-  bool operator ==(Object other) =>
-      other is MailAddress && other.email == email && other.name == name;
+  bool operator ==(Object other) => other is MailAddress && other.email == email && other.name == name;
 
   @override
   int get hashCode => Object.hash(email, name);

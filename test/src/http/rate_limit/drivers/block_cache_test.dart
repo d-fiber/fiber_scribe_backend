@@ -32,8 +32,7 @@ import 'package:test/test.dart';
 
 void main() {
   test('refuses a bucket until its block ends', () async {
-    final cache = BlockCache()
-      ..block('bucket', const Duration(milliseconds: 100));
+    final cache = BlockCache()..block('bucket', const Duration(milliseconds: 100));
     expect(cache.remaining('bucket'), isNotNull);
     expect(cache.remaining('other'), isNull);
     await Future<void>.delayed(const Duration(milliseconds: 120));

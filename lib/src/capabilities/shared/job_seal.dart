@@ -30,9 +30,9 @@
 import 'dart:convert';
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../process/config/environment.dart';
+import '../../types/errors/programming_error.dart';
+import '../../types/models/json_model.dart';
 
 /// The keys that seal the jobs of the mail and of the SMS before they leave
 /// the process, derived from those of `DATABASE_ENCRYPTION_KEYS`.
@@ -85,8 +85,7 @@ final class JobSeal {
   /// job sent in clear would leave every code and every link it carries in
   /// the broker, and what [JobSeal.parse] throws for a malformed one.
   factory JobSeal.fromEnvironment() => JobSeal.parse(
-    Environment.lookup<String>(variable) ??
-        (throw ConfigurationError.missing(variable)),
+    Environment.lookup<String>(variable) ?? (throw ConfigurationError.missing(variable)),
   );
 
   /// The seal of the keys of [spec], `id:base64,id:base64`, written as
@@ -129,14 +128,13 @@ final class JobSeal {
   /// not hold, and a [FormatException], which names neither the text nor
   /// the key, when it does not open otherwise: altered, sealed for another
   /// queue, or not sealed at all.
-  String open(String sealed, String purpose) =>
-      switch (_cipher.open(sealed, purpose)) {
-        OpenedJob(:final text) => text,
-        UnknownJobKey() => throw UnknownSealKey(purpose),
-        UnreadableJob() => throw FormatException(
-          'A job of $purpose does not open.',
-        ),
-      };
+  String open(String sealed, String purpose) => switch (_cipher.open(sealed, purpose)) {
+    OpenedJob(:final text) => text,
+    UnknownJobKey() => throw UnknownSealKey(purpose),
+    UnreadableJob() => throw FormatException(
+      'A job of $purpose does not open.',
+    ),
+  };
 
   /// [json] sealed for [purpose], as the one field `sealed` of the JSON
   /// the queue carries.

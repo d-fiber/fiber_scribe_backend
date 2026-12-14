@@ -42,8 +42,7 @@ void main() {
   useShopDatabase();
 
   group('policies', () {
-    AuthenticatedCaller role(String id, String role) =>
-        AuthenticatedCaller(id: id, role: role);
+    AuthenticatedCaller role(String id, String role) => AuthenticatedCaller(id: id, role: role);
 
     Future<(Article, Article)> write() => asCaller(account(alice), () async {
       final draft = ok(
@@ -70,9 +69,7 @@ void main() {
         Future<List<String>> titles(Caller caller) => asCaller(
           caller,
           () async => [
-            for (final article
-                in await articleTable.all.order((o) => o.title).get())
-              article.title,
+            for (final article in await articleTable.all.order((o) => o.title).get()) article.title,
           ],
         );
         expect(await titles(account(alice)), ['draft', 'public']);
@@ -87,9 +84,7 @@ void main() {
         );
         final edit = await asCaller(
           account(bob),
-          () => articleTable
-              .where((o) => o.id.eq(public.id))
-              .update((o) => o.title('taken')),
+          () => articleTable.where((o) => o.id.eq(public.id)).update((o) => o.title('taken')),
         );
         expect(
           edit,
@@ -116,26 +111,18 @@ void main() {
     test('hides a column from the callers who may not read it', () async {
       final (_, public) = await write();
       ok(
-        await articleTable
-            .unscoped(testSystem)
-            .where((o) => o.id.eq(public.id))
-            .update((o) => o.note('internal')),
+        await articleTable.unscoped(testSystem).where((o) => o.id.eq(public.id)).update((o) => o.note('internal')),
       );
       Future<String?> noteAs(Caller caller) => asCaller(
         caller,
-        () async =>
-            (await articleTable.where((o) => o.id.eq(public.id)).one())!.note,
+        () async => (await articleTable.where((o) => o.id.eq(public.id)).one())!.note,
       );
       expect(await noteAs(account(alice)), 'internal', reason: 'the owner');
       expect(await noteAs(role(bob, 'editor')), 'internal');
       expect(await noteAs(account(bob)), isNull);
       expect(await noteAs(Caller.anonymous), isNull);
       expect(
-        (await articleTable
-                .unscoped(testSystem)
-                .where((o) => o.id.eq(public.id))
-                .one())!
-            .note,
+        (await articleTable.unscoped(testSystem).where((o) => o.id.eq(public.id)).one())!.note,
         'internal',
       );
       final returned = await asCaller(
@@ -171,15 +158,11 @@ void main() {
             reason: 'the index keeps the encrypted column unique',
           );
           ok(
-            await articleTable
-                .where((o) => o.id.eq(first.id))
-                .update((o) => o.code('B-2')),
+            await articleTable.where((o) => o.id.eq(first.id)).update((o) => o.code('B-2')),
           );
           expect(await articleTable.where((o) => o.code.eq('A-1')).count(), 0);
           expect(
-            await articleTable
-                .where((o) => o.code.isIn(['B-2', 'C-3']))
-                .count(),
+            await articleTable.where((o) => o.code.isIn(['B-2', 'C-3'])).count(),
             1,
           );
         });
@@ -203,9 +186,7 @@ void main() {
         ok(
           await asCaller(
             editor,
-            () => articleTable
-                .where((o) => o.id.eq(draft.id))
-                .update((o) => o.title('edited')),
+            () => articleTable.where((o) => o.id.eq(draft.id)).update((o) => o.title('edited')),
           ),
         ),
         1,

@@ -76,8 +76,7 @@ final class IncludedQuery<T extends JsonModel, W extends Where<W>, E> {
   /// The entries [get] answers, read where the zone says.
   Future<List<E>> _read() async {
     final rows = [
-      for (final row in await _query._rows())
-        row.toColumnMap()['row']! as Map<String, Object?>,
+      for (final row in await _query._rows()) row.toColumnMap()['row']! as Map<String, Object?>,
     ];
     if (rows.isEmpty) return const [];
     final session = _query._session;
@@ -102,8 +101,7 @@ final class IncludedQuery<T extends JsonModel, W extends Where<W>, E> {
 ///     .get();
 /// final (order, lines, customer) = rows.first; // Order, List<OrderLine>, Customer?
 /// ```
-extension IncludedQueryAnd<T extends JsonModel, W extends Where<W>, X>
-    on IncludedQuery<T, W, (T, X)> {
+extension IncludedQueryAnd<T extends JsonModel, W extends Where<W>, X> on IncludedQuery<T, W, (T, X)> {
   /// This query, each row read with what [link] loads for it as well:
   /// `(row, first, second)`.
   IncludedQuery<T, W, (T, X, Y)> and<Y>(
@@ -133,8 +131,7 @@ extension IncludedQueryAnd<T extends JsonModel, W extends Where<W>, X>
 ///     .get();
 /// final (order, lines, notes, lineCount) = rows.first;
 /// ```
-extension IncludedQueryAndMore<T extends JsonModel, W extends Where<W>, X, Y>
-    on IncludedQuery<T, W, (T, X, Y)> {
+extension IncludedQueryAndMore<T extends JsonModel, W extends Where<W>, X, Y> on IncludedQuery<T, W, (T, X, Y)> {
   /// This query, each row read with what [link] loads for it as well:
   /// `(row, first, second, third)`.
   IncludedQuery<T, W, (T, X, Y, Z)> and<Z>(

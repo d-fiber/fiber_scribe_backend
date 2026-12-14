@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/occurrence_lock.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/scheduled_cron.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/try_runner.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
+import '../cron_event.dart';
+import '../report/cron_news.dart';
+import '../report/cron_observer.dart';
+import '../run/cron_try.dart';
+import '../state/state_store.dart';
+import 'occurrence_lock.dart';
+import 'scheduled_cron.dart';
+import 'try_runner.dart';
 
 /// The step between a due occurrence and its try: it starts the try only
 /// once the fleet gives the occurrence to this instance.

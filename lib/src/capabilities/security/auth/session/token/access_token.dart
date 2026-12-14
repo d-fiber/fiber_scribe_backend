@@ -29,9 +29,10 @@
 
 import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/session_keys.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../../types/values/clock.dart';
+import '../../tables/gen/database.dart';
+import 'session_keys.dart';
 
 /// The short-lived proof a client sends with each call: a JSON Web Token
 /// signed with HMAC-SHA256.

@@ -125,8 +125,7 @@ void main() {
       await SmtpCapability.deliver(_throughQueue(email));
 
       final files = [
-        for (final file in mailer.sent.single.attachments)
-          file as BytesAttachment,
+        for (final file in mailer.sent.single.attachments) file as BytesAttachment,
       ];
       expect(
         [for (final file in files) (file.filename, file.contentType)],
@@ -184,8 +183,7 @@ void main() {
   });
 
   test('refuses stored files heavier than the cap together', () async {
-    final archive = Uint8List(MailAttachment.maxTotalBytes + 1)
-      ..setRange(0, 5, utf8.encode('%PDF-'));
+    final archive = Uint8List(MailAttachment.maxTotalBytes + 1)..setRange(0, 5, utf8.encode('%PDF-'));
     await _archive.upload(archive, ['order-6'], filename: 'archive.pdf');
     final archived = SmtpClientBuilder<String>('archived')
       ..subject((order) => 'Your archive')

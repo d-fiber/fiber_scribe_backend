@@ -66,8 +66,7 @@ final class NameRule {
       'letter';
 
   /// Whether [name] follows this rule.
-  bool accepts(String name) =>
-      name.length >= min && name.length <= max && _shape.hasMatch(name);
+  bool accepts(String name) => name.length >= min && name.length <= max && _shape.hasMatch(name);
 
   /// Answers [name], or throws an [ArgumentError] naming [description]
   /// when it does not follow this rule.

@@ -34,8 +34,7 @@ import 'package:test/test.dart';
 import '../../../support/clients.dart';
 
 String get _databaseUrl =>
-    Platform.environment['DATABASE_TEST_URL'] ??
-    (throw StateError('DATABASE_TEST_URL is not set'));
+    Platform.environment['DATABASE_TEST_URL'] ?? (throw StateError('DATABASE_TEST_URL is not set'));
 
 const _system = System.trusted('test:postgres');
 
@@ -80,8 +79,7 @@ void main() {
       'reads many rows of an enum created after the pool opened, as its '
       'labels',
       () async {
-        final type =
-            'scribe_test_mood_${DateTime.now().microsecondsSinceEpoch}';
+        final type = 'scribe_test_mood_${DateTime.now().microsecondsSinceEpoch}';
         await Postgres.unscopedSql(
           _system,
           "CREATE TYPE $type AS ENUM ('calm', 'busy')",

@@ -44,14 +44,13 @@ BucketClientBuilder _contracts() => BucketClientBuilder('contracts')
   ..private('contracts/{id}')
   ..accept(const [FileType.pdf], maxSize: const Size.kilobytes(1));
 
-Future<void> _putStray(String key, Visibility visibility) =>
-    BucketCapability.store.put(
-      key,
-      _pdf,
-      visibility: visibility,
-      contentType: 'application/pdf',
-      inline: true,
-    );
+Future<void> _putStray(String key, Visibility visibility) => BucketCapability.store.put(
+  key,
+  _pdf,
+  visibility: visibility,
+  contentType: 'application/pdf',
+  inline: true,
+);
 
 Future<List<String>> _keysIn(Visibility visibility) async {
   final store = BucketCapability.store as CheckedObjectStore;

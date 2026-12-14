@@ -30,9 +30,10 @@
 import 'dart:typed_data';
 
 import 'package:engine/services.dart' show PartUploadHandle;
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../types/values/clock.dart';
+import '../object_store.dart';
 
 /// A [PartUpload] whose parts go through an upload of the object store of
 /// `scribe/core/services`, to S3 or to Cloud Storage, each call carrying the

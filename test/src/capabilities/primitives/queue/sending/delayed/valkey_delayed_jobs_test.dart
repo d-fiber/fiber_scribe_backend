@@ -44,8 +44,7 @@ const QueueKeys _keys = QueueKeys('');
 
 final class _FailingBroker implements Broker {
   @override
-  Future<void> publish(String queue, String body) async =>
-      throw const FormatException('broker down');
+  Future<void> publish(String queue, String body) async => throw const FormatException('broker down');
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

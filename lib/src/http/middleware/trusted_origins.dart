@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:engine/engine.dart' show trustedOrigin;
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../process/config/environment.dart';
+import '../../types/errors/programming_error.dart';
 
 /// The origins of the browser pages a project trusts to call it with the
 /// credentials of their user, read from `CORS_ORIGINS`.

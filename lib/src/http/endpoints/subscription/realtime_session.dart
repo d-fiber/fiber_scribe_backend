@@ -220,16 +220,14 @@ final class _RealtimeSession {
       if (!_open) return;
       _sendText(
         presenceStateFrame(topicId, [
-          for (final PresenceJoin(:ref, :key, :state) in members.values)
-            (ref: ref, key: key, state: state),
+          for (final PresenceJoin(:ref, :key, :state) in members.values) (ref: ref, key: key, state: state),
         ]),
       );
       final waiting = early;
       early = null;
       for (final change in waiting) {
         final listed = switch (change) {
-          PresenceJoin(:final ref, :final state) =>
-            members[ref]?.state == state,
+          PresenceJoin(:final ref, :final state) => members[ref]?.state == state,
           PresenceLeave(:final ref) => !members.containsKey(ref),
         };
         if (!listed) _sendText(_presenceFrame(topicId, change));
@@ -278,8 +276,7 @@ final class _RealtimeSession {
   /// A reference for a socket, 16 random bytes in hexadecimal, which no
   /// two sockets of any instance share.
   static String _referenceOf(Random random) => [
-    for (var index = 0; index < 16; index++)
-      random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    for (var index = 0; index < 16; index++) random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
 
   /// Sends the events each family of [since] kept after the place the
@@ -314,9 +311,7 @@ final class _RealtimeSession {
   static bool _after(RealtimeEvent event, Map<String, String> last) {
     final id = event.id;
     final replayed = last[event.topicId.split(':').first];
-    return id == null ||
-        replayed == null ||
-        RealtimeEvent.compareIds(id, replayed) > 0;
+    return id == null || replayed == null || RealtimeEvent.compareIds(id, replayed) > 0;
   }
 
   /// Sends [event] to the client, as it is or, for a family with a view,
@@ -360,8 +355,7 @@ final class _RealtimeSession {
 
   /// How long a socket of [age] lives: [age] less a random share of up to
   /// a tenth of it, so the sockets opened together close apart.
-  static Duration _lifeOf(Duration age) =>
-      age - age * (_random.nextDouble() / 10);
+  static Duration _lifeOf(Duration age) => age - age * (_random.nextDouble() / 10);
 
   /// QueueCapability [message] behind the ones still to answer, or closes the
   /// socket when the client is past [Subscription.maxMessagesPerSecond] or
@@ -373,9 +367,7 @@ final class _RealtimeSession {
     }
     if (_tracking(message)) return;
     _pending++;
-    _answered = _answered
-        .then((_) => _open ? _answer(message) : null)
-        .whenComplete(() => _pending--);
+    _answered = _answered.then((_) => _open ? _answer(message) : null).whenComplete(() => _pending--);
   }
 
   /// Whether the client may send one more message now, taking it from
@@ -468,18 +460,17 @@ final class _RealtimeSession {
   /// The `presence` frame that tells [change] on [topicId]:
   /// `{"type":"presence","topic":...,"joins":{...},"leaves":{...}}`, by
   /// key, a departure without its state.
-  static String _presenceFrame(String topicId, PresenceChange change) =>
-      switch (change) {
-        PresenceJoin(:final ref, :final key, :final state) => presenceJoinFrame(
-          topicId,
-          (ref: ref, key: key, state: state),
-        ),
-        PresenceLeave(:final ref, :final key) => presenceLeaveFrame(
-          topicId,
-          ref,
-          key,
-        ),
-      };
+  static String _presenceFrame(String topicId, PresenceChange change) => switch (change) {
+    PresenceJoin(:final ref, :final key, :final state) => presenceJoinFrame(
+      topicId,
+      (ref: ref, key: key, state: state),
+    ),
+    PresenceLeave(:final ref, :final key) => presenceLeaveFrame(
+      topicId,
+      ref,
+      key,
+    ),
+  };
 }
 
 /// The type [M] the messages of a [Subscription] are decoded as.

@@ -28,14 +28,15 @@
 // in legal action.
 
 import 'package:engine/services.dart' show ValkeyRateLimits, ValkeyRateVerdict;
-import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
-import 'package:scribe/src/clients/valkey/valkey_exception.dart';
-import 'package:scribe/src/http/rate_limit/drivers/block_cache.dart';
-import 'package:scribe/src/http/rate_limit/drivers/local_rate_limiter.dart';
-import 'package:scribe/src/http/rate_limit/drivers/rate_limit_driver.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../clients/valkey/connection/valkey_client.dart';
+import '../../../clients/valkey/valkey_exception.dart';
+import '../../../process/logging/logger.dart';
+import '../rate_decision.dart';
+import '../rate_limit.dart';
+import 'block_cache.dart';
+import 'local_rate_limiter.dart';
+import 'rate_limit_driver.dart';
 
 /// Writes when Valkey stops and starts counting again.
 const Logger _log = Logger('rate_limit');
@@ -84,9 +85,7 @@ const Logger _log = Logger('rate_limit');
 final class ValkeyRateLimiter implements RateLimitDriver {
   /// A limiter that counts on the given Valkey client, under the `prefix`
   /// of its address.
-  ValkeyRateLimiter(ValkeyClient client)
-    : _prefix = client.url.prefix,
-      _scripts = ValkeyRateLimits(client);
+  ValkeyRateLimiter(ValkeyClient client) : _prefix = client.url.prefix, _scripts = ValkeyRateLimits(client);
 
   /// The longest bucket accepted, so that a caller cannot grow keys at will.
   static const int maxBucketLength = 200;
@@ -145,9 +144,7 @@ final class ValkeyRateLimiter implements RateLimitDriver {
       ),
     );
     if (reply == null) {
-      return limit.failOpen
-          ? _local.hit(limit, bucket)
-          : Limited.unavailable(limit.penalty);
+      return limit.failOpen ? _local.hit(limit, bucket) : Limited.unavailable(limit.penalty);
     }
     if (reply.allowed) return Allowed(reply.remaining);
     _blocks.block(key, reply.wait);
@@ -176,9 +173,7 @@ final class ValkeyRateLimiter implements RateLimitDriver {
       ),
     );
     if (reply == null) {
-      return limit.failOpen
-          ? _local.peek(limit, bucket)
-          : Limited.unavailable(limit.penalty);
+      return limit.failOpen ? _local.peek(limit, bucket) : Limited.unavailable(limit.penalty);
     }
     return reply.allowed ? Allowed(reply.remaining) : Limited(reply.wait);
   }

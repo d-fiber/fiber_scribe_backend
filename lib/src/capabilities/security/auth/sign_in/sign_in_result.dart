@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/session/token/session_tokens.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
+import '../../../../http/rate_limit/rate_decision.dart';
+import '../session/token/session_tokens.dart';
 
 /// What a sign-in, a sign-up or a confirmation ended as.
 sealed class SignInResult {
@@ -142,8 +142,7 @@ final class ChallengeRequired extends SignInResult {
 final class SignInRefused extends SignInResult {
   /// A refusal for [reason], with [retryAfter] when trying again later may
   /// work, and [detail] when the ban or the role gave a word.
-  const SignInRefused(this.reason, {this.retryAfter, this.detail})
-    : limiterUnavailable = false;
+  const SignInRefused(this.reason, {this.retryAfter, this.detail}) : limiterUnavailable = false;
 
   /// The refusal of a limit that refused the call with [decision], a
   /// [SignInRefusal.tooManyAttempts] that keeps its wait and whether the

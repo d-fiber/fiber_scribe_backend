@@ -31,10 +31,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_client.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
+import '../../../storage/bucket/bucket_capability.dart';
+import '../../../storage/bucket/bucket_client.dart';
+import '../../../storage/bucket/index/stored_object.dart';
+import '../../../storage/bucket/visibility.dart';
 
 part 'attachment/bytes_attachment.dart';
 part 'attachment/stored_attachment.dart';
@@ -88,9 +88,7 @@ sealed class MailAttachment {
   /// Throws an [ArgumentError] for a file name that is empty, longer than
   /// 255 characters, or holds a line break, a slash or a control character.
   MailAttachment._(this.filename) {
-    if (filename.isEmpty ||
-        filename.length > 255 ||
-        _unsafe.hasMatch(filename)) {
+    if (filename.isEmpty || filename.length > 255 || _unsafe.hasMatch(filename)) {
       throw ArgumentError.value(
         filename,
         'filename',
@@ -112,21 +110,20 @@ sealed class MailAttachment {
 
   /// The attachment written in [json] by [toJson]: its bytes, or the
   /// reference of a stored file.
-  factory MailAttachment.fromJson(Map<String, Object?> json) =>
-      switch (json['data']) {
-        final String data => BytesAttachment(
-          base64Decode(data),
-          filename: json['filename']! as String,
-          contentType: json['content_type']! as String,
-        ),
-        _ => _IndexedAttachment(
-          filename: json['filename']! as String,
-          contentType: json['content_type']! as String,
-          key: ObjectKey(json['key']! as String),
-          visibility: Visibility.values.byName(json['visibility']! as String),
-          byteSize: json['byte_size']! as int,
-        ),
-      };
+  factory MailAttachment.fromJson(Map<String, Object?> json) => switch (json['data']) {
+    final String data => BytesAttachment(
+      base64Decode(data),
+      filename: json['filename']! as String,
+      contentType: json['content_type']! as String,
+    ),
+    _ => _IndexedAttachment(
+      filename: json['filename']! as String,
+      contentType: json['content_type']! as String,
+      key: ObjectKey(json['key']! as String),
+      visibility: Visibility.values.byName(json['visibility']! as String),
+      byteSize: json['byte_size']! as int,
+    ),
+  };
 
   /// A character a file name must not hold: a control character, a slash
   /// or a backslash, which a client would read as a path.

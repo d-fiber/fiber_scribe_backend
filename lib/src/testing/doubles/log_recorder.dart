@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../process/logging/logger.dart';
 
 /// Collects the lines a [Logger] writes, for a test to read back.
 ///

@@ -14,7 +14,7 @@ analyzer:
     record_literal_one_positional_no_trailing_comma: error
 
 formatter:
-  page_width: 80
+  page_width: 120
   trailing_commas: preserve
 
 linter:
@@ -93,7 +93,6 @@ linter:
     - library_names
     - library_prefixes
     - library_private_types_in_public_api
-    - lines_longer_than_80_chars
     - literal_only_boolean_expressions
     - matching_super_parameters
     - missing_code_block_language_in_doc_comment

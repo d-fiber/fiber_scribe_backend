@@ -222,8 +222,7 @@ void main() {
       test('refuses an upgrade that misses or mistakes a header', () async {
         final server = await _serve(_echo());
         addTearDown(() => server.close(force: true));
-        const upgrade =
-            'Host: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n';
+        const upgrade = 'Host: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n';
         const key = 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n';
 
         expect(
@@ -287,8 +286,7 @@ void main() {
         raw.add(<int>[
           0x81,
           0xff,
-          for (var shift = 56; shift >= 0; shift -= 8)
-            (declared >> shift) & 0xff,
+          for (var shift = 56; shift >= 0; shift -= 8) (declared >> shift) & 0xff,
           0,
           0,
           0,

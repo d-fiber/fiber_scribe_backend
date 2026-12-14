@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_capability.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/primitives/cron/cron_capability.dart';
+import 'capability.dart';
 
 /// The crons, which open when there is one to run: a cron of the project,
 /// the sweep of `auth` or the reconciliation of the storage.

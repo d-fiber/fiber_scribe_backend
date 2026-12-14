@@ -74,8 +74,7 @@ final class SessionKeys {
 
   /// The claims of [token] when one of the keys signed it and it has not
   /// expired at [now]; null otherwise.
-  AccessTokenClaims? verify(String token, DateTime now) =>
-      _tokens.verify(token, now: now);
+  AccessTokenClaims? verify(String token, DateTime now) => _tokens.verify(token, now: now);
 }
 
 /// The key that signs access tokens, which [SessionKeys.signing] gives.

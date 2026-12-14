@@ -29,12 +29,13 @@
 
 import 'package:engine/services.dart' show ValkeyRealtime;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
-import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
-import 'package:scribe/src/clients/valkey/valkey_exception.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
+
+import '../../../../clients/valkey/connection/valkey_client.dart';
+import '../../../../clients/valkey/pubsub/valkey_subscriber.dart';
+import '../../../../clients/valkey/valkey_exception.dart';
+import '../../../../types/errors/refusal.dart';
+import '../realtime_event.dart';
+import 'realtime_transport.dart';
 
 /// The transport through Valkey: each step one call of the services of
 /// `package:engine` ([ValkeyRealtime]) through the pool of a
@@ -68,8 +69,7 @@ import 'package:scribe/src/types/errors/refusal.dart';
 final class ValkeyTransport implements RealtimeTransport {
   /// The transport through [client] that tells [_listener], which starts
   /// subscribing at once.
-  ValkeyTransport(ValkeyClient client, this._listener)
-    : _realtime = ValkeyRealtime(client) {
+  ValkeyTransport(ValkeyClient client, this._listener) : _realtime = ValkeyRealtime(client) {
     _subscriber = ValkeySubscriber(
       client.url,
       _realtime.pattern,
@@ -94,8 +94,7 @@ final class ValkeyTransport implements RealtimeTransport {
   /// Throws a [Refusal.unavailable] when Valkey does not take the event,
   /// which a route answers with a 503.
   @override
-  Future<void> publish(String topicId, String payload) =>
-      _taking('the event', _realtime.publish(topicId, payload));
+  Future<void> publish(String topicId, String payload) => _taking('the event', _realtime.publish(topicId, payload));
 
   /// Throws a [Refusal.unavailable] when Valkey does not take the event.
   ///
@@ -122,8 +121,7 @@ final class ValkeyTransport implements RealtimeTransport {
     final replay = await _realtime.keptAfter(family, after, limit: limit);
     return (
       events: [
-        for (final (:id, :topic, :data) in replay.events)
-          RealtimeEvent(topic, data, id: id),
+        for (final (:id, :topic, :data) in replay.events) RealtimeEvent(topic, data, id: id),
       ],
       complete: replay.complete,
     );
@@ -131,8 +129,7 @@ final class ValkeyTransport implements RealtimeTransport {
 
   /// Throws a [Refusal.unavailable] when Valkey does not mark the gap.
   @override
-  Future<void> markGap(String family, {required int keep}) =>
-      _taking('the gap', _realtime.markGap(family, keep: keep));
+  Future<void> markGap(String family, {required int keep}) => _taking('the gap', _realtime.markGap(family, keep: keep));
 
   /// Throws a [Refusal.unavailable] when Valkey does not take the change.
   @override
@@ -140,8 +137,7 @@ final class ValkeyTransport implements RealtimeTransport {
       _taking('the presence', _realtime.publishPresence(topicId, payload));
 
   @override
-  Future<Map<String, String>> presenceOn(String topicId) =>
-      _realtime.presenceOn(topicId);
+  Future<Map<String, String>> presenceOn(String topicId) => _realtime.presenceOn(topicId);
 
   @override
   Future<void> holdPresence(
@@ -151,8 +147,7 @@ final class ValkeyTransport implements RealtimeTransport {
   }) => _realtime.holdPresence(topicId, entries, keep: keep);
 
   @override
-  Future<bool> dropPresence(String topicId, String ref) =>
-      _realtime.dropPresence(topicId, ref);
+  Future<bool> dropPresence(String topicId, String ref) => _realtime.dropPresence(topicId, ref);
 
   @override
   Future<void> close() => _subscriber.close();

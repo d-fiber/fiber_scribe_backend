@@ -172,10 +172,7 @@ void main() {
     );
     await hello.send('Ada', to: ada);
 
-    final data =
-        (jsonDecode(broker.bodies('mail').single)
-                as Map<String, Object?>)['data']!
-            as Map<String, Object?>;
+    final data = (jsonDecode(broker.bodies('mail').single) as Map<String, Object?>)['data']! as Map<String, Object?>;
     expect(data['sealed'], startsWith('k1.'));
   });
 
@@ -218,8 +215,7 @@ void main() {
 
   test('refuses a default sender that is not an address', () {
     expect(
-      () =>
-          SmtpCapability.open('smtp://127.0.0.1:1025?tls=none', from: 'nobody'),
+      () => SmtpCapability.open('smtp://127.0.0.1:1025?tls=none', from: 'nobody'),
       throwsA(isA<ConfigurationError>()),
     );
   });

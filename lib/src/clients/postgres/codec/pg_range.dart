@@ -29,7 +29,7 @@
 
 import 'package:decimal/decimal.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/codec/json_codec.dart';
+import 'json_codec.dart';
 
 /// A value of a range column: the values from [lower] to [upper].
 ///
@@ -71,12 +71,7 @@ final class PgRange<T extends Object> {
        isEmpty = false;
 
   /// The range that holds no value.
-  const PgRange.empty()
-    : lower = null,
-      upper = null,
-      lowerInclusive = false,
-      upperInclusive = false,
-      isEmpty = true;
+  const PgRange.empty() : lower = null, upper = null, lowerInclusive = false, upperInclusive = false, isEmpty = true;
 
   /// The lower bound, or null when the range has none.
   final T? lower;
@@ -103,8 +98,7 @@ final class PgRange<T extends Object> {
       other.upperInclusive == upperInclusive;
 
   @override
-  int get hashCode =>
-      Object.hash(isEmpty, lower, upper, lowerInclusive, upperInclusive);
+  int get hashCode => Object.hash(isEmpty, lower, upper, lowerInclusive, upperInclusive);
 
   @override
   String toString() => isEmpty
@@ -117,41 +111,32 @@ final class PgRange<T extends Object> {
 PgRange<int> pgDecodeIntRange(Object? value) => _decode(value, int.parse);
 
 /// [value] as an `int4range` or `int8range` value.
-String pgEncodeIntRange(PgRange<int> value) =>
-    _encode(value, (bound) => '$bound');
+String pgEncodeIntRange(PgRange<int> value) => _encode(value, (bound) => '$bound');
 
 /// The range of a `numrange` value, its bounds exact decimals.
-PgRange<Decimal> pgDecodeNumericRange(Object? value) =>
-    _decode(value, Decimal.parse);
+PgRange<Decimal> pgDecodeNumericRange(Object? value) => _decode(value, Decimal.parse);
 
 /// [value] as a `numrange` value.
-String pgEncodeNumericRange(PgRange<Decimal> value) =>
-    _encode(value, (bound) => bound.toString());
+String pgEncodeNumericRange(PgRange<Decimal> value) => _encode(value, (bound) => bound.toString());
 
 /// The range of days of a `daterange` value, each at midnight UTC.
-PgRange<DateTime> pgDecodeDateRange(Object? value) =>
-    _decode(value, pgDecodeDate);
+PgRange<DateTime> pgDecodeDateRange(Object? value) => _decode(value, pgDecodeDate);
 
 /// [value] as a `daterange` value.
-String pgEncodeDateRange(PgRange<DateTime> value) =>
-    _encode(value, pgEncodeDate);
+String pgEncodeDateRange(PgRange<DateTime> value) => _encode(value, pgEncodeDate);
 
 /// The range of a `tsrange` value, its times taken as UTC.
-PgRange<DateTime> pgDecodeTimestampRange(Object? value) =>
-    _decode(value, pgDecodeTimestamp);
+PgRange<DateTime> pgDecodeTimestampRange(Object? value) => _decode(value, pgDecodeTimestamp);
 
 /// [value] as a `tsrange` value.
-String pgEncodeTimestampRange(PgRange<DateTime> value) =>
-    _encode(value, pgEncodeTimestamp);
+String pgEncodeTimestampRange(PgRange<DateTime> value) => _encode(value, pgEncodeTimestamp);
 
 /// The range of a `tstzrange` value, in UTC whatever the time zone of the
 /// session that wrote it.
-PgRange<DateTime> pgDecodeTimestamptzRange(Object? value) =>
-    _decode(value, pgDecodeTimestamptz);
+PgRange<DateTime> pgDecodeTimestamptzRange(Object? value) => _decode(value, pgDecodeTimestamptz);
 
 /// [value] as a `tstzrange` value.
-String pgEncodeTimestamptzRange(PgRange<DateTime> value) =>
-    _encode(value, pgEncodeTimestamptz);
+String pgEncodeTimestamptzRange(PgRange<DateTime> value) => _encode(value, pgEncodeTimestamptz);
 
 /// A range as Postgres writes it: `[` or `(`, a lower bound, a comma, an
 /// upper bound, `]` or `)`; each bound empty, bare, or in double quotes with
@@ -175,9 +160,7 @@ PgRange<T> _decode<T extends Object>(
   if (match == null) throw FormatException('Not a range', text);
   T? read(String raw) {
     if (raw.isEmpty) return null;
-    final unquoted = raw.startsWith('"')
-        ? raw.substring(1, raw.length - 1).replaceAll(r'\"', '"')
-        : raw;
+    final unquoted = raw.startsWith('"') ? raw.substring(1, raw.length - 1).replaceAll(r'\"', '"') : raw;
     if (unquoted.endsWith('infinity')) {
       throw FormatException('A range bound at infinity is not read', text);
     }

@@ -29,7 +29,7 @@
 
 import 'dart:typed_data';
 
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
+import 'visibility.dart';
 
 /// The bucket under every declared file: where bytes are written, read,
 /// removed and addressed.

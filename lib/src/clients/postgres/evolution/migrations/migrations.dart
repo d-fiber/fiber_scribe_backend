@@ -31,8 +31,8 @@ import 'dart:io';
 
 import 'package:engine/kit.dart' show TableSchema;
 import 'package:path/path.dart' as p;
-import 'package:scribe/src/clients/postgres/errors/migration_error.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migration.dart';
+import '../../errors/migration_error.dart';
+import 'migration.dart';
 
 /// The migrations the project declares, by owner, and the owners of the
 /// tables of scribe that a capability uses.
@@ -75,8 +75,7 @@ abstract final class Migrations {
   static _Registered _state = _Registered();
 
   /// The registered migrations, by owner, in registration order.
-  static Map<String, List<Migration>> get registered =>
-      Map.unmodifiable(_state.byOwner);
+  static Map<String, List<Migration>> get registered => Map.unmodifiable(_state.byOwner);
 
   /// The owners of tables of scribe registered by [registerOwn], in order.
   static List<String> get own => List.unmodifiable(_state.own);
@@ -211,8 +210,7 @@ abstract final class Migrations {
     files.sort((a, b) => a.path.compareTo(b.path));
     final texts = [
       for (final file in files)
-        if (file.readAsStringSync().trimRight() case final text
-            when text.trim().isNotEmpty)
+        if (file.readAsStringSync().trimRight() case final text when text.trim().isNotEmpty)
           text
         else
           throw MigrationError.folder('${file.path} is empty.'),
@@ -232,9 +230,8 @@ abstract final class Migrations {
 
   /// The entries of [folder] whose name does not start with a dot, links
   /// left as links.
-  static Iterable<FileSystemEntity> _visibleEntries(Directory folder) => folder
-      .listSync(followLinks: false)
-      .where((entry) => !p.basename(entry.path).startsWith('.'));
+  static Iterable<FileSystemEntity> _visibleEntries(Directory folder) =>
+      folder.listSync(followLinks: false).where((entry) => !p.basename(entry.path).startsWith('.'));
 
   /// Forgets every registration, for tests.
   ///

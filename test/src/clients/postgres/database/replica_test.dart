@@ -59,22 +59,22 @@ void main() {
     'reads from the replica only what asks for it, outside a transaction',
     () async {
       expect(
-        await Postgres.readSession(fromReplica: true)
-            .execute("SELECT current_setting('application_name')")
-            .then((rows) => rows.single[0]),
+        await Postgres.readSession(
+          fromReplica: true,
+        ).execute("SELECT current_setting('application_name')").then((rows) => rows.single[0]),
         'backend-replica',
       );
       expect(
-        await Postgres.readSession(fromReplica: false)
-            .execute("SELECT current_setting('application_name')")
-            .then((rows) => rows.single[0]),
+        await Postgres.readSession(
+          fromReplica: false,
+        ).execute("SELECT current_setting('application_name')").then((rows) => rows.single[0]),
         'backend',
       );
       expect(
         await Postgres.transaction(
-          () => Postgres.readSession(fromReplica: true)
-              .execute("SELECT current_setting('application_name')")
-              .then((rows) => rows.single[0]),
+          () => Postgres.readSession(
+            fromReplica: true,
+          ).execute("SELECT current_setting('application_name')").then((rows) => rows.single[0]),
         ),
         'backend',
         reason: 'a transaction reads its own writes, on the database',

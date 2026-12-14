@@ -43,8 +43,7 @@ final class _Me extends Get<void> {
   RateLimit? get rateLimit => null;
 
   @override
-  Future<Result> call(RequestContext<void> context) async =>
-      Ok('${context.caller.account?.id}');
+  Future<Result> call(RequestContext<void> context) async => Ok('${context.caller.account?.id}');
 }
 
 Response _describe(RequestContext context) => Response(
@@ -73,9 +72,7 @@ void main() {
           .session;
 
   group('authentication', () {
-    final pipeline = const Pipeline()
-        .addMiddleware(requestScope())
-        .addMiddleware(AuthCapability.authentication());
+    final pipeline = const Pipeline().addMiddleware(requestScope()).addMiddleware(AuthCapability.authentication());
 
     test('records the caller of a valid access token', () async {
       final tokens = await signedUp();
@@ -172,15 +169,11 @@ void main() {
         expect(await sessionTable.find(fresh.sessionId), isNotNull);
         expect(await banTable.find(old.accountId), isNull);
         expect(
-          await pendingTokenTable
-              .where((o) => o.accountId.eq(old.accountId))
-              .count(),
+          await pendingTokenTable.where((o) => o.accountId.eq(old.accountId)).count(),
           0,
         );
         expect(
-          await pendingTokenTable
-              .where((o) => o.accountId.eq(fresh.accountId))
-              .count(),
+          await pendingTokenTable.where((o) => o.accountId.eq(fresh.accountId)).count(),
           1,
         );
       },
@@ -235,8 +228,7 @@ void main() {
       AuthCapability.onRoleChanged((event) async => events.add(event));
     });
 
-    Future<String> emailOf(AccountId accountId) async =>
-        (await accountTable.find(accountId))!.email!;
+    Future<String> emailOf(AccountId accountId) async => (await accountTable.find(accountId))!.email!;
 
     test('moves an account and its password, closing its sessions', () async {
       final tokens = await signedUp();
@@ -246,10 +238,7 @@ void main() {
       );
       expect((await accountTable.find(tokens.accountId))?.role, 'staff');
       expect(
-        (await credentialTable
-                .where((o) => o.accountId.eq(tokens.accountId))
-                .one())
-            ?.role,
+        (await credentialTable.where((o) => o.accountId.eq(tokens.accountId)).one())?.role,
         'staff',
       );
       expect(await sessionTable.find(tokens.sessionId), isNull);

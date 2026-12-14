@@ -51,14 +51,12 @@ final class _Facts extends Get<void> {
 
 final class _Params extends Get<void> {
   @override
-  Result call(RequestContext<void> context) =>
-      Ok({'user': context.param('user'), 'name': context.param('name')});
+  Result call(RequestContext<void> context) => Ok({'user': context.param('user'), 'name': context.param('name')});
 }
 
 final class _AdminOnly extends Get<void> {
   @override
-  Result call(RequestContext<void> context) =>
-      Ok(context.requireRole('admin').origin);
+  Result call(RequestContext<void> context) => Ok(context.requireRole('admin').origin);
 }
 
 final class _ServiceOnly extends Get<void> {
@@ -66,8 +64,7 @@ final class _ServiceOnly extends Get<void> {
   AllowedCaller get caller => AllowedCaller.service;
 
   @override
-  Result call(RequestContext<void> context) =>
-      Ok(context.requireService().origin);
+  Result call(RequestContext<void> context) => Ok(context.requireService().origin);
 }
 
 Handler _serving({Caller? signedIn}) {
@@ -86,8 +83,7 @@ Handler _serving({Caller? signedIn}) {
       .addHandler(router.call);
 }
 
-const internalErrorBody =
-    '{"error":{"kind":"internal","message":"Internal Server Error"}}';
+const internalErrorBody = '{"error":{"kind":"internal","message":"Internal Server Error"}}';
 
 const _admin = AuthenticatedCaller(id: 'ana', role: 'admin');
 const _member = AuthenticatedCaller(id: 'bob', role: 'member');
@@ -123,8 +119,7 @@ void main() {
     test(
       'gives the path parameters as they were sent, percent-encoded',
       () async {
-        final folder = Router()
-          ..all('/files/<name>', Endpoints([_Params()]).call);
+        final folder = Router()..all('/files/<name>', Endpoints([_Params()]).call);
         final app = Router()..mount('/users/<user>', folder.call);
 
         final reply = await send(

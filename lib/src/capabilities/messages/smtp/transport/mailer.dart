@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_attachment.dart';
+import '../address/mail_address.dart';
+import '../message/email.dart';
+import '../message/mail_attachment.dart';
 
 /// The service that delivers an email: an SMTP server, or a double in a
 /// test.

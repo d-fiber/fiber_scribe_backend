@@ -30,26 +30,27 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/worker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/dead/dead_letters.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/job_rate_limit.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/job_retry.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_handler.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/job_id.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/queue_message.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/gate/gate_setting.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/gate/job_gate.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../http/rate_limit/rate_limit.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import '../../../types/values/identifier.dart';
+import '../../shared/declaration_seal.dart';
+import 'brokers/broker.dart';
+import 'consumer/worker.dart';
+import 'dead/dead_letters.dart';
+import 'declaration/job_rate_limit.dart';
+import 'declaration/job_retry.dart';
+import 'declaration/queue_handler.dart';
+import 'declaration/queue_name.dart';
+import 'job/envelope.dart';
+import 'job/job_id.dart';
+import 'job/queue_message.dart';
+import 'queue_capability.dart';
+import 'sending/delayed/delayed_jobs.dart';
+import 'sending/gate/gate_setting.dart';
+import 'sending/gate/job_gate.dart';
+import 'sending/outgoing_job.dart';
 
 /// A queue of jobs of type [T], and the code that runs each of them.
 ///
@@ -239,8 +240,7 @@ final class QueueClient<T extends JsonModel> {
   /// Throws an [ArgumentError] when the encoded job is larger than
   /// [maxMessageBytes], and a [BindingError] when this queue was not given
   /// to `QueueCapability.open`.
-  Future<JobId<T>> push(T job, {Duration? delay}) async =>
-      (await pushAll([job], delay: delay)).single;
+  Future<JobId<T>> push(T job, {Duration? delay}) async => (await pushAll([job], delay: delay)).single;
 
   /// Adds every job of [jobs] to this queue, run after [delay] when one is
   /// given.
@@ -297,8 +297,7 @@ final class QueueClient<T extends JsonModel> {
   /// await reminders.cancel(id);
   /// ```
   Future<bool> cancel(JobId<T> id) async =>
-      QueueCapability.pushed?.cancel(id.value) ??
-      await QueueCapability.cancel(this, id.value);
+      QueueCapability.pushed?.cancel(id.value) ?? await QueueCapability.cancel(this, id.value);
 
   /// The dead-letter queue of this queue, to read, retry and purge.
   DeadLetters<T> get deadLetters => DeadLetters<T>(this);
@@ -325,8 +324,7 @@ final class QueueClient<T extends JsonModel> {
   /// so that its handler is called with messages of that type even when the
   /// queue is held as a `QueueClient<JsonModel>`.
   @internal
-  Worker<T> worker(Broker broker, DelayedJobs delayed) =>
-      Worker<T>(this, broker, delayed);
+  Worker<T> worker(Broker broker, DelayedJobs delayed) => Worker<T>(this, broker, delayed);
 
   /// The doubling wait before [attempt] is tried again, without what
   /// [QueueClientBuilder.retryWhen] may choose.

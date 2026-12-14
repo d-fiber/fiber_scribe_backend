@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_status.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
-import 'package:scribe/src/capabilities/shared/callbacks.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../shared/callbacks.dart';
+import '../cron_event.dart';
+import '../run/cron_status.dart';
+import '../run/cron_try.dart';
+import '../run/outcome.dart';
+import 'cron_news.dart';
+import 'cron_observer.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');

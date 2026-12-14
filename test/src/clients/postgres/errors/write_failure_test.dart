@@ -35,16 +35,14 @@ import 'package:test/test.dart';
 import '../../../support/clients.dart';
 
 String get _databaseUrl =>
-    Platform.environment['DATABASE_TEST_URL'] ??
-    (throw StateError('DATABASE_TEST_URL is not set'));
+    Platform.environment['DATABASE_TEST_URL'] ?? (throw StateError('DATABASE_TEST_URL is not set'));
 
 const _system = System.trusted('test:write-failure');
 
-Future<WriteResult<List<Row>>> _write(String sql, [List<Object?>? values]) =>
-    WriteFailure.capture(
-      'scribe_test_failures',
-      () => Postgres.unscopedSql(_system, sql, values ?? const []),
-    );
+Future<WriteResult<List<Row>>> _write(String sql, [List<Object?>? values]) => WriteFailure.capture(
+  'scribe_test_failures',
+  () => Postgres.unscopedSql(_system, sql, values ?? const []),
+);
 
 Matcher _refused(RefusalKind kind, String message) => isA<Rejected<List<Row>>>()
     .having((result) => result.refusal.kind, 'kind', kind)

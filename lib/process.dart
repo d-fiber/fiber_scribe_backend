@@ -44,5 +44,4 @@ library;
 export 'src/process/config/environment.dart' show Environment;
 export 'src/process/logging/logger.dart' show LogFormat, LogLevel, Logger;
 export 'src/process/logging/trace_context.dart' show TraceContext;
-export 'src/process/metrics/metrics.dart'
-    show Counter, Gauge, Histogram, Metric, Metrics;
+export 'src/process/metrics/metrics.dart' show Counter, Gauge, Histogram, Metric, Metrics;

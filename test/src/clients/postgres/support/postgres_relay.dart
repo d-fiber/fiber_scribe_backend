@@ -271,8 +271,7 @@ final class PostgresRelay {
   Uint8List _startup(Uint8List message) {
     final view = ByteData.sublistView(message);
     if (!_readOnly || view.getUint32(4) != _protocolVersion) return message;
-    final options =
-        'options\x00-c default_transaction_read_only=on\x00'.codeUnits;
+    final options = 'options\x00-c default_transaction_read_only=on\x00'.codeUnits;
     final rewritten = BytesBuilder()
       ..add(Uint8List(4))
       ..add(message.sublist(4, message.length - 1))

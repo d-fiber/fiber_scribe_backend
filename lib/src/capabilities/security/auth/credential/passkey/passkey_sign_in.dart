@@ -30,19 +30,20 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/encoding/cose_key.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/passkey_response.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/session/session_opening.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../crypto/encoding/base64_url.dart';
+import '../../device/device_proof.dart';
+import '../../limits/auth_limits.dart';
+import '../../session/session_opening.dart';
+import '../../sign_in/sign_in_result.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
+import 'encoding/cose_key.dart';
+import 'webauthn/passkey_response.dart';
 
 /// The journal of `auth`, which names a passkey whose counter went back.
 const Logger _log = Logger('auth');
@@ -111,9 +112,7 @@ Future<SignInResult> signInWithPasskey(
   final runtime = AuthCapability.runtime;
   final webauthn = runtime.webauthn;
   final response = PasskeyResponse.read(credential);
-  final challenge = response == null
-      ? null
-      : webauthn.challengeOf(response.clientData, 'webauthn.get');
+  final challenge = response == null ? null : webauthn.challengeOf(response.clientData, 'webauthn.get');
   final token = challenge == null
       ? null
       : await runtime.tokens.spendChallenge(
@@ -122,12 +121,8 @@ Future<SignInResult> signInWithPasskey(
           purpose: TokenPurpose.passkeySignIn,
           deviceKey: device.id,
         );
-  final passkey = token == null
-      ? null
-      : await runtime.passkeys.byCredential(response!.id);
-  final account = passkey == null
-      ? null
-      : await accountTable.find(passkey.accountId);
+  final passkey = token == null ? null : await runtime.passkeys.byCredential(response!.id);
+  final account = passkey == null ? null : await accountTable.find(passkey.accountId);
   final authenticatorData = response?.authenticatorData;
   final signature = response?.signature;
   if (account == null ||
@@ -165,5 +160,4 @@ Future<SignInResult> signInWithPasskey(
 
 /// Whether [userHandle], when the passkey sent one, names [accountId].
 bool _sameUser(List<int>? userHandle, AccountId accountId) =>
-    userHandle == null ||
-    utf8.decode(userHandle, allowMalformed: true) == accountId;
+    userHandle == null || utf8.decode(userHandle, allowMalformed: true) == accountId;

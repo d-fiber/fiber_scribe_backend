@@ -141,8 +141,7 @@ Uint8List _heic({required bool exifLocated}) {
   ]);
   final exif = [0, 0, 0, 6, ...ascii.encode('Exif'), 0, 0, ...cameraTiff()];
   final pixels = ascii.encode('pixels!!');
-  Uint8List infe(int id, String type) =>
-      isoBox('infe', [2, 0, 0, 0, 0, id, 0, 0, ...ascii.encode(type), 0]);
+  Uint8List infe(int id, String type) => isoBox('infe', [2, 0, 0, 0, 0, id, 0, 0, ...ascii.encode(type), 0]);
   Uint8List metaWith(int base) => isoBox('meta', [
     0,
     0,
@@ -471,8 +470,7 @@ void main() {
       final padding = jpegBlock(0xFE, List.filled(60000, 0x41));
       final large = Uint8List.fromList([
         ..._cameraJpeg().sublist(0, 2),
-        for (var block = 0; block <= offLoopStripBytes ~/ 60000; block++)
-          ...padding,
+        for (var block = 0; block <= offLoopStripBytes ~/ 60000; block++) ...padding,
         ..._cameraJpeg().sublist(2),
       ]);
 

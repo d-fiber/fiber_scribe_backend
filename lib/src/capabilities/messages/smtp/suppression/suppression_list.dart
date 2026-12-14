@@ -30,7 +30,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
+import '../address/mail_address.dart';
 
 /// The addresses the mail no longer sends to, because a service refused
 /// them for good.
@@ -70,5 +70,4 @@ abstract interface class SuppressionList {
 /// The address itself is not kept, so a dump of the list does not hand out
 /// a list of addresses; anyone who knows an address can still tell whether
 /// it is held back, which is all the list is for.
-String fingerprint(MailAddress address) =>
-    sha256.convert(utf8.encode(address.email.toLowerCase())).toString();
+String fingerprint(MailAddress address) => sha256.convert(utf8.encode(address.email.toLowerCase())).toString();

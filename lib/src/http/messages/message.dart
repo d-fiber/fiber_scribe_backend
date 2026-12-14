@@ -80,8 +80,7 @@ Future<List<int>> _gathered(
 }
 
 /// The refusal of a body over [maxBytes], a 413.
-Refusal _tooLarge(int maxBytes) =>
-    Refusal.tooLarge('The body is over $maxBytes bytes.');
+Refusal _tooLarge(int maxBytes) => Refusal.tooLarge('The body is over $maxBytes bytes.');
 
 /// The refusal of a body that did not arrive before its deadline, a 400.
 Refusal _late() => const Refusal.invalid('The body did not arrive in time.');

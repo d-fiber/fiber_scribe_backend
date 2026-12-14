@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mailer.dart';
+import '../message/email.dart';
+import '../transport/mailer.dart';
 
 /// A [Mailer] that keeps what it is given, for the tests that go through the
 /// queue or the delivery.

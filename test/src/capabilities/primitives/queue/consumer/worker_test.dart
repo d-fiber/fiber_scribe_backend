@@ -57,14 +57,12 @@ final JobSeal _olderSeal = JobSeal.parse(
 final class _Secret extends JsonModel {
   const _Secret(this.text);
 
-  _Secret.fromJson(Map<String, Object?> json)
-    : text = _olderSeal.openJson(json, 'secrets')['text']! as String;
+  _Secret.fromJson(Map<String, Object?> json) : text = _olderSeal.openJson(json, 'secrets')['text']! as String;
 
   final String text;
 
   @override
-  Map<String, Object?> toJson() =>
-      _newerSeal.sealJson({'text': text}, 'secrets');
+  Map<String, Object?> toJson() => _newerSeal.sealJson({'text': text}, 'secrets');
 }
 
 final class _Unprintable implements Exception {
@@ -106,8 +104,7 @@ final class _ImpatientBroker implements Broker {
   ) => inner.extend(queue, message, visibility);
 
   @override
-  Future<void> acknowledge(String queue, ReceivedMessage message) =>
-      inner.acknowledge(queue, message);
+  Future<void> acknowledge(String queue, ReceivedMessage message) => inner.acknowledge(queue, message);
 
   @override
   Future<int?> waiting(String queue) => inner.waiting(queue);
@@ -318,8 +315,7 @@ void main() {
     () async {
       Models.register<_Secret>(_Secret.fromJson);
       var runs = 0;
-      final queue = QueueClientBuilder<_Secret>('secrets')
-        ..handle((message) async => runs++);
+      final queue = QueueClientBuilder<_Secret>('secrets')..handle((message) async => runs++);
       await open([queue]);
       await queue.push(const _Secret('code 1234'));
       await QueueCapability.drain();
@@ -487,8 +483,7 @@ void main() {
           throw TimeoutException('provider slow');
         })
         ..retryWhen(
-          (error, attempt) =>
-              error is TimeoutException ? const Duration(hours: 1) : null,
+          (error, attempt) => error is TimeoutException ? const Duration(hours: 1) : null,
         );
       await open([queue]);
       await queue.push(const Note('job'));
@@ -624,9 +619,7 @@ void main() {
     }
     await QueueCapability.drain();
     expect(attempts, [1, 1]);
-    final parked =
-        await Valkey.client.command(['ZRANGE', _keys.delayed, '0', '-1'])
-            as List<Object?>?;
+    final parked = await Valkey.client.command(['ZRANGE', _keys.delayed, '0', '-1']) as List<Object?>?;
     expect(parked, hasLength(3));
     for (final member in parked!) {
       final body = (jsonDecode('$member') as Map<String, Object?>)['body'];
@@ -653,8 +646,7 @@ void main() {
       }
       QueueCapability.start();
       await Future<void>.delayed(const Duration(seconds: 1));
-      final parked =
-          await Valkey.client.command(['ZCARD', _keys.delayed]) as int? ?? 0;
+      final parked = await Valkey.client.command(['ZCARD', _keys.delayed]) as int? ?? 0;
       expect(
         parked,
         lessThanOrEqualTo(1),
@@ -668,8 +660,7 @@ void main() {
     'parks a job at the same attempt when the rate limit cannot be read',
     () async {
       addTearDown(() => RateLimiter.port = null);
-      RateLimiter.port = (limit, key) async =>
-          throw const FormatException('rate limiter down');
+      RateLimiter.port = (limit, key) async => throw const FormatException('rate limiter down');
       var runs = 0;
       final queue = QueueClientBuilder<Note>('blind-sms')
         ..handle((message) async => runs++)
@@ -684,9 +675,7 @@ void main() {
         isEmpty,
         reason: 'a rate limiter outage burned the last attempt',
       );
-      final parked =
-          await Valkey.client.command(['ZRANGE', _keys.delayed, '0', '-1'])
-              as List<Object?>?;
+      final parked = await Valkey.client.command(['ZRANGE', _keys.delayed, '0', '-1']) as List<Object?>?;
       final body = (jsonDecode('${parked!.single}') as Map)['body'];
       expect(Envelope.decode('$body').attempt, 1);
     },
@@ -715,8 +704,7 @@ void main() {
   });
 
   test('refuses a setting written once the queue is open', () async {
-    final queue = QueueClientBuilder<Note>('opened-jobs')
-      ..handle((message) async {});
+    final queue = QueueClientBuilder<Note>('opened-jobs')..handle((message) async {});
     await open([queue]);
     expect(() => queue.retries(2), throwsStateError);
   });

@@ -34,8 +34,7 @@ import 'package:scribe/testing.dart';
 import 'package:test/test.dart';
 import '../../../support/clients.dart';
 
-const String _deadReplica =
-    'postgres://nobody:nothing@127.0.0.1:1/none?sslmode=disable&connect_timeout_ms=1000';
+const String _deadReplica = 'postgres://nobody:nothing@127.0.0.1:1/none?sslmode=disable&connect_timeout_ms=1000';
 
 String get _url => Platform.environment['DATABASE_TEST_URL']!;
 

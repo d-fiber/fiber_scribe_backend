@@ -99,13 +99,10 @@ final class EmailContact extends Contact {
     AccountId id,
     String address,
     DateTime now,
-  ) => accountTable
-      .where((o) => o.id.eq(id))
-      .update((o) => o.email(address)..emailVerifiedAt(now));
+  ) => accountTable.where((o) => o.id.eq(id)).update((o) => o.email(address)..emailVerifiedAt(now));
 
   @override
-  RateLimit callerLimit(AuthClient role) =>
-      AuthLimits.emailCodeCaller(role.name);
+  RateLimit callerLimit(AuthClient role) => AuthLimits.emailCodeCaller(role.name);
 
   @override
   List<(RateLimit, String)> limitsOf(AuthClient role, String address) => [

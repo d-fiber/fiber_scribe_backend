@@ -29,7 +29,7 @@
 
 import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../logging/logger.dart';
 
 /// The metrics of this process: counters, gauges and histograms, by name,
 /// written in the text format Prometheus reads.
@@ -220,8 +220,7 @@ abstract final class Metrics {
 sealed class Metric {
   /// The metric the kit numbers [_handle], named [name], described by
   /// [help], whose series are told apart by the label names [labels].
-  Metric(this._handle, this.name, this.help, List<String> labels)
-    : labels = List.unmodifiable(labels);
+  Metric(this._handle, this.name, this.help, List<String> labels) : labels = List.unmodifiable(labels);
 
   /// The name of this metric, such as `scribe_http_requests_total`.
   final String name;

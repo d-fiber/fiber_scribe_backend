@@ -29,19 +29,19 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/security/auth/account/caller_account.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/passkey_response.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../types/scope/caller.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../account/caller_account.dart';
+import '../../account/change/account_change.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../crypto/encoding/base64_url.dart';
+import '../../limits/auth_limits.dart';
+import '../../message/mail/auth_notice.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
+import 'webauthn/passkey_response.dart';
 
 /// The passkeys of the accounts of one role, which their owners add from a
 /// session, list and remove.
@@ -122,8 +122,7 @@ final class RolePasskeys {
         'userVerification': 'required',
       },
       'excludeCredentials': [
-        for (final passkey in await runtime.passkeys.of(account.id))
-          {'type': 'public-key', 'id': passkey.credentialId},
+        for (final passkey in await runtime.passkeys.of(account.id)) {'type': 'public-key', 'id': passkey.credentialId},
       ],
     });
   }
@@ -154,9 +153,7 @@ final class RolePasskeys {
     final runtime = AuthCapability.runtime;
     final webauthn = runtime.webauthn;
     final response = PasskeyResponse.read(credential);
-    final challenge = response == null
-        ? null
-        : webauthn.challengeOf(response.clientData, 'webauthn.create');
+    final challenge = response == null ? null : webauthn.challengeOf(response.clientData, 'webauthn.create');
     final token = challenge == null
         ? null
         : await runtime.tokens.spendChallenge(
@@ -166,16 +163,9 @@ final class RolePasskeys {
             deviceKey: session,
           );
     final attested = response?.attestationObject;
-    final authenticatorData = attested == null
-        ? null
-        : webauthn.attestedData(attested);
-    final data = authenticatorData == null
-        ? null
-        : webauthn.authenticatorData(authenticatorData);
-    if (token == null ||
-        token.accountId != account.id ||
-        data == null ||
-        data.credentialId != response!.id) {
+    final authenticatorData = attested == null ? null : webauthn.attestedData(attested);
+    final data = authenticatorData == null ? null : webauthn.authenticatorData(authenticatorData);
+    if (token == null || token.accountId != account.id || data == null || data.credentialId != response!.id) {
       return const ChangeRefused(ChangeRefusal.invalidCredentials);
     }
     if (await runtime.passkeys.add(account.id, data, name: name) == null) {
@@ -213,8 +203,7 @@ final class RolePasskeys {
     if (!await runtime.sessions.isRecent(session, account.id)) {
       return const ChangeRefused(ChangeRefusal.reauthenticationRequired);
     }
-    if (!Identifier.isValid(passkeyId) ||
-        !await runtime.passkeys.remove(account.id, passkeyId)) {
+    if (!Identifier.isValid(passkeyId) || !await runtime.passkeys.remove(account.id, passkeyId)) {
       return const ChangeRefused(ChangeRefusal.invalidInput);
     }
     await runtime.messages.notify(role, account, AuthNoticeKind.passkeyRemoved);

@@ -29,8 +29,8 @@
 
 import 'package:engine/kit.dart' show MembershipSchema, PolicySchema;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
-import 'package:scribe/src/clients/postgres/table/table.dart';
+import '../../sql/sql_statement.dart';
+import '../table.dart';
 
 part 'access.dart';
 part 'combination.dart';
@@ -113,14 +113,9 @@ Set<String>? columnsRead(Condition condition) => switch (condition) {
   JsonComparison(:final column) => {column},
   ColumnComparison(:final left, :final right) => {left, right},
   Negation(:final condition) => columnsRead(condition),
-  Conjunction(:final conditions) ||
-  Disjunction(:final conditions) => _columnsOfAll(conditions),
+  Conjunction(:final conditions) || Disjunction(:final conditions) => _columnsOfAll(conditions),
   MatchesNothing() => const {},
-  OwnedRows() ||
-  GrantedRows() ||
-  GroupMembership() ||
-  RelatedRows() ||
-  Keyset() => null,
+  OwnedRows() || GrantedRows() || GroupMembership() || RelatedRows() || Keyset() => null,
 };
 
 /// The columns every one of [conditions] reads, or null when one of them

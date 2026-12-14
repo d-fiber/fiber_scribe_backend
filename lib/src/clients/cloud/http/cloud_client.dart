@@ -39,9 +39,10 @@ import 'package:engine/services.dart'
         CloudHttpTimedOut,
         CloudHttpUnavailable;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/process/logging/trace_context.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../process/logging/trace_context.dart';
+import '../../../types/errors/programming_error.dart';
+import 'cloud_exception.dart';
 
 /// The HTTP client every call to a cloud provider goes through.
 ///

@@ -71,11 +71,7 @@ void main() {
     'email': ?email,
     'email_verified': verified,
     'nonce': nonce,
-    'exp':
-        DateTime.now()
-            .add(const Duration(minutes: 30))
-            .millisecondsSinceEpoch ~/
-        1000,
+    'exp': DateTime.now().add(const Duration(minutes: 30)).millisecondsSinceEpoch ~/ 1000,
   });
 
   Future<SignInResult> google(

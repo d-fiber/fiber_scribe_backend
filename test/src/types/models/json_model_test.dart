@@ -33,11 +33,9 @@ import 'package:test/test.dart';
 final class _Note extends JsonModel {
   const _Note(this.text);
 
-  factory _Note.fromJson(Map<String, Object?> json) =>
-      _Note(json['text']! as String);
+  factory _Note.fromJson(Map<String, Object?> json) => _Note(json['text']! as String);
 
-  factory _Note.shouting(Map<String, Object?> json) =>
-      _Note((json['text']! as String).toUpperCase());
+  factory _Note.shouting(Map<String, Object?> json) => _Note((json['text']! as String).toUpperCase());
 
   final String text;
 

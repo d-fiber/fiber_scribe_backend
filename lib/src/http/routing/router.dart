@@ -161,9 +161,7 @@ class Router {
   Future<Response> call(RequestContext context) async {
     final method = context.request._supportedMethod;
     if (method == null) {
-      return _routes.isEmpty
-          ? _notFoundHandler(context)
-          : _methodNotAllowedHandler(context);
+      return _routes.isEmpty ? _notFoundHandler(context) : _methodNotAllowedHandler(context);
     }
     final path = context.request._routingPath;
     for (final route in _routes) {

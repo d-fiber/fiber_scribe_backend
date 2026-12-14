@@ -82,8 +82,8 @@ base mixin _VersionedWrites<
   ///
   /// Throws a [TypeError] on a table without a version column, which the
   /// generated code never calls these writes on.
-  FilteredQuery<T, W, U> _unchanged(K key, int version) => all
-      .whereKeyAndVersion(table.keyValues(key), table.schema.version!, version);
+  FilteredQuery<T, W, U> _unchanged(K key, int version) =>
+      all.whereKeyAndVersion(table.keyValues(key), table.schema.version!, version);
 }
 
 /// The refusal of a write that checks a version, when the row changed or

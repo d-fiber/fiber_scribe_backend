@@ -30,15 +30,16 @@
 // ignore_for_file: deprecated_member_use_from_same_package
 
 import 'package:engine/kit.dart' show isCrossSite;
-import 'package:scribe/src/http/auth/credentials.dart';
-import 'package:scribe/src/http/middleware/trusted_origins.dart';
-import 'package:scribe/src/http/rate_limit/unproven_quota.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
+
+import '../../types/errors/programming_error.dart';
+import '../../types/errors/refusal.dart';
+import '../../types/scope/caller.dart';
+import '../../types/scope/request_scope.dart';
+import '../middleware/trusted_origins.dart';
+import '../rate_limit/unproven_quota.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
+import 'credentials.dart';
 
 /// Whether a request must be authenticated, asked before reading its
 /// credentials.
@@ -77,8 +78,7 @@ Future<bool> _always(RequestContext context) async => true;
 Middleware basicAuthentication<T extends Object>({
   @Deprecated('Use authenticator, which also receives the request context.')
   Future<T?> Function(String username, String password)? userFromCredentials,
-  Future<T?> Function(RequestContext context, String username, String password)?
-  authenticator,
+  Future<T?> Function(RequestContext context, String username, String password)? authenticator,
   Applies applies = _always,
 }) {
   assert(
@@ -128,9 +128,8 @@ Middleware bearerAuthentication<T extends Object>({
   return _authenticate<T, BearerToken>(
     applies: applies,
     read: BearerToken.of,
-    find: (context, bearer) => authenticator != null
-        ? authenticator(context, bearer.token)
-        : userFromToken!(bearer.token),
+    find: (context, bearer) =>
+        authenticator != null ? authenticator(context, bearer.token) : userFromToken!(bearer.token),
   );
 }
 
@@ -250,8 +249,7 @@ Middleware _authenticate<T extends Object, C extends Credentials>({
     if (screen(context.request) case final refused?) return refused;
     final ip = RequestScope.current?.ip;
     final credentials = read(context.request);
-    if (await counting.admit(ip, read: credentials != null)
-        case final refused?) {
+    if (await counting.admit(ip, read: credentials != null) case final refused?) {
       return refused;
     }
     if (credentials == null) return _unreadable();

@@ -187,9 +187,7 @@ enum FileType {
   /// are a [raw] photo and an [avi], which a browser cannot show, and an
   /// office document, which it cannot open.
   bool get isShownInline => switch (family) {
-    FileFamily.image ||
-    FileFamily.video ||
-    FileFamily.audio => this != raw && this != avi,
+    FileFamily.image || FileFamily.video || FileFamily.audio => this != raw && this != avi,
     FileFamily.document => this == pdf,
     FileFamily.archive || FileFamily.other => false,
   };

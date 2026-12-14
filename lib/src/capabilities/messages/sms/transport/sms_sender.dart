@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
+import '../../../../clients/cloud/http/cloud_exception.dart';
+import '../message/sms_message.dart';
 
 /// A provider that takes an SMS and delivers it: Twilio, Amazon SNS,
 /// Vonage, Brevo or OVHcloud, chosen by the scheme of `SMS_URL`.

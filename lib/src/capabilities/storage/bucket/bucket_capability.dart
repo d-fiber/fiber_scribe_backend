@@ -28,21 +28,22 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/schedule.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_url.dart';
-import 'package:scribe/src/capabilities/storage/bucket/drivers/gcs_object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/drivers/s3_object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/reconciliation.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/clients/postgres/table/table.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../clients/postgres/evolution/migrations/migrations.dart';
+import '../../../clients/postgres/table/table.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../primitives/cron/cron_client.dart';
+import '../../primitives/cron/schedule/schedule.dart';
+import '../cache/cache_store.dart';
+import 'bucket_url.dart';
+import 'drivers/gcs_object_store.dart';
+import 'drivers/s3_object_store.dart';
+import 'index/gen/database.dart';
+import 'index/stored_object.dart';
+import 'object_store.dart';
+import 'reconciliation.dart';
+import 'visibility.dart';
 
 /// The journal of `storage`, which names where public objects are read
 /// from.
@@ -79,13 +80,7 @@ abstract final class BucketCapability {
 
   /// The index of the stored files, one row per object, which scribe
   /// declares and migrates with the storage.
-  static TableClient<
-    IndexedObject,
-    ObjectKey,
-    IndexedObjectWhere,
-    IndexedObjectUpdate,
-    IndexedObjectDraft
-  >
+  static TableClient<IndexedObject, ObjectKey, IndexedObjectWhere, IndexedObjectUpdate, IndexedObjectDraft>
   get objects => indexedObjectTable;
 
   /// Claims [head], the first segment of [template], for one declaration.
@@ -170,8 +165,7 @@ abstract final class BucketCapability {
   /// The store, once opened.
   ///
   /// Throws a [BindingError] before [open].
-  static ObjectStore get store =>
-      _state.store ?? (throw BindingError('bucket', 'BucketCapability.open'));
+  static ObjectStore get store => _state.store ?? (throw BindingError('bucket', 'BucketCapability.open'));
 
   /// The public address of the object at [key], without a version.
   static Uri publicUrl(String key) => switch (_state.publicBase) {
@@ -306,9 +300,7 @@ abstract final class BucketCapability {
   /// an http or https address with a host.
   static Uri _publicBaseOf(String raw) {
     final uri = Uri.tryParse(raw);
-    if (uri == null ||
-        !(uri.isScheme('https') || uri.isScheme('http')) ||
-        uri.host.isEmpty) {
+    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || uri.host.isEmpty) {
       throw ConfigurationError.invalid(
         'PUBLIC_BUCKET_URL',
         'an http(s) address',

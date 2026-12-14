@@ -244,14 +244,11 @@ void main() {
   test('stores the arrival time to the microsecond', () async {
     final limit = _limit(limit: 9, window: const Duration(seconds: 30));
     await limiter.hit(limit, 'bucket');
-    final stored =
-        await client.command(['HGET', 'rl:${limit.key}:bucket', 't'])
-            as String?;
+    final stored = await client.command(['HGET', 'rl:${limit.key}:bucket', 't']) as String?;
     expect(
       double.parse(stored!) % 1,
       isNot(0),
-      reason:
-          'an arrival a ninth of the window after now keeps its fraction of a ms',
+      reason: 'an arrival a ninth of the window after now keeps its fraction of a ms',
     );
   });
 
@@ -286,8 +283,7 @@ void main() {
 
   test('refuses a bucket longer than the maximum', () {
     expect(
-      () =>
-          limiter.hit(_limit(), 'x' * (ValkeyRateLimiter.maxBucketLength + 1)),
+      () => limiter.hit(_limit(), 'x' * (ValkeyRateLimiter.maxBucketLength + 1)),
       throwsArgumentError,
     );
   });
@@ -428,8 +424,7 @@ void main() {
 
     setUp(() async {
       connections = [];
-      silent = (await ServerSocket.bind(InternetAddress.loopbackIPv4, 0))
-        ..listen(connections.add);
+      silent = (await ServerSocket.bind(InternetAddress.loopbackIPv4, 0))..listen(connections.add);
       stalled = ValkeyClient(
         ValkeyUrl.parse(
           'valkey://127.0.0.1:${silent.port}?pool=16&timeout_ms=100',

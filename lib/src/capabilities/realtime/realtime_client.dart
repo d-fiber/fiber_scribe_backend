@@ -30,10 +30,10 @@
 /// A family of realtime topics, whose events are all of one type.
 library;
 
-import 'package:scribe/src/capabilities/realtime/realtime_capability.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
+import '../shared/realtime/realtime_bus.dart';
+import '../shared/realtime/realtime_event.dart';
+import '../shared/realtime/topic.dart';
+import 'realtime_capability.dart';
 
 /// A family of realtime topics named [name], on which every event is a
 /// [T].
@@ -91,8 +91,7 @@ final class RealtimeClient<T> {
   /// it. Throws an [ArgumentError] when the encoded event is over
   /// [RealtimeCapability.maxEventBytes], and a `Refusal.unavailable` when
   /// Valkey cannot take it, which a route answers with a 503.
-  Future<void> publish(T data, {String? key}) =>
-      RealtimeBus.current.publish(topic(key), data);
+  Future<void> publish(T data, {String? key}) => RealtimeBus.current.publish(topic(key), data);
 
   /// The events published on this family, or its [key] when given, from
   /// now on, each with its data encoded as JSON; for a test that checks
@@ -101,8 +100,7 @@ final class RealtimeClient<T> {
   /// ```dart
   /// final announced = Realtime.todo.events().first;
   /// ```
-  Stream<RealtimeEvent> events([String? key]) =>
-      RealtimeBus.current.listen([topic(key)]);
+  Stream<RealtimeEvent> events([String? key]) => RealtimeBus.current.listen([topic(key)]);
 }
 
 /// What the declaration of a realtime family receives: a family is its

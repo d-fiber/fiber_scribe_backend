@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
+import '../addressing/queue_keys.dart';
+import '../brokers/broker.dart';
+import 'delayed/delayed_jobs.dart';
+import 'outgoing_job.dart';
 
 /// The way out of a job: through its gate, then to the broker, or to the
 /// delayed jobs for its delay.
@@ -67,16 +67,13 @@ final class Departure {
 
   /// Sends [job] to [queue] after [delay], through the gate of [job], or
   /// straight on when it has none.
-  Future<void> send(String queue, OutgoingJob job, Duration delay) =>
-      switch (job.gate) {
-        final gate? => gate.pass(queue, job, delay, this),
-        null => leave(queue, job.body, delay),
-      };
+  Future<void> send(String queue, OutgoingJob job, Duration delay) => switch (job.gate) {
+    final gate? => gate.pass(queue, job, delay, this),
+    null => leave(queue, job.body, delay),
+  };
 
   /// Parks [body] for [queue] for [delay] when there is one, and publishes
   /// it otherwise.
   Future<void> leave(String queue, String body, Duration delay) =>
-      delay > Duration.zero
-      ? delayed.park(queue, body, delay)
-      : broker.publish(queue, body);
+      delay > Duration.zero ? delayed.park(queue, body, delay) : broker.publish(queue, body);
 }

@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../../types/scope/system.dart';
+import 'sql_identifier.dart';
 
 /// A SQL text and its parameters, built piece by piece.
 ///
@@ -122,8 +122,7 @@ final class SqlStatement {
   static bool _holdsNul(Object? value) => switch (value) {
     final String text => text.contains('\u0000'),
     final Iterable<Object?> items => items.any(_holdsNul),
-    final Map<Object?, Object?> map =>
-      map.keys.any(_holdsNul) || map.values.any(_holdsNul),
+    final Map<Object?, Object?> map => map.keys.any(_holdsNul) || map.values.any(_holdsNul),
     _ => false,
   };
 }

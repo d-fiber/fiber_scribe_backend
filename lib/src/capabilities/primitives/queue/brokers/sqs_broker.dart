@@ -28,12 +28,13 @@
 // in legal action.
 
 import 'package:engine/services.dart' show QueueBrokerHandle;
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_url.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/aws/aws_api.dart';
+import '../../../../clients/cloud/aws/aws_credential_chain.dart';
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../types/values/clock.dart';
+import '../addressing/queue_url.dart';
+import 'broker.dart';
 
 /// A broker on Amazon SQS, for AWS.
 ///
@@ -95,12 +96,10 @@ final class SqsBroker implements Broker {
   /// Throws a [StateError] for a queue that does not exist and may not be
   /// created, saying how to create it.
   @override
-  Future<void> declare(String queue) =>
-      cloudCall(() => _broker.declare(queue, now: Clock.now()));
+  Future<void> declare(String queue) => cloudCall(() => _broker.declare(queue, now: Clock.now()));
 
   @override
-  Future<void> publish(String queue, String body) =>
-      cloudCall(() => _broker.publish(queue, body, now: Clock.now()));
+  Future<void> publish(String queue, String body) => cloudCall(() => _broker.publish(queue, body, now: Clock.now()));
 
   /// At most [max] messages of [queue], 1 to 10, waiting up to [wait], at
   /// most 20 seconds, on connections of their own.
@@ -143,13 +142,11 @@ final class SqsBroker implements Broker {
 
   @override
   Future<void> acknowledge(String queue, ReceivedMessage message) => cloudCall(
-    () =>
-        _broker.acknowledge(queue, message.receipt as String, now: Clock.now()),
+    () => _broker.acknowledge(queue, message.receipt as String, now: Clock.now()),
   );
 
   @override
-  Future<int?> waiting(String queue) =>
-      cloudCall(() => _broker.waiting(queue, now: Clock.now()));
+  Future<int?> waiting(String queue) => cloudCall(() => _broker.waiting(queue, now: Clock.now()));
 
   @override
   Future<void> close() async {

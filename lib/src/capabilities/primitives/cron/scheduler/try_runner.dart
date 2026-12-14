@@ -29,19 +29,19 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_run.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/running_lease.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/scheduled_cron.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/slots.dart';
-import 'package:scribe/src/capabilities/shared/in_flight.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/scope/system.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/scope/system.dart';
+import '../../../../types/values/clock.dart';
+import '../../../shared/in_flight.dart';
+import '../cron_event.dart';
+import '../report/cron_news.dart';
+import '../report/cron_observer.dart';
+import '../run/cron_run.dart';
+import '../run/cron_try.dart';
+import '../run/outcome.dart';
+import 'running_lease.dart';
+import 'scheduled_cron.dart';
+import 'slots.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');
@@ -228,8 +228,7 @@ final class TryRunner {
   Future<Outcome> _work(CronTry attempt, CronRun run, DateTime startedAt) =>
       Future.sync(() => attempt.cron.work(run)).then<Outcome>(
         (_) => Succeeded(startedAt, Clock.now()),
-        onError: (Object error, StackTrace stackTrace) =>
-            Failed(startedAt, Clock.now(), error, stackTrace),
+        onError: (Object error, StackTrace stackTrace) => Failed(startedAt, Clock.now(), error, stackTrace),
       );
 
   /// Keeps the slot and [lease] of [attempt] taken until [ended] completes,

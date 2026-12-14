@@ -29,7 +29,7 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../types/values/clock.dart';
 
 /// The computations of this process that callers asking for the same key at
 /// once share.

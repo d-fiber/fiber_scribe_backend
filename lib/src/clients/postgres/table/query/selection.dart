@@ -115,8 +115,7 @@ final class Selection<W extends Where<W>> {
   }
 
   /// How many rows there are, in the group or in the query.
-  int count() =>
-      _aggregate(const _Aggregate.count(), (value) => value! as int, 0);
+  int count() => _aggregate(const _Aggregate.count(), (value) => value! as int, 0);
 
   /// How many distinct values that are not null the column [column] names
   /// holds.
@@ -146,12 +145,11 @@ final class Selection<W extends Where<W>> {
   ///
   /// Read as text and parsed as a [Decimal], so a sum of prices loses no
   /// cent to a floating point.
-  Decimal sumDecimal(OrderedField<W, Decimal?> Function(W o) column) =>
-      _aggregate(
-        _Aggregate.sum(column(_columns()).name).asText(),
-        (value) => Decimal.parse(value! as String),
-        Decimal.zero,
-      );
+  Decimal sumDecimal(OrderedField<W, Decimal?> Function(W o) column) => _aggregate(
+    _Aggregate.sum(column(_columns()).name).asText(),
+    (value) => Decimal.parse(value! as String),
+    Decimal.zero,
+  );
 
   /// The mean of the column [column] names, or null when no row has a
   /// value.
@@ -168,13 +166,11 @@ final class Selection<W extends Where<W>> {
 
   /// The least value of the column [column] names, or null when no row has
   /// one.
-  V? min<V>(OrderedField<W, V?> Function(W o) column) =>
-      _extreme('min', column(_columns()));
+  V? min<V>(OrderedField<W, V?> Function(W o) column) => _extreme('min', column(_columns()));
 
   /// The greatest value of the column [column] names, or null when no row
   /// has one.
-  V? max<V>(OrderedField<W, V?> Function(W o) column) =>
-      _extreme('max', column(_columns()));
+  V? max<V>(OrderedField<W, V?> Function(W o) column) => _extreme('max', column(_columns()));
 
   /// The aggregate [function], `min` or `max`, of [field], read back as
   /// JSON and decoded by the column so that it has the type of the field.
@@ -222,12 +218,10 @@ final class _Aggregate {
   const _Aggregate.count() : this('count(*)', 'count');
 
   /// How many distinct values that are not null the column [column] holds.
-  _Aggregate.countDistinct(String column)
-    : this('count(DISTINCT ${_qualified(column)})', 'distinct $column');
+  _Aggregate.countDistinct(String column) : this('count(DISTINCT ${_qualified(column)})', 'distinct $column');
 
   /// The sum of the column [column], zero over no row rather than null.
-  _Aggregate.sum(String column)
-    : this('COALESCE(sum(${_qualified(column)}), 0)', 'sum of $column');
+  _Aggregate.sum(String column) : this('COALESCE(sum(${_qualified(column)}), 0)', 'sum of $column');
 
   /// The SQL of the aggregate, such as `count(*)`, read after `SELECT`.
   final String expression;
@@ -243,8 +237,7 @@ final class _Aggregate {
 
 /// The column [column] of the query's table, quoted and prefixed with its
 /// alias, as an aggregate or a group key writes it.
-String _qualified(String column) =>
-    '${TableSession.alias}.${SqlIdentifier.quote(column)}';
+String _qualified(String column) => '${TableSession.alias}.${SqlIdentifier.quote(column)}';
 
 /// The number Postgres wrote as [text], an [int] when [V] is `int` and a
 /// [double] otherwise.
@@ -258,5 +251,4 @@ String _qualified(String column) =>
 /// ```
 ///
 /// Throws a [FormatException] for an `int` past its range.
-V _parseNumber<V extends num>(String text) =>
-    (<V>[] is List<int> ? int.parse(text) : double.parse(text)) as V;
+V _parseNumber<V extends num>(String text) => (<V>[] is List<int> ? int.parse(text) : double.parse(text)) as V;

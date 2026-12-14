@@ -57,12 +57,10 @@ final class FailingMailer implements Mailer {
 /// down.
 final class BrokenCacheStore implements CacheStore {
   @override
-  Future<String?> get(String key) async =>
-      throw const FormatException('store down');
+  Future<String?> get(String key) async => throw const FormatException('store down');
 
   @override
-  Future<void> set(String key, String value, Duration ttl) async =>
-      throw const FormatException('store down');
+  Future<void> set(String key, String value, Duration ttl) async => throw const FormatException('store down');
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

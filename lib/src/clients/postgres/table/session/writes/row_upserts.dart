@@ -61,8 +61,7 @@ base mixin _RowUpserts<
   /// The conflict target carries `WHERE column IS NOT NULL`, so that a
   /// unique index limited to the values that are not null serves as well.
   @internal
-  Future<WriteResult<T>> upsertOn(String column, D value) =>
-      _upsertOn([column], value);
+  Future<WriteResult<T>> upsertOn(String column, D value) => _upsertOn([column], value);
 
   /// Writes [values], replacing the rows with the same key, all or none,
   /// and answers the rows as stored.
@@ -104,8 +103,7 @@ base mixin _RowUpserts<
       return;
     }
     final assignments = [
-      for (final column in replaced)
-        '${SqlIdentifier.quote(column)} = EXCLUDED.${SqlIdentifier.quote(column)}',
+      for (final column in replaced) '${SqlIdentifier.quote(column)} = EXCLUDED.${SqlIdentifier.quote(column)}',
       ..._changeStamps(),
     ];
     statement.write(' DO UPDATE SET ${assignments.join(', ')}');
@@ -161,9 +159,7 @@ base mixin _RowUpserts<
   /// the key, nor the owner, nor the group of a shared table, which name
   /// whose row it is and stay as stored.
   bool _replaces(String column) =>
-      !table.keys.contains(column) &&
-      column != table.owner &&
-      column != table.schema.members?.column;
+      !table.keys.contains(column) && column != table.owner && column != table.schema.members?.column;
 
   /// Writes ` WHERE` and the rows the caller may write, after the
   /// replacing branch of an upsert, when the session does not reach every

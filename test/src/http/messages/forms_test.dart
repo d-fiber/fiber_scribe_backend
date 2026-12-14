@@ -76,10 +76,7 @@ void main() {
     test('streams an uploaded file with openRead', () async {
       final form = await _multipart(_fieldAndFile).formData();
 
-      final bytes = await form.files['photo']!
-          .openRead()
-          .expand((b) => b)
-          .toList();
+      final bytes = await form.files['photo']!.openRead().expand((b) => b).toList();
 
       expect(utf8.decode(bytes), 'PNG');
     });

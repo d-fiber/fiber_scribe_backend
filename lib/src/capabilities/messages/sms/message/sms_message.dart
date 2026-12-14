@@ -28,11 +28,12 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
-import 'package:scribe/src/capabilities/messages/sms/sms_capability.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../../types/errors/programming_error.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../../types/values/identifier.dart';
+import '../address/phone_number.dart';
+import '../sms_capability.dart';
 
 /// One SMS to send: a number, a text, and the template that wrote it.
 ///
@@ -76,8 +77,7 @@ final class SmsMessage implements JsonModel {
   /// Throws a [BindingError] before `SmsCapability.open`, an
   /// `UnknownSealKey` for a JSON sealed under a key the seal does not hold,
   /// and a [FormatException] for one that does not open otherwise.
-  factory SmsMessage.fromJson(Map<String, Object?> json) =>
-      SmsMessage._read(SmsCapability.seal.openJson(json, _queue));
+  factory SmsMessage.fromJson(Map<String, Object?> json) => SmsMessage._read(SmsCapability.seal.openJson(json, _queue));
 
   /// The message [json] holds in clear.
   factory SmsMessage._read(Map<String, Object?> json) => SmsMessage(

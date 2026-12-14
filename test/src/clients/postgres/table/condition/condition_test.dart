@@ -42,8 +42,7 @@ void _expectSql(
   final where = filter(EverythingWhere());
   final conditions = where.conditions;
   final statement = SqlStatement();
-  (conditions.length == 1 ? conditions.single : Conjunction(conditions))
-      .writeTo(statement);
+  (conditions.length == 1 ? conditions.single : Conjunction(conditions)).writeTo(statement);
   expect(statement.text, text);
   expect(statement.parameters, parameters);
 }

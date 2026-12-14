@@ -42,8 +42,7 @@ void main() {
   group('CapabilityOpening', () {
     test('puts the queues of the capabilities before those of the project', () {
       // Arrange
-      final project = QueueClientBuilder<Never>('opening-project')
-        ..handle((message) async {});
+      final project = QueueClientBuilder<Never>('opening-project')..handle((message) async {});
       final opening = CapabilityOpening(
         Environment(const {}),
         isolates: 1,

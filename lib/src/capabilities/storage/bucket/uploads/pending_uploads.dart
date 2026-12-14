@@ -42,14 +42,15 @@ import 'package:engine/kit.dart'
         uploadChunkBytes,
         uploadSessionOf,
         uploadStartRefusal;
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/errors/refusal.dart';
+import '../../../../types/values/clock.dart';
+import '../bucket_capability.dart';
+import '../index/gen/database.dart';
+import '../object_store.dart';
+import '../visibility.dart';
 
 /// The journal of the uploads sent in parts.
 const Logger _log = Logger('bucket:uploads');
@@ -122,8 +123,7 @@ final class PendingUploads {
   /// Throws a [Refusal] when the kit refuses them: `invalid` for an empty
   /// file or a name that is not one file, `tooLarge` past [maxFileBytes].
   void checkStart(String name, int size, {required int maxFileBytes}) {
-    if (uploadStartRefusal(name, size, maxFileBytes: maxFileBytes)
-        case final refusal?) {
+    if (uploadStartRefusal(name, size, maxFileBytes: maxFileBytes) case final refusal?) {
       throw _refusalOf(refusal);
     }
   }
@@ -143,9 +143,7 @@ final class PendingUploads {
     required String? data,
   }) async {
     await _sweep();
-    final token = base64Url
-        .encode([for (var i = 0; i < 32; i++) _random.nextInt(256)])
-        .replaceAll('=', '');
+    final token = base64Url.encode([for (var i = 0; i < 32; i++) _random.nextInt(256)]).replaceAll('=', '');
     final session = uploadSessionOf(token)!;
     final handle = await _store.openResumable(session.stagingKey);
     final expiresAt = Clock.now().add(lifetime);
@@ -179,13 +177,8 @@ final class PendingUploads {
     required String? account,
   }) async {
     final session = uploadSessionOf(token);
-    final upload = session == null
-        ? null
-        : await pendingUploadTable.find(PendingUploadId(session.id));
-    if (upload == null ||
-        upload.path != path ||
-        upload.account != account ||
-        !upload.expiresAt.isAfter(Clock.now())) {
+    final upload = session == null ? null : await pendingUploadTable.find(PendingUploadId(session.id));
+    if (upload == null || upload.path != path || upload.account != account || !upload.expiresAt.isAfter(Clock.now())) {
       throw const Refusal.missing(
         'No upload under way has this token; start the upload again.',
       );
@@ -293,14 +286,9 @@ final class PendingUploads {
   /// left to the store, which drops them on its own after a week.
   Future<void> _sweep() async {
     final now = Clock.now();
-    final expired = await pendingUploadTable
-        .where((o) => o.expiresAt.lt(now))
-        .limit(_sweptPerStart)
-        .get();
+    final expired = await pendingUploadTable.where((o) => o.expiresAt.lt(now)).limit(_sweptPerStart).get();
     for (final upload in expired) {
-      final claimed = await pendingUploadTable
-          .where((o) => o.id.eq(upload.id)..expiresAt.lt(now))
-          .delete();
+      final claimed = await pendingUploadTable.where((o) => o.id.eq(upload.id)..expiresAt.lt(now)).delete();
       if (claimed case Written(value: 1)) {
         final key = _stagingKeyOf(upload);
         try {
@@ -317,12 +305,10 @@ final class PendingUploads {
   }
 
   /// Removes the row [id].
-  Future<void> _forget(PendingUploadId id) =>
-      pendingUploadTable.where((o) => o.id.eq(id)).delete();
+  Future<void> _forget(PendingUploadId id) => pendingUploadTable.where((o) => o.id.eq(id)).delete();
 
   /// The key the parts of [upload] go to.
-  static String _stagingKeyOf(PendingUpload upload) =>
-      '$stagingPrefix${upload.id}';
+  static String _stagingKeyOf(PendingUpload upload) => '$stagingPrefix${upload.id}';
 
   /// The refusal of scribe [refusal] stands for.
   static Refusal _refusalOf(UploadRefusal refusal) => switch (refusal.kind) {

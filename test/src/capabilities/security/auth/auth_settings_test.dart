@@ -125,8 +125,7 @@ void main() {
         'SESSION_SECRET': _session,
         'TOKEN_SECRET': _token,
         'PASSKEY_RP_ID': 'example.com',
-        'PASSKEY_ORIGINS':
-            'https://app.example.com,https://example.com,android:apk-key-hash:abc',
+        'PASSKEY_ORIGINS': 'https://app.example.com,https://example.com,android:apk-key-hash:abc',
       }),
     );
     expect(own.passkeyRpId, 'example.com');
@@ -244,8 +243,7 @@ void main() {
       Environment({
         'SESSION_SECRET': _session,
         'TOKEN_SECRET': _token,
-        'OPENID_AZURE_AD_ISSUER':
-            'https://login.microsoftonline.com/tenant-1/v2.0',
+        'OPENID_AZURE_AD_ISSUER': 'https://login.microsoftonline.com/tenant-1/v2.0',
         'OPENID_AZURE_AD_CLIENT_IDS': 'back-office, ',
       }),
     );

@@ -89,8 +89,7 @@ final class _Headers extends UnmodifiableMapView<String, List<String>> {
 
 /// [values] joined as one header value: by commas, the form HTTP gives a
 /// repeated header.
-String _joinedValues(List<String> values) =>
-    values.length == 1 ? values.single : values.join(',');
+String _joinedValues(List<String> values) => values.length == 1 ? values.single : values.join(',');
 
 /// The headers a constructor of a message was given, each value a [String]
 /// or a list of them, as lists, or null when there are none.
@@ -100,8 +99,7 @@ Map<String, List<String>>? _expandedHeaders(Map<String, Object>? headers) {
   if (headers is Map<String, List<String>>) return headers;
   if (headers == null || headers.isEmpty) return null;
   return {
-    for (final MapEntry(key: name, :value) in headers.entries)
-      name: _headerValues(value),
+    for (final MapEntry(key: name, :value) in headers.entries) name: _headerValues(value),
   };
 }
 
@@ -163,9 +161,7 @@ _Headers _framed(Map<String, List<String>>? headers, _Body body) {
       return _Headers._zeroLength;
     }
   }
-  final framed = headers == null
-      ? CaseInsensitiveMap<List<String>>()
-      : CaseInsensitiveMap<List<String>>.from(headers);
+  final framed = headers == null ? CaseInsensitiveMap<List<String>>() : CaseInsensitiveMap<List<String>>.from(headers);
   if (!sameEncoding) {
     final charset = body.encoding!.name;
     final type = framed['content-type'];
@@ -178,8 +174,7 @@ _Headers _framed(Map<String, List<String>>? headers, _Body body) {
         ).change(parameters: {'charset': charset}).toString(),
     ];
   }
-  final explicitZero =
-      length == 0 && _findHeader(headers, 'content-length') != null;
+  final explicitZero = length == 0 && _findHeader(headers, 'content-length') != null;
   if (length != null && !explicitZero) {
     final coding = framed['transfer-encoding'];
     if (coding == null || _joinedValues(coding).toLowerCase() == 'identity') {

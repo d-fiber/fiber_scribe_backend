@@ -28,9 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/verification/provider_key_set.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../../../process/config/environment.dart';
+import '../../../../../types/errors/programming_error.dart';
+import 'verification/provider_key_set.dart';
 
 /// An OpenID Connect provider as the project knows it: who issues its
 /// tokens, and who the project is there.
@@ -76,19 +77,13 @@ final class OpenIdSettings {
     final issuer = environment.get<String?>('${prefix}_ISSUER')?.trim();
     if (issuer == null || issuer.isEmpty) return null;
     final uri = Uri.tryParse(issuer);
-    if (uri == null ||
-        uri.host.isEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        !ProviderKeySet.isSecureAddress(uri)) {
+    if (uri == null || uri.host.isEmpty || uri.hasQuery || uri.hasFragment || !ProviderKeySet.isSecureAddress(uri)) {
       throw ConfigurationError.invalid(
         '${prefix}_ISSUER',
         'the https address of the issuer, without query or fragment',
       );
     }
-    final clientIds = environment
-        .get<List<String>>('${prefix}_CLIENT_IDS', fallback: const [])
-        .toSet();
+    final clientIds = environment.get<List<String>>('${prefix}_CLIENT_IDS', fallback: const []).toSet();
     if (clientIds.isEmpty) {
       throw ConfigurationError.missing('${prefix}_CLIENT_IDS');
     }

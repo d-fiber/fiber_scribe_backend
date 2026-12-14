@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_status.dart';
+import 'cron_status.dart';
 
 /// How a try of a cron ended, with when it started and ended.
 ///

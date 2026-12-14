@@ -49,9 +49,7 @@ void main() {
     );
     expect(
       twilio,
-      isA<TwilioSender>()
-          .having((s) => s.account, 'account', 'AC1')
-          .having((s) => s.from, 'from', '+15005550006'),
+      isA<TwilioSender>().having((s) => s.account, 'account', 'AC1').having((s) => s.from, 'from', '+15005550006'),
     );
     expect(
       SmsUrl.sender('sns://eu-west-3?sender_id=Scribe'),
@@ -105,8 +103,7 @@ void main() {
       isA<BrevoSender>(),
     );
     expect(
-      () =>
-          SmsUrl.sender('brevo://k@?sender=Scribe&endpoint=http://example.com'),
+      () => SmsUrl.sender('brevo://k@?sender=Scribe&endpoint=http://example.com'),
       throwsA(_naming('SMS_URL')),
     );
   });

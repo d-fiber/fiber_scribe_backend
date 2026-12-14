@@ -55,8 +55,7 @@ void main() {
     });
 
     test('answers HEAD for a GET route with the headers and no body', () async {
-      final router = Router()
-        ..get('/hello', (RequestContext context) => Response(body: 'hello'));
+      final router = Router()..get('/hello', (RequestContext context) => Response(body: 'hello'));
 
       final reply = await send(router.call, 'HEAD', '/hello');
 
@@ -94,13 +93,11 @@ void main() {
       final router = Router()
         ..get(
           '/<a>/<b>/<c>',
-          (RequestContext context, String a, String b, String c) =>
-              Response(body: '$a$b$c'),
+          (RequestContext context, String a, String b, String c) => Response(body: '$a$b$c'),
         )
         ..get(
           '/<a>/<b>/<c>/<d>',
-          (RequestContext context, String a, String b, String c, String d) =>
-              Response(body: '$a$b$c$d'),
+          (RequestContext context, String a, String b, String c, String d) => Response(body: '$a$b$c$d'),
         );
 
       expect((await send(router.call, 'GET', '/x/y/z')).body, 'xyz');
@@ -208,8 +205,7 @@ void main() {
     });
 
     test('answers 405 for a method scribe does not route', () async {
-      final router = Router()
-        ..all('/any', (RequestContext context) => Response());
+      final router = Router()..all('/any', (RequestContext context) => Response());
 
       final reply = await send(router.call, 'TRACE', '/any');
 
@@ -233,8 +229,7 @@ void main() {
 
     test('refuses a verb outside HttpMethod, which no request could reach', () {
       expect(
-        () =>
-            Router().add('TRACE', '/', (RequestContext context) => Response()),
+        () => Router().add('TRACE', '/', (RequestContext context) => Response()),
         throwsArgumentError,
       );
       expect(
@@ -260,8 +255,7 @@ void main() {
         throwsArgumentError,
       );
       expect(
-        () =>
-            Router().get('/<id|(?:a)>', (RequestContext context) => Response()),
+        () => Router().get('/<id|(?:a)>', (RequestContext context) => Response()),
         returnsNormally,
       );
     });
@@ -329,8 +323,7 @@ void main() {
     test(
       'goes on when a middleware copied the response of the mounted router',
       () async {
-        final users = Router()
-          ..get('/', (RequestContext context) => Response(body: 'users'));
+        final users = Router()..get('/', (RequestContext context) => Response(body: 'users'));
         final posts = Router()
           ..get('/<post>', (RequestContext context, String post) {
             return Response(body: 'post $post');
@@ -351,8 +344,7 @@ void main() {
     test(
       'stops when a middleware answered with a response of its own',
       () async {
-        final guarded = Router()
-          ..get('/', (RequestContext context) => Response(body: 'inside'));
+        final guarded = Router()..get('/', (RequestContext context) => Response(body: 'inside'));
         final other = Router()
           ..get(
             '/<x>',
@@ -426,10 +418,8 @@ void main() {
     test(
       'lets the enclosing router go on when the mounted one finds nothing',
       () async {
-        final root = Router()
-          ..get('/', (RequestContext context) => Response(body: 'root'));
-        final items = Router()
-          ..get('/', (RequestContext context) => Response(body: 'items'));
+        final root = Router()..get('/', (RequestContext context) => Response(body: 'root'));
+        final items = Router()..get('/', (RequestContext context) => Response(body: 'items'));
         final app = Router()
           ..mount('/', root.call)
           ..mount('/items', items.call);

@@ -27,17 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/second_factor.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/passkey_sign_in.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/password_sign_in.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/provider_sign_in.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/code_sign_in.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../contact/contact.dart';
+import '../credential/mfa/second_factor.dart';
+import '../credential/passkey/passkey_sign_in.dart';
+import '../credential/password/password_sign_in.dart';
+import '../credential/provider/identity_provider.dart';
+import '../credential/provider/provider_sign_in.dart';
+import '../device/device_proof.dart';
+import 'code_sign_in.dart';
+import 'sign_in_result.dart';
 
 /// The ways into an account of one role.
 ///
@@ -183,8 +183,7 @@ final class SignIn {
   /// ```dart
   /// final options = await Auth.user.signIn.passkeyOptions(device: device) as PasskeyChallenge;
   /// ```
-  Future<SignInResult> passkeyOptions({required DeviceProof device}) =>
-      passkeyOptionsOf(role, device);
+  Future<SignInResult> passkeyOptions({required DeviceProof device}) => passkeyOptionsOf(role, device);
 
   /// Signs in with the passkey [credential], the JSON of
   /// `PublicKeyCredential.toJSON()` that answers [passkeyOptions], from the
@@ -221,8 +220,7 @@ final class SignIn {
   /// // hand issued.nonce to Google's sign-in, then:
   /// await Auth.user.signIn.google(idToken, nonce: issued.nonce, device: device);
   /// ```
-  Future<SignInResult> nonce({required DeviceProof device}) =>
-      providerNonceOf(role, device);
+  Future<SignInResult> nonce({required DeviceProof device}) => providerNonceOf(role, device);
 
   /// Signs in with the identity token Google gave the client for [nonce],
   /// creating the account with [fields] when the person is new.

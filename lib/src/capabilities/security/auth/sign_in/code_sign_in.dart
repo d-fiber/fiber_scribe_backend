@@ -29,23 +29,23 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/security/auth/account/admission.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_claim.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_creation.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/session/session_opening.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_up/sign_up.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../http/rate_limit/rate_decision.dart';
+import '../../../../types/values/clock.dart';
+import '../../../../types/values/identifier.dart';
+import '../account/admission.dart';
+import '../account/lifecycle/account_claim.dart';
+import '../account/lifecycle/account_creation.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../contact/contact.dart';
+import '../device/device_proof.dart';
+import '../limits/auth_limits.dart';
+import '../session/session_opening.dart';
+import '../sign_up/sign_up.dart';
+import '../tables/gen/database.dart';
+import '../token/token_purpose.dart';
+import 'sign_in_result.dart';
 
 /// Sends the code that signs [raw], an address of [contact], in to
 /// [role] from [device], or creates the account with [fields] when no
@@ -83,9 +83,7 @@ Future<SignInResult> sendCode(
   }
   final runtime = AuthCapability.runtime;
   final account = await contact.holder(role.name, address);
-  final purpose = account == null
-      ? contact.signUpPurpose
-      : contact.signInPurpose;
+  final purpose = account == null ? contact.signUpPurpose : contact.signInPurpose;
   final (challenge, code) = await runtime.tokens.code(
     role: role.name,
     purpose: purpose,
@@ -144,9 +142,7 @@ Future<SignInResult> confirmCode(
   }
   final accountId = token.accountId;
   final account = accountId == null ? null : await accountTable.find(accountId);
-  if (account == null ||
-      account.role != role.name ||
-      contact.addressOf(account) != token.target) {
+  if (account == null || account.role != role.name || contact.addressOf(account) != token.target) {
     return const SignInRefused(SignInRefusal.invalidCredentials);
   }
   if (token.purpose == TokenPurpose.signIn) {

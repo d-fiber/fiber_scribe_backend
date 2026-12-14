@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:engine/services.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/protection/audit/audit_entry.dart';
+import '../../database/database.dart';
+import 'audit_entry.dart';
 
 /// The last [limit] changes of the row of [table] whose key is [key],
 /// newest first.

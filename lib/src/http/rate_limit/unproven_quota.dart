@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/http/rate_limit/rate_bucket.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
+import 'rate_bucket.dart';
+import 'rate_decision.dart';
+import 'rate_limit.dart';
+import 'rate_limiter.dart';
 
 /// The quota of failed proofs of one address, which every check of a proof
 /// reads before it and charges when it fails.
@@ -114,8 +114,7 @@ abstract final class UnprovenQuota {
   }
 
   /// Gives back the proof of [ip] that [reserve] counted, once it held.
-  static Future<void> release(String? ip) =>
-      RateLimiter.refundPort(limit, RateBucket.address(ip));
+  static Future<void> release(String? ip) => RateLimiter.refundPort(limit, RateBucket.address(ip));
 
   /// Charges one failed proof to [ip], against [limit].
   ///

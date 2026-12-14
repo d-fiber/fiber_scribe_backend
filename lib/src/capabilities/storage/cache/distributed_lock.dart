@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../types/values/identifier.dart';
+import 'cache_store.dart';
 
 /// A lock shared by every instance of the server, on the cache store.
 ///
@@ -79,8 +79,7 @@ final class DistributedLock {
   ///   await lock.releaseAfter(('report/2026-10', text, const Duration(hours: 1)));
   /// }
   /// ```
-  Future<bool> releaseAfter(CacheWrite write) =>
-      CacheStore.current.releaseAfter(write, key, _token);
+  Future<bool> releaseAfter(CacheWrite write) => CacheStore.current.releaseAfter(write, key, _token);
 
   /// Holds the lock for [hold] from now, and answers whether this holder
   /// still had it.

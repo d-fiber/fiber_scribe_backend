@@ -47,8 +47,7 @@ final class _BrokenBroker implements Broker {
       throw StateError('the broker client is closed');
 
   @override
-  Future<void> publish(String queue, String body) async =>
-      throw StateError('the broker client is closed');
+  Future<void> publish(String queue, String body) async => throw StateError('the broker client is closed');
 
   @override
   Future<void> declare(String queue) async {}
@@ -106,9 +105,7 @@ void main() {
       await actions.release(_message);
       final failures = [
         for (final entry in log.entries)
-          if (entry['severity'] == 'ERROR' &&
-              '${entry['error']}'.contains('closed'))
-            entry['message'],
+          if (entry['severity'] == 'ERROR' && '${entry['error']}'.contains('closed')) entry['message'],
       ];
       expect(failures, hasLength(3), reason: '$failures');
     },

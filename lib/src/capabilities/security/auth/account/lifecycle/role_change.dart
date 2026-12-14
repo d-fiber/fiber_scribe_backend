@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/capabilities/storage/database/database_capability.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../../../storage/database/database_capability.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
+import '../change/account_change.dart';
 
 /// The journal of `auth`, which keeps the trace of a move to another role.
 const Logger _log = Logger('auth');
@@ -68,9 +68,7 @@ Future<AccountChange> moveToRole(AccountId accountId, AuthClient role) async {
   final from = account.role;
   try {
     await DatabaseCapability.transaction(() async {
-      final moved = await accountTable
-          .where((o) => o.id.eq(accountId)..role.eq(from))
-          .update((o) => o.role(role.name));
+      final moved = await accountTable.where((o) => o.id.eq(accountId)..role.eq(from)).update((o) => o.role(role.name));
       if (moved case Rejected()) throw const _RoleTaken();
       if (moved case Written(value: 0)) throw const _RoleMoved();
       final credentials = await credentialTable

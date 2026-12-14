@@ -115,8 +115,7 @@ void main() {
   late PostgresRelay relay;
   late SecurityContext certificate;
 
-  String pem(String name) =>
-      File('${directory.path}/$name.pem').readAsStringSync();
+  String pem(String name) => File('${directory.path}/$name.pem').readAsStringSync();
 
   Future<String> databaseThrough(
     String host, {

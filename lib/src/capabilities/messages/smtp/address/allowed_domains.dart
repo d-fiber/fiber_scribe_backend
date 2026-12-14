@@ -29,8 +29,9 @@
 
 import 'package:engine/kit.dart' as kit;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../../types/errors/programming_error.dart';
+import 'mail_address.dart';
 
 /// The domains a staging server may send emails to, every other recipient
 /// being held back.
@@ -106,6 +107,5 @@ final class AllowedDomains {
   /// AllowedDomains(const ['fiber.dev']).allows(MailAddress('ada@team.fiber.dev')); // true
   /// AllowedDomains(const ['fiber.dev']).allows(MailAddress('ada@notfiber.dev'));   // false
   /// ```
-  bool allows(MailAddress address) =>
-      kit.isAllowedMailDomain(address.domain, domains.toList());
+  bool allows(MailAddress address) => kit.isAllowedMailDomain(address.domain, domains.toList());
 }

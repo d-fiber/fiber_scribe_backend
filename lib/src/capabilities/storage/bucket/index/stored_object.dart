@@ -28,10 +28,11 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/clients/postgres/codec/json_codec.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../../clients/postgres/codec/json_codec.dart';
+import '../../../../types/models/json_model.dart';
+import '../visibility.dart';
+import 'gen/database.dart';
 
 /// The key of a [StoredObject] in its bucket, such as `users/42/avatar`.
 extension type const ObjectKey(String value) implements String {}

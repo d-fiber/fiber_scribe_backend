@@ -79,8 +79,7 @@ base class Field<W extends Where<W>, V> extends _Column<W> {
 
   /// The rows whose value equals the value of the column [other] of the
   /// same row; a null on either side matches nothing.
-  W eqColumn(Field<W, V> other) =>
-      _where._add(ColumnComparison(name, ComparisonOperator.equal, other.name));
+  W eqColumn(Field<W, V> other) => _where._add(ColumnComparison(name, ComparisonOperator.equal, other.name));
 
   /// The rows whose value differs from the value of the column [other] of
   /// the same row; a null on either side matches nothing.
@@ -90,35 +89,28 @@ base class Field<W extends Where<W>, V> extends _Column<W> {
 
   /// The rows whose value equals [value], or is null when [value] is null.
   W eq(V value) => _where._add(
-    value == null
-        ? NullCheck(name, isNull: true)
-        : Comparison(name, ComparisonOperator.equal, _sql(value)),
+    value == null ? NullCheck(name, isNull: true) : Comparison(name, ComparisonOperator.equal, _sql(value)),
   );
 
   /// The rows whose value differs from [value], or is not null when [value]
   /// is null.
   W neq(V value) => _where._add(
-    value == null
-        ? NullCheck(name, isNull: false)
-        : Comparison(name, ComparisonOperator.notEqual, _sql(value)),
+    value == null ? NullCheck(name, isNull: false) : Comparison(name, ComparisonOperator.notEqual, _sql(value)),
   );
 
   /// The rows whose value is one of [values].
   ///
   /// An empty list matches nothing. More than [maxInValues] values throw an
   /// [ArgumentError]: a list that long belongs in a table, not in a query.
-  W isIn(Iterable<V> values) =>
-      _isOneOf([for (final value in values) _sql(value)]);
+  W isIn(Iterable<V> values) => _isOneOf([for (final value in values) _sql(value)]);
 
   /// [value] as the parameter a condition sends: null as is, anything else
   /// through the encoder of the column.
-  Object? _sql(V value) =>
-      value == null ? null : (_encode == null ? value : _encode(value));
+  Object? _sql(V value) => value == null ? null : (_encode == null ? value : _encode(value));
 }
 
 /// A typed column compared for equality, that accepts null.
-final class NullableField<W extends Where<W>, V> extends Field<W, V?>
-    with _NullChecks<W> {
+final class NullableField<W extends Where<W>, V> extends Field<W, V?> with _NullChecks<W> {
   /// The column [name] of [where] that accepts null, whose JSON [decode]
   /// reads and whose values that are not null [encode] writes.
   NullableField._(
@@ -157,12 +149,10 @@ final class NullableField<W extends Where<W>, V> extends Field<W, V?>
 base class OrderedField<W extends Where<W>, V> extends Field<W, V> {
   /// The column [name] of [where], whose JSON [decode] reads and whose
   /// values [encode] writes.
-  OrderedField._(super.where, super.name, super.decode, super.encode)
-    : super._();
+  OrderedField._(super.where, super.name, super.decode, super.encode) : super._();
 
   /// The rows whose value is above [value].
-  W gt(V value) =>
-      _where._add(Comparison(name, ComparisonOperator.greater, _sql(value)));
+  W gt(V value) => _where._add(Comparison(name, ComparisonOperator.greater, _sql(value)));
 
   /// The rows whose value is at least [value].
   W gte(V value) => _where._add(
@@ -170,8 +160,7 @@ base class OrderedField<W extends Where<W>, V> extends Field<W, V> {
   );
 
   /// The rows whose value is below [value].
-  W lt(V value) =>
-      _where._add(Comparison(name, ComparisonOperator.less, _sql(value)));
+  W lt(V value) => _where._add(Comparison(name, ComparisonOperator.less, _sql(value)));
 
   /// The rows whose value is at most [value].
   W lte(V value) => _where._add(
@@ -194,8 +183,7 @@ base class OrderedField<W extends Where<W>, V> extends Field<W, V> {
   );
 
   /// The rows whose value is below the value of the column [other].
-  W ltColumn(OrderedField<W, V> other) =>
-      _where._add(ColumnComparison(name, ComparisonOperator.less, other.name));
+  W ltColumn(OrderedField<W, V> other) => _where._add(ColumnComparison(name, ComparisonOperator.less, other.name));
 
   /// The rows whose value is at most the value of the column [other].
   W lteColumn(OrderedField<W, V> other) => _where._add(
@@ -204,9 +192,7 @@ base class OrderedField<W extends Where<W>, V> extends Field<W, V> {
 }
 
 /// A typed column that has an order and accepts null.
-base class NullableOrderedField<W extends Where<W>, V>
-    extends OrderedField<W, V?>
-    with _NullChecks<W> {
+base class NullableOrderedField<W extends Where<W>, V> extends OrderedField<W, V?> with _NullChecks<W> {
   /// The column [name] of [where] that accepts null, whose JSON [decode]
   /// reads and whose values that are not null [encode] writes.
   NullableOrderedField._(

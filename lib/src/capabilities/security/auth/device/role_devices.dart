@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../types/values/identifier.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../tables/gen/database.dart';
 
 /// The devices of the accounts of one role.
 ///
@@ -51,9 +51,8 @@ final class RoleDevices {
 
   /// The devices of [accountId], the most recently seen first; none when
   /// the account is not of this role.
-  Future<List<Device>> of(AccountId accountId) async => await _ofRole(accountId)
-      ? AuthCapability.runtime.devices.of(accountId)
-      : const [];
+  Future<List<Device>> of(AccountId accountId) async =>
+      await _ofRole(accountId) ? AuthCapability.runtime.devices.of(accountId) : const [];
 
   /// Removes the device [deviceId] of [accountId] and closes the sessions
   /// of [accountId] opened on it, and answers whether it existed.
@@ -75,6 +74,5 @@ final class RoleDevices {
   /// An [accountId] that is not an identifier scribe writes, such as a path
   /// segment a route passes as it came, names none, without a query.
   Future<bool> _ofRole(AccountId accountId) async =>
-      Identifier.isValid(accountId) &&
-      (await accountTable.find(accountId))?.role == role.name;
+      Identifier.isValid(accountId) && (await accountTable.find(accountId))?.role == role.name;
 }

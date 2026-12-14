@@ -64,14 +64,12 @@ final class _Hook extends Webhook<Map<String, Object?>> {
   );
 
   @override
-  Result<String> call(RequestContext<Map<String, Object?>> context) =>
-      const Ok('handled');
+  Result<String> call(RequestContext<Map<String, Object?>> context) => const Ok('handled');
 }
 
 final class _Standard extends Webhook<void> {
   @override
-  WebhookSignature get signature =>
-      const WebhookSignature.standard('BODY_STANDARD_SECRET');
+  WebhookSignature get signature => const WebhookSignature.standard('BODY_STANDARD_SECRET');
 
   @override
   Result<String> call(RequestContext<void> context) => const Ok('handled');
@@ -221,8 +219,7 @@ Future<int> _post(
   }
 }
 
-String _hmacOf(List<int> body) =>
-    Hmac(sha256, utf8.encode('hook-key')).convert(body).toString();
+String _hmacOf(List<int> body) => Hmac(sha256, utf8.encode('hook-key')).convert(body).toString();
 
 void main() {
   setUpAll(() async {

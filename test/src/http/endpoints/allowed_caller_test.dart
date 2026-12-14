@@ -41,12 +41,10 @@ final class _Who extends Get<void> {
   final AllowedCaller caller;
 
   @override
-  Future<bool> verify(RequestContext context) async =>
-      context.request.headers['x-signature'] == 'signed';
+  Future<bool> verify(RequestContext context) async => context.request.headers['x-signature'] == 'signed';
 
   @override
-  Result call(RequestContext<void> context) =>
-      Ok('${RequestScope.current?.caller.runtimeType}');
+  Result call(RequestContext<void> context) => Ok('${RequestScope.current?.caller.runtimeType}');
 }
 
 final class _Anyone extends Get<void> {

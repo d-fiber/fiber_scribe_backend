@@ -130,6 +130,5 @@ final class ConfigurationError extends ProgrammingError {
 
   /// The variable that holds the private key of [environment], such as
   /// `SCRIBE_PRIVATE_KEY_PRODUCTION`.
-  static String privateKeyVariable(String environment) =>
-      'SCRIBE_PRIVATE_KEY_${environment.toUpperCase()}';
+  static String privateKeyVariable(String environment) => 'SCRIBE_PRIVATE_KEY_${environment.toUpperCase()}';
 }

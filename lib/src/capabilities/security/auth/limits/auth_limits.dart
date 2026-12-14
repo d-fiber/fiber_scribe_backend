@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/http/rate_limit/rate_bucket.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
+import '../../../../http/rate_limit/rate_bucket.dart';
+import '../../../../http/rate_limit/rate_decision.dart';
+import '../../../../http/rate_limit/rate_limit.dart';
+import '../../../../http/rate_limit/rate_limiter.dart';
+import '../../../../types/scope/request_scope.dart';
+import '../crypto/digests.dart';
 
 /// The limits of the authentication flows, all closed when Valkey cannot
 /// measure them: without a measure, no password is tried.

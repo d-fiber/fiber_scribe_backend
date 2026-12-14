@@ -112,9 +112,7 @@ void main() {
   });
 
   test('writes and reads back every type as it was', () async {
-    final stored = switch (await everythingTable
-        .unscoped(_system)
-        .insert(_sample())) {
+    final stored = switch (await everythingTable.unscoped(_system).insert(_sample())) {
       Written(:final value) => value,
       Rejected(:final refusal) => throw refusal,
     };
@@ -222,9 +220,7 @@ void main() {
           'moved',
         ),
       );
-      final sorted = await table.all
-          .order((o) => o.createdAt, descending: true)
-          .get();
+      final sorted = await table.all.order((o) => o.createdAt, descending: true).get();
       expect(sorted, hasLength(1));
     },
   );
@@ -359,8 +355,7 @@ void main() {
       address: const Address(street: 'Main'),
       extra: const {'a': 1},
     );
-    final json =
-        jsonDecode(jsonEncode(receipt.toJson())) as Map<String, Object?>;
+    final json = jsonDecode(jsonEncode(receipt.toJson())) as Map<String, Object?>;
     expect(Receipt.fromJson(json).toJson(), receipt.toJson());
     expect(json['at'], '2026-10-01T08:00:00.000Z');
     expect(json['mood'], 'busy');

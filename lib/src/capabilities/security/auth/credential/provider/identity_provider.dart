@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_settings.dart';
+import '../../auth_settings.dart';
 
 /// A provider whose identity tokens can open a session: Google, Apple, or
 /// an OpenID Connect provider a role names, such as Microsoft, Keycloak,
@@ -184,9 +184,7 @@ final class OpenIdProvider extends IdentityProvider {
 
   @override
   Uri get discovery {
-    final base = issuer.endsWith('/')
-        ? issuer.substring(0, issuer.length - 1)
-        : issuer;
+    final base = issuer.endsWith('/') ? issuer.substring(0, issuer.length - 1) : issuer;
     return Uri.parse('$base/.well-known/openid-configuration');
   }
 

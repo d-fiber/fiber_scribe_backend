@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../types/values/clock.dart';
+import '../cache_store.dart';
 
 /// A [CacheStore] in memory, whose lifetimes follow [Clock], for tests.
 ///
@@ -56,8 +56,7 @@ final class MemoryCacheStore implements CacheStore {
   ];
 
   @override
-  Future<void> set(String key, String value, Duration ttl) async =>
-      _entries[key] = (value, Clock.now().add(ttl));
+  Future<void> set(String key, String value, Duration ttl) async => _entries[key] = (value, Clock.now().add(ttl));
 
   @override
   Future<void> setMany(List<CacheWrite> entries) async {

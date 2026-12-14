@@ -48,8 +48,7 @@ const _options = {
   'user': {'id': 'YWNjb3VudA'},
 };
 
-Map<String, Object?> _response(Map<String, Object?> credential) =>
-    credential['response']! as Map<String, Object?>;
+Map<String, Object?> _response(Map<String, Object?> credential) => credential['response']! as Map<String, Object?>;
 
 Uint8List _field(Map<String, Object?> credential, String name) =>
     decodeBase64Url(_response(credential)[name]! as String);

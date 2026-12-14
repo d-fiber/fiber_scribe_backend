@@ -30,9 +30,9 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../clients/postgres/database/database.dart';
+import '../../clients/postgres/sql/sql_identifier.dart';
+import '../../types/scope/system.dart';
 
 /// A real Postgres for tests, in a schema of its own, dropped afterwards.
 ///
@@ -62,8 +62,7 @@ abstract final class TestDatabase {
   /// The schema of the open test database.
   ///
   /// Throws a [StateError] before [open].
-  static String get schema =>
-      _schema ?? (throw StateError('TestDatabase.open was not called.'));
+  static String get schema => _schema ?? (throw StateError('TestDatabase.open was not called.'));
 
   /// Creates a fresh schema, opens [Postgres] on it, with a replica on the
   /// same database when [withReplica], for the reads that ask for one.
@@ -91,8 +90,7 @@ abstract final class TestDatabase {
       'CREATE SCHEMA ${SqlIdentifier.quote(schema)}',
     );
     await Postgres.close();
-    String inSchema(String address) =>
-        '$address${address.contains('?') ? '&' : '?'}schema=$schema';
+    String inSchema(String address) => '$address${address.contains('?') ? '&' : '?'}schema=$schema';
     final scoped = inSchema(url);
     await Postgres.open(
       scoped,

@@ -101,9 +101,7 @@ void main() {
         'status code is 500',
       );
       expect(
-        isOk
-            .describeMismatch('text', StringDescription(), {}, false)
-            .toString(),
+        isOk.describeMismatch('text', StringDescription(), {}, false).toString(),
         'is not a Result',
       );
     });
@@ -173,9 +171,7 @@ void main() {
     test('check the methods a route refuses', () async {
       await expectNotAllowedMethods(
         _route,
-        contextBuilder: (method) =>
-            TestRequestContext(path: '/', method: method)
-              ..provide<String>('hi'),
+        contextBuilder: (method) => TestRequestContext(path: '/', method: method)..provide<String>('hi'),
         allowedMethods: [HttpMethod.get],
       );
     });
@@ -184,9 +180,7 @@ void main() {
       await expectLater(
         expectNotAllowedMethods(
           _route,
-          contextBuilder: (method) =>
-              TestRequestContext(path: '/', method: method)
-                ..provide<String>('hi'),
+          contextBuilder: (method) => TestRequestContext(path: '/', method: method)..provide<String>('hi'),
           allowedMethods: [HttpMethod.post],
         ),
         throwsA(

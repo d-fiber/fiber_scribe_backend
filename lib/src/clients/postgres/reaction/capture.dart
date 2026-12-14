@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:engine/kit.dart' show CaptureSql, CapturedOperation;
-import 'package:scribe/src/clients/postgres/reaction/row_operation.dart';
-import 'package:scribe/src/clients/postgres/reaction/table_reactions.dart';
+import 'row_operation.dart';
+import 'table_reactions.dart';
 
 /// What Postgres runs for the reactions of one table: a function of its
 /// own, and the Postgres trigger that calls it on each row.
@@ -141,10 +141,9 @@ final class Capture {
   );
 
   /// The case of the kit for [operation].
-  static CapturedOperation _captured(RowOperation operation) =>
-      switch (operation) {
-        RowOperation.insert => CapturedOperation.insert,
-        RowOperation.update => CapturedOperation.update,
-        RowOperation.delete => CapturedOperation.delete,
-      };
+  static CapturedOperation _captured(RowOperation operation) => switch (operation) {
+    RowOperation.insert => CapturedOperation.insert,
+    RowOperation.update => CapturedOperation.update,
+    RowOperation.delete => CapturedOperation.delete,
+  };
 }

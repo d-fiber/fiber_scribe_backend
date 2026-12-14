@@ -36,9 +36,7 @@ import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
 import 'package:test/test.dart';
 import '../../support/clients.dart';
 
-String get _valkeyUrl =>
-    Platform.environment['VALKEY_TEST_URL'] ??
-    (throw StateError('VALKEY_TEST_URL is not set'));
+String get _valkeyUrl => Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set'));
 
 ValkeyUrl _onePool() => ValkeyUrl.parse(
   _valkeyUrl.contains('?') ? '$_valkeyUrl&pool=1' : '$_valkeyUrl?pool=1',
@@ -97,19 +95,16 @@ void main() {
         await admin.close();
       });
       final failures = <Object>[];
-      Future<Object?> recording(List<Object> command) => app
-          .command(command)
-          .then<Object?>((value) => value, onError: failures.add);
-      Future<Object?> answered(List<Object> command) async =>
-          await recording(command) ?? await app.command(command);
+      Future<Object?> recording(List<Object> command) =>
+          app.command(command).then<Object?>((value) => value, onError: failures.add);
+      Future<Object?> answered(List<Object> command) async => await recording(command) ?? await app.command(command);
       await admin.command(['PING']);
 
       for (var round = 0; round < 30; round++) {
         final id = await answered(['CLIENT', 'ID']);
         final kill = admin.command(['CLIENT', 'KILL', 'ID', '$id']);
         final writes = [
-          for (var i = 0; i < 50; i++)
-            recording(['SET', 'scribe-test:killed', 'x' * 20000]),
+          for (var i = 0; i < 50; i++) recording(['SET', 'scribe-test:killed', 'x' * 20000]),
         ];
         await kill;
         await Future.wait(writes);
@@ -162,8 +157,7 @@ void main() {
         addTearDown(client.close);
 
         final replies = await Future.wait([
-          for (var index = 0; index < 2000; index++)
-            client.command(['ECHO', 'reply-$index']),
+          for (var index = 0; index < 2000; index++) client.command(['ECHO', 'reply-$index']),
         ]);
 
         expect(replies, [

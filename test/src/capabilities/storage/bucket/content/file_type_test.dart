@@ -33,11 +33,9 @@ import 'dart:typed_data';
 import 'package:scribe/capabilities.dart';
 import 'package:test/test.dart';
 
-Uint8List _bytes(List<int> head) =>
-    Uint8List.fromList([...head, ...List.filled(16, 0x20)]);
+Uint8List _bytes(List<int> head) => Uint8List.fromList([...head, ...List.filled(16, 0x20)]);
 
-Uint8List _iso(String brand) =>
-    _bytes([0, 0, 0, 24, ...ascii.encode('ftyp'), ...ascii.encode(brand)]);
+Uint8List _iso(String brand) => _bytes([0, 0, 0, 24, ...ascii.encode('ftyp'), ...ascii.encode(brand)]);
 
 void main() {
   final samples = <FileType, Uint8List>{
@@ -121,9 +119,7 @@ void main() {
   test('refuses the bytes of every other type', () {
     for (final MapEntry(key: type, value: _) in samples.entries) {
       for (final MapEntry(key: other, value: bytes) in samples.entries) {
-        if (other == type ||
-            shareASignature(type, other) ||
-            const {FileType.text, FileType.csv}.contains(type)) {
+        if (other == type || shareASignature(type, other) || const {FileType.text, FileType.csv}.contains(type)) {
           continue;
         }
         expect(

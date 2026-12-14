@@ -169,8 +169,7 @@ void main() {
     });
 
     test('refuses a negative retry count and a backoff above its maximum', () {
-      final queue = QueueClientBuilder<Note>('bounded-settings')
-        ..handle(_ignore);
+      final queue = QueueClientBuilder<Note>('bounded-settings')..handle(_ignore);
       expect(() => queue.retries(-1), throwsArgumentError);
       expect(() => queue.concurrency(0), throwsArgumentError);
       expect(

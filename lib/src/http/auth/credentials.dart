@@ -27,9 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:engine/kit.dart'
-    show readBasicCredentials, readBearerToken, readCookies;
-import 'package:scribe/src/http/runtime.dart';
+import 'package:engine/kit.dart' show readBasicCredentials, readBearerToken, readCookies;
+import '../runtime.dart';
 
 /// What a request sends to say who it comes from.
 ///

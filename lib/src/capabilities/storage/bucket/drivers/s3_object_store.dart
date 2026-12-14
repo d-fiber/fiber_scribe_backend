@@ -30,15 +30,16 @@
 import 'dart:typed_data';
 
 import 'package:engine/services.dart' show ObjectStoreHandle;
-import 'package:scribe/src/capabilities/storage/bucket/bucket_url.dart';
-import 'package:scribe/src/capabilities/storage/bucket/drivers/service_part_upload.dart';
-import 'package:scribe/src/capabilities/storage/bucket/drivers/service_resumable.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/aws/aws_api.dart';
+import '../../../../clients/cloud/aws/aws_credential_chain.dart';
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../types/values/clock.dart';
+import '../bucket_url.dart';
+import '../object_store.dart';
+import '../visibility.dart';
+import 'service_part_upload.dart';
+import 'service_resumable.dart';
 
 /// An [ObjectStore] on the S3 API: SeaweedFS on the VPS, S3 on AWS.
 ///
@@ -57,9 +58,7 @@ import 'package:scribe/src/types/values/clock.dart';
 /// );
 /// await store.get('users/42/avatar', Visibility.public);
 /// ```
-final class S3ObjectStore
-    with ServiceResumable
-    implements CheckedObjectStore, ResumableObjectStore {
+final class S3ObjectStore with ServiceResumable implements CheckedObjectStore, ResumableObjectStore {
   /// A store on the buckets [url] names.
   ///
   /// [credentials] default to the keys of the address, or to the chain of
@@ -154,14 +153,13 @@ final class S3ObjectStore
   /// Removes each of [keys], eight at a time, so that a batch removes in a
   /// few round trips; a key already gone is no failure.
   @override
-  Future<void> remove(Iterable<String> keys, Visibility visibility) =>
-      cloudCall(
-        () => _store.remove(
-          keys.toList(),
-          now: Clock.now(),
-          private: visibility == Visibility.private,
-        ),
-      );
+  Future<void> remove(Iterable<String> keys, Visibility visibility) => cloudCall(
+    () => _store.remove(
+      keys.toList(),
+      now: Clock.now(),
+      private: visibility == Visibility.private,
+    ),
+  );
 
   @override
   Future<PartUpload> openUpload(

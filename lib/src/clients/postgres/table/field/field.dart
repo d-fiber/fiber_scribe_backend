@@ -30,9 +30,10 @@
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../../types/models/json_model.dart';
+import '../../sql/sql_identifier.dart';
+import '../condition/condition.dart';
 
 part 'array_field.dart';
 part 'encrypted_field.dart';
@@ -168,8 +169,7 @@ abstract base class Where<W extends Where<W>> {
 
   /// A `jsonb` column of [V], a map, a list or a model.
   @protected
-  JsonField<W, V> json<V>(String name, V Function(Object? json) decode) =>
-      JsonField._(_self, columnName(name), decode);
+  JsonField<W, V> json<V>(String name, V Function(Object? json) decode) => JsonField._(_self, columnName(name), decode);
 
   /// A `jsonb` column of [V] that accepts null.
   @protected
@@ -200,8 +200,7 @@ abstract base class Where<W extends Where<W>> {
 
   /// A column that has no comparison and accepts null.
   @protected
-  NullableOpaqueField<W> nullableOpaque(String name) =>
-      NullableOpaqueField._(_self, columnName(name));
+  NullableOpaqueField<W> nullableOpaque(String name) => NullableOpaqueField._(_self, columnName(name));
 
   /// Adds the condition that at least one of the conditions [group] writes
   /// holds.
@@ -282,9 +281,7 @@ sealed class _Column<W extends Where<W>> {
   ///
   /// Throws an [ArgumentError] past [Field.maxInValues] values.
   W _isOneOf(List<Object?> values) => _where._add(
-    _bounded(values).isEmpty
-        ? const MatchesNothing()
-        : Membership(name, values),
+    _bounded(values).isEmpty ? const MatchesNothing() : Membership(name, values),
   );
 }
 

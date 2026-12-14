@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../types/values/identifier.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../tables/gen/database.dart';
 
 /// The open sessions of the accounts of one role, which a person lists to
 /// recognise their own and closes one by one.
@@ -59,9 +59,7 @@ final class RoleSessions {
   /// The sessions of [accountId], the most recently refreshed first, a
   /// hundred at most; none when the account is not of this role.
   Future<List<Session>> of(AccountId accountId) async =>
-      await _ofRole(accountId)
-      ? AuthCapability.runtime.sessions.of(accountId)
-      : const [];
+      await _ofRole(accountId) ? AuthCapability.runtime.sessions.of(accountId) : const [];
 
   /// Closes the session [sessionId] of [accountId], and answers whether it
   /// was one of its sessions.
@@ -71,14 +69,12 @@ final class RoleSessions {
   /// identifier that is not one scribe writes answers false. Its access
   /// tokens stop being accepted within ten seconds on every instance.
   Future<bool> revoke(AccountId accountId, SessionId sessionId) async =>
-      await _ofRole(accountId) &&
-      await AuthCapability.runtime.sessions.revokeOf(accountId, sessionId);
+      await _ofRole(accountId) && await AuthCapability.runtime.sessions.revokeOf(accountId, sessionId);
 
   /// Whether [accountId] names an account of this role.
   ///
   /// An [accountId] that is not an identifier scribe writes, such as a path
   /// segment a route passes as it came, names none, without a query.
   Future<bool> _ofRole(AccountId accountId) async =>
-      Identifier.isValid(accountId) &&
-      (await accountTable.find(accountId))?.role == role.name;
+      Identifier.isValid(accountId) && (await accountTable.find(accountId))?.role == role.name;
 }

@@ -29,21 +29,21 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/security/auth/account/admission.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_creation.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/acceptable_password.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../http/rate_limit/rate_decision.dart';
+import '../../../../types/values/clock.dart';
+import '../../../../types/values/identifier.dart';
+import '../account/admission.dart';
+import '../account/lifecycle/account_creation.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../contact/contact.dart';
+import '../credential/password/acceptable_password.dart';
+import '../device/device_proof.dart';
+import '../limits/auth_limits.dart';
+import '../message/mail/auth_notice.dart';
+import '../sign_in/sign_in_result.dart';
+import '../tables/gen/database.dart';
+import '../token/token_purpose.dart';
 
 /// The ways to create an account of one role.
 ///

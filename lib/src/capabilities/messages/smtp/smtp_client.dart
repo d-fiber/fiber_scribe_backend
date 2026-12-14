@@ -28,14 +28,15 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_attachment.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_language.g.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_tag.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../types/errors/programming_error.dart';
+import '../../shared/declaration_seal.dart';
+import 'address/mail_address.dart';
+import 'message/email.dart';
+import 'message/mail_attachment.dart';
+import 'message/mail_language.g.dart';
+import 'message/mail_tag.dart';
+import 'smtp_capability.dart';
 
 /// An email the project writes once and sends with different data.
 ///
@@ -199,8 +200,7 @@ final class SmtpClient<T> {
   /// [StateError] when this template has no [SmtpClientBuilder.sample], no
   /// subject or no text.
   Email preview({MailLanguage? language}) {
-    final sample =
-        _sample ?? (throw StateError('The template $name has no sample.'));
+    final sample = _sample ?? (throw StateError('The template $name has no sample.'));
     return _email(
       sample(),
       to: MailAddress('preview@example.com'),
@@ -264,9 +264,7 @@ final class SmtpClient<T> {
       unsubscribe: _unsubscribe?.call(data),
       subject: (translation?.subject ?? subject)(data),
       text: (translation?.text ?? text)(data),
-      html: translation == null
-          ? _html?.call(data)
-          : translation.html?.call(data),
+      html: translation == null ? _html?.call(data) : translation.html?.call(data),
       replyTo: replyTo,
       template: name,
       tag: _tag?.name,

@@ -28,11 +28,12 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/passkey_domain.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/apple/apple_signing.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/open_id_settings.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../process/config/environment.dart';
+import '../../../types/errors/programming_error.dart';
+import 'credential/passkey/webauthn/passkey_domain.dart';
+import 'credential/provider/apple/apple_signing.dart';
+import 'credential/provider/open_id_settings.dart';
 
 /// The secrets, client identifiers and application address `auth` reads
 /// from the environment.
@@ -126,9 +127,7 @@ final class AuthSettings {
       );
     }
     final mails = environment.get<String?>('MAIL_URL') != null;
-    final appUrl = mails
-        ? environment.get<Uri>('PUBLIC_URL')
-        : environment.get<Uri?>('PUBLIC_URL');
+    final appUrl = mails ? environment.get<Uri>('PUBLIC_URL') : environment.get<Uri?>('PUBLIC_URL');
     final (rpId, origins) = passkeyDomainOf(environment, appUrl);
     return AuthSettings._read(
       environment,
@@ -136,12 +135,8 @@ final class AuthSettings {
       tokenSecret: token,
       previousSessionSecret: previous,
       appUrl: appUrl,
-      googleClientIds: environment
-          .get<List<String>>('GOOGLE_CLIENT_IDS', fallback: const [])
-          .toSet(),
-      appleClientIds: environment
-          .get<List<String>>('APPLE_CLIENT_IDS', fallback: const [])
-          .toSet(),
+      googleClientIds: environment.get<List<String>>('GOOGLE_CLIENT_IDS', fallback: const []).toSet(),
+      appleClientIds: environment.get<List<String>>('APPLE_CLIENT_IDS', fallback: const []).toSet(),
       appleSigning: AppleSigning.fromEnvironment(environment),
       passkeyRpId: rpId,
       passkeyOrigins: origins,

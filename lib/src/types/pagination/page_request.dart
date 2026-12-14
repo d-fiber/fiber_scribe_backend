@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
-import 'package:scribe/src/types/pagination/query_number.dart';
+import '../errors/refusal.dart';
+import 'query_number.dart';
 
 /// Which slice of a list a caller asks for.
 ///

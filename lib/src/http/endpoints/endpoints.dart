@@ -64,8 +64,7 @@ final class Endpoints {
     for (final endpoint in endpoints) {
       endpoint.rateLimit?.check();
       if (endpoint is Upload) endpoint._check();
-      if (endpoint.deadline case final deadline?
-          when deadline <= Duration.zero) {
+      if (endpoint.deadline case final deadline? when deadline <= Duration.zero) {
         throw ArgumentError.value(
           deadline,
           '${endpoint.runtimeType}.deadline',
@@ -76,9 +75,7 @@ final class Endpoints {
 
     _allow = [
       for (final method in HttpMethod.values)
-        if (_byMethod.containsKey(method) ||
-            (method == HttpMethod.head &&
-                _byMethod.containsKey(HttpMethod.get)))
+        if (_byMethod.containsKey(method) || (method == HttpMethod.head && _byMethod.containsKey(HttpMethod.get)))
           method.value,
     ].join(', ');
   }
@@ -210,8 +207,7 @@ final class Endpoints {
     RequestContext context,
     Response refused,
   ) async {
-    if (endpoint is! Subscription ||
-        context.request.headers['upgrade']?.toLowerCase() != 'websocket') {
+    if (endpoint is! Subscription || context.request.headers['upgrade']?.toLowerCase() != 'websocket') {
       return null;
     }
     final message = switch (await refused.json()) {

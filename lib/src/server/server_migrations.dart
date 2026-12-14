@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_capability.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
+import '../capabilities/messages/smtp/smtp_capability.dart';
+import '../capabilities/primitives/cron/cron_capability.dart';
+import '../capabilities/primitives/queue/queue_capability.dart';
+import '../capabilities/security/auth/auth_capability.dart';
+import '../capabilities/storage/bucket/bucket_capability.dart';
 
 /// The tables and the migrations a scribe server registers: the tables of
 /// each capability it opens, and the migrations of the project.

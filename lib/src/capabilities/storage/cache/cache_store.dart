@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../types/errors/programming_error.dart';
 
 /// One entry [CacheStore.setMany] writes: its key, its text and how long
 /// it lives.

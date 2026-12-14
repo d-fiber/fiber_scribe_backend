@@ -28,11 +28,11 @@
 // in legal action.
 
 import 'package:engine/kit.dart' show TableSchema;
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/protection/audit/audit_entry.dart';
-import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../../clients/postgres/database/database.dart';
+import '../../../clients/postgres/protection/audit/audit_entry.dart';
+import '../../../clients/postgres/reaction/change_backlog.dart';
+import '../../../clients/postgres/sql/raw/row.dart';
+import '../../../types/scope/system.dart';
 
 /// The database of a project: its connection, its transactions, and what
 /// steps past the owner filter of its tables.
@@ -127,8 +127,7 @@ abstract final class DatabaseCapability {
   ///   return written;
   /// });
   /// ```
-  static Future<T> transaction<T>(Future<T> Function() body) =>
-      Postgres.transaction(body);
+  static Future<T> transaction<T>(Future<T> Function() body) => Postgres.transaction(body);
 
   /// Runs [body] in a `SERIALIZABLE` transaction, run again when Postgres
   /// refuses it for a conflict with another, up to
@@ -137,8 +136,7 @@ abstract final class DatabaseCapability {
   /// [body] may run several times, so it must not act outside the
   /// database. Throws a [StateError] inside a transaction of another
   /// isolation.
-  static Future<T> serializable<T>(Future<T> Function() body) =>
-      Postgres.serializable(body);
+  static Future<T> serializable<T>(Future<T> Function() body) => Postgres.serializable(body);
 
   /// Removes the rows past their `expires`, and the changes of the history
   /// past the `keep` of their `audited`, of every registered table, and
@@ -156,15 +154,13 @@ abstract final class DatabaseCapability {
   /// The number of rows of the table of [schema] as Postgres last counted
   /// them, past the owner filter that [system] proves; -1 before the table
   /// was ever analyzed.
-  static Future<int> estimatedRows(System system, TableSchema schema) =>
-      Postgres.estimatedRows(system, schema);
+  static Future<int> estimatedRows(System system, TableSchema schema) => Postgres.estimatedRows(system, schema);
 
   /// Refreshes the materialized [view], past the owner filter that
   /// [system] proves.
   ///
   /// Throws a [StateError] when [view] is not a materialized view.
-  static Future<void> refresh(System system, TableSchema view) =>
-      Postgres.refresh(system, view);
+  static Future<void> refresh(System system, TableSchema view) => Postgres.refresh(system, view);
 
   /// The last [limit] changes of the row [key] of the audited [table],
   /// newest first, past the owner filter that [system] proves.
@@ -189,8 +185,7 @@ abstract final class DatabaseCapability {
   /// Gives every change whose reaction failed every attempt its attempts
   /// again, once the reaction is fixed, and answers how many, past the
   /// owner filter that [system] proves.
-  static Future<int> retryFailedChanges(System system) =>
-      Postgres.retryFailedChanges(system);
+  static Future<int> retryFailedChanges(System system) => Postgres.retryFailedChanges(system);
 
   /// Every row the account [ownerId] owns, table by table, for the export
   /// the GDPR gives a person, past the owner filter that [system] proves.
@@ -217,12 +212,10 @@ abstract final class DatabaseCapability {
   ///
   /// Throws a `SchemaMismatchError` listing every difference with the SQL
   /// that would close it.
-  static Future<void> verify(List<TableSchema> schemas) =>
-      Postgres.verify(schemas);
+  static Future<void> verify(List<TableSchema> schemas) => Postgres.verify(schemas);
 
   /// Each difference [verify] would name between [schemas] and the
   /// database, empty when they match, from which `MigrationDraft` writes
   /// the next migration.
-  static Future<List<String>> differences(List<TableSchema> schemas) =>
-      Postgres.differences(schemas);
+  static Future<List<String>> differences(List<TableSchema> schemas) => Postgres.differences(schemas);
 }

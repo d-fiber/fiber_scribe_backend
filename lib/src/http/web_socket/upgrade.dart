@@ -30,16 +30,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:engine/engine.dart'
-    show
-        WebSocketOpening,
-        webSocketOpening,
-        webSocketOriginAdmitted,
-        webSocketProtocol;
+import 'package:engine/engine.dart' show WebSocketOpening, webSocketOpening, webSocketOriginAdmitted, webSocketProtocol;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/http/web_socket/route_socket.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
+import 'route_socket.dart';
 
 /// A handler that upgrades a request to a WebSocket and hands the
 /// [RouteSocket] to [onConnection].
@@ -271,8 +266,7 @@ RouteSocket _track(RouteSocket socket) {
 @internal
 Future<void> closeWebSockets(int code, String reason) async {
   await Future.wait([
-    for (final socket in [..._openSockets])
-      socket.close(code, reason).then<void>((_) {}, onError: (Object _) {}),
+    for (final socket in [..._openSockets]) socket.close(code, reason).then<void>((_) {}, onError: (Object _) {}),
   ]);
 }
 

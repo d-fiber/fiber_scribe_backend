@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../../../types/models/json_model.dart';
 
 /// How a try to deliver an email ended, as its callbacks hear it: which
 /// email, which template and tag, how many recipients, and never an

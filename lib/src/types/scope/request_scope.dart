@@ -29,7 +29,7 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/types/scope/caller.dart';
+import 'caller.dart';
 
 /// What belongs to the request being served, reachable without passing it on.
 ///
@@ -81,16 +81,14 @@ final class RequestScope {
   static RequestScope? get current => Zone.current[_key] as RequestScope?;
 
   /// Runs [body] inside [scope], and returns what it returns.
-  static R run<R>(RequestScope scope, R Function() body) =>
-      runZoned(body, zoneValues: {_key: scope});
+  static R run<R>(RequestScope scope, R Function() body) => runZoned(body, zoneValues: {_key: scope});
 
   /// What the request spent, by name, such as `db_queries` and `db_ms`,
   /// which the access log writes on its line.
   Map<String, num> get tallies => Map.unmodifiable(_tallies);
 
   /// Adds [amount] to the tally [name] of this request.
-  void tally(String name, num amount) =>
-      _tallies.update(name, (total) => total + amount, ifAbsent: () => amount);
+  void tally(String name, num amount) => _tallies.update(name, (total) => total + amount, ifAbsent: () => amount);
 
   /// Records [caller] as the proven caller of this request.
   ///

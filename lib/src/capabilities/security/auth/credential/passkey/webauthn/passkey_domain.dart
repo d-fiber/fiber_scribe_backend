@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../../../../process/config/environment.dart';
+import '../../../../../../types/errors/programming_error.dart';
 
 /// The domain and the origins of the passkeys of [environment], which
 /// `AuthSettings.from` reads: its
@@ -55,12 +55,8 @@ import 'package:scribe/src/types/errors/programming_error.dart';
       'a host name, such as example.com',
     );
   }
-  final listed = environment
-      .get<List<String>>('PASSKEY_ORIGINS', fallback: const [])
-      .toSet();
-  final origins = listed.isNotEmpty
-      ? listed
-      : {if (appUrl != null && appUrl.host.isNotEmpty) appUrl.origin};
+  final listed = environment.get<List<String>>('PASSKEY_ORIGINS', fallback: const []).toSet();
+  final origins = listed.isNotEmpty ? listed : {if (appUrl != null && appUrl.host.isNotEmpty) appUrl.origin};
   for (final origin in origins) {
     if (origin.startsWith('android:apk-key-hash:')) continue;
     final uri = Uri.tryParse(origin);

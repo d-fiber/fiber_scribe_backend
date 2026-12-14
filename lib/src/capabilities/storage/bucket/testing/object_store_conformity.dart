@@ -30,10 +30,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/types/values/identifier.dart';
 import 'package:test/test.dart';
+
+import '../../../../types/values/identifier.dart';
+import '../object_store.dart';
+import '../visibility.dart';
 
 /// Registers the tests every [ObjectStore] must pass, against the store
 /// [create] builds.

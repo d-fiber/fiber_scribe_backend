@@ -29,7 +29,7 @@
 
 import 'package:engine/kit.dart' show ScheduleDays;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/weekday.dart';
+import 'weekday.dart';
 
 /// A day of the month a monthly schedule fires on: a fixed day, the last
 /// one, the nth of a weekday, or the business day nearest a date.
@@ -135,8 +135,7 @@ sealed class MonthDay {
 /// A fixed day of the month.
 final class _OnDay extends MonthDay {
   /// The [day] of each month.
-  const _OnDay(this.day)
-    : assert(day >= 1 && day <= 31, 'a day goes from 1 to 31');
+  const _OnDay(this.day) : assert(day >= 1 && day <= 31, 'a day goes from 1 to 31');
 
   /// The day, 1 to 31.
   final int day;
@@ -204,8 +203,7 @@ final class _LastOfWeekday extends MonthDay {
 /// The weekday nearest a day of the month, without leaving it.
 final class _NearestBusinessDay extends MonthDay {
   /// The weekday nearest [day].
-  const _NearestBusinessDay(this.day)
-    : assert(day >= 1 && day <= 31, 'a day goes from 1 to 31');
+  const _NearestBusinessDay(this.day) : assert(day >= 1 && day <= 31, 'a day goes from 1 to 31');
 
   /// The day named, 1 to 31.
   final int day;

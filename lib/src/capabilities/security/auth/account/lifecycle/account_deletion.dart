@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/runtime/auth_runtime.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../auth_capability.dart';
+import '../../runtime/auth_runtime.dart';
+import '../../tables/gen/database.dart';
 
 /// The journal of `auth`, which names an account deleted without its
 /// authorization at Apple revoked.

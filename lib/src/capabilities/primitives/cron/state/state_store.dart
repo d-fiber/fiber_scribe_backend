@@ -29,13 +29,13 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_status.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cache_state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/stored_state.dart';
-import 'package:scribe/src/capabilities/shared/failure_log.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../shared/failure_log.dart';
+import '../run/cron_status.dart';
+import '../run/cron_try.dart';
+import '../run/outcome.dart';
+import 'cache_state_store.dart';
+import 'stored_state.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');

@@ -34,14 +34,11 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
-import '../capabilities/messages/smtp/support/mail_environment.dart'
-    show smtpTestUrl;
-import '../capabilities/storage/bucket/support/environment.dart'
-    show createS3Buckets, s3TestUrl;
+import '../capabilities/messages/smtp/support/mail_environment.dart' show smtpTestUrl;
+import '../capabilities/storage/bucket/support/environment.dart' show createS3Buckets, s3TestUrl;
 import '../support/clients.dart';
 
-String _required(String name) =>
-    Platform.environment[name] ?? (throw StateError('$name is not set'));
+String _required(String name) => Platform.environment[name] ?? (throw StateError('$name is not set'));
 
 Future<int> _freePort() async {
   final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -66,8 +63,7 @@ final class _Started {
     try {
       final request = await client.get('127.0.0.1', port, path);
       final response = await request.close();
-      return jsonDecode(await utf8.decodeStream(response))
-          as Map<String, Object?>;
+      return jsonDecode(await utf8.decodeStream(response)) as Map<String, Object?>;
     } finally {
       client.close(force: true);
     }
@@ -199,12 +195,8 @@ Future<(int, String)> _refusal(
   );
   addTearDown(process.kill);
   final output = StringBuffer();
-  final stdoutDone = process.stdout
-      .transform(utf8.decoder)
-      .forEach(output.write);
-  final stderrDone = process.stderr
-      .transform(utf8.decoder)
-      .forEach(output.write);
+  final stdoutDone = process.stdout.transform(utf8.decoder).forEach(output.write);
+  final stderrDone = process.stderr.transform(utf8.decoder).forEach(output.write);
   final code = await process.exitCode.timeout(const Duration(minutes: 1));
   await Future.wait([stdoutDone, stderrDone]);
   return (code, output.toString());
@@ -236,10 +228,9 @@ const _encryptionKey = 'k1:B0kv1BmjvnUiE3T0ezpcRuSgJ3mRYzjm0CIpkMh8KDY=';
 
 const _searchKey = 'Ft6NEK5vGqFAAXX1mkrzQdpe1E7SQs6lpLRo9XhvGls=';
 
-String _databaseUrl({String sslMode = 'disable', String extra = ''}) =>
-    _required(
-      'DATABASE_TEST_URL',
-    ).replaceFirst('sslmode=disable', 'sslmode=$sslMode$extra');
+String _databaseUrl({String sslMode = 'disable', String extra = ''}) => _required(
+  'DATABASE_TEST_URL',
+).replaceFirst('sslmode=disable', 'sslmode=$sslMode$extra');
 
 const _slow = Timeout(Duration(minutes: 2));
 
@@ -690,8 +681,7 @@ void main() {
 
       final isolates = {
         ...await Future.wait([
-          for (var request = 0; request < 200; request++)
-            server.isolateOf('/isolate'),
+          for (var request = 0; request < 200; request++) server.isolateOf('/isolate'),
         ]),
       };
 
@@ -723,9 +713,7 @@ void main() {
           'POST $path HTTP/1.1\r\nHost: localhost\r\n'
           'Content-Length: 100\r\n\r\nx',
         );
-        final answer = await utf8
-            .decodeStream(socket)
-            .timeout(const Duration(seconds: 20), onTimeout: () => '');
+        final answer = await utf8.decodeStream(socket).timeout(const Duration(seconds: 20), onTimeout: () => '');
         socket.destroy();
 
         expect(answer, startsWith('HTTP/1.1 4'), reason: path);
@@ -746,8 +734,7 @@ void main() {
       });
       final isolates = {
         ...await Future.wait([
-          for (var request = 0; request < 40; request++)
-            server.isolateOf('/todos'),
+          for (var request = 0; request < 40; request++) server.isolateOf('/todos'),
         ]),
       };
 
@@ -893,8 +880,7 @@ void main() {
       final server = await _start({'ISOLATES': '1'});
 
       final isolates = {
-        for (var request = 0; request < 20; request++)
-          await server.isolateOf('/isolate'),
+        for (var request = 0; request < 20; request++) await server.isolateOf('/isolate'),
       };
 
       expect(isolates, hasLength(1));
@@ -905,8 +891,7 @@ void main() {
         'SIGTERM', () async {
       final server = await _start({'ISOLATES': '3'});
       final requests = [
-        for (var request = 0; request < 24; request++)
-          server.isolateOf('/slow'),
+        for (var request = 0; request < 24; request++) server.isolateOf('/slow'),
       ];
       await Future<void>.delayed(const Duration(milliseconds: 300));
 
@@ -935,8 +920,7 @@ void main() {
       final applied = const LineSplitter()
           .convert(server.output.toString())
           .where(
-            (line) =>
-                line.contains('applying migration') && line.contains(owner),
+            (line) => line.contains('applying migration') && line.contains(owner),
           );
       expect(applied, hasLength(1), reason: '${server.output}');
       final runs = await Postgres.unscopedSql(

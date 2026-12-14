@@ -28,13 +28,14 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/job_id.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../../process/logging/logger.dart';
+import '../../../../types/models/json_model.dart';
+import '../brokers/broker.dart';
+import '../job/envelope.dart';
+import '../job/job_id.dart';
+import '../queue_capability.dart';
+import '../queue_client.dart';
 
 /// The logger of the package, for the line that counts what [DeadLetters]
 /// handled.
@@ -237,6 +238,5 @@ final class DeadJob<T extends JsonModel> {
   }
 
   /// Removes this job from the dead-letter queue for good.
-  Future<void> discard() =>
-      QueueCapability.broker.acknowledge(_queue.deadLetterName, _message);
+  Future<void> discard() => QueueCapability.broker.acknowledge(_queue.deadLetterName, _message);
 }

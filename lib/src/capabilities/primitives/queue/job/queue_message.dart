@@ -28,8 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/job_id.dart';
-import 'package:scribe/src/types/scope/system.dart';
+
+import '../../../../types/scope/system.dart';
+import 'job_id.dart';
 
 /// A job as its handler sees it: its identifier, its data, and the attempt
 /// this run is.

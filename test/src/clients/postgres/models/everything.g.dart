@@ -39,10 +39,7 @@ Receipt _$ReceiptFromJson(Map<String, Object?> json) => Receipt(
   at: pgDecodeTimestamptz(json['at']),
   wait: pgDecodeInterval(json['wait']),
   mood: Mood.values.byName(json['mood']! as String),
-  moods: [
-    for (final item in json['moods']! as List)
-      Mood.values.byName(item! as String),
-  ],
+  moods: [for (final item in json['moods']! as List) Mood.values.byName(item! as String)],
   bytes: pgDecodeBytea(json['bytes']),
   address: Address.fromJson(json['address']! as Map<String, Object?>),
   extra: json['extra']! as Map<String, Object?>,

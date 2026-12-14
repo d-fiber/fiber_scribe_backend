@@ -88,12 +88,11 @@ final class Ok<T> extends Result<T> {
   @override
   Response toResponse() {
     return switch (value) {
-      null when status < 200 || status == 204 || status == 304 =>
-        Response.stream(
-          statusCode: status,
-          headers: headers,
-          body: const Stream<List<int>>.empty(),
-        ),
+      null when status < 200 || status == 204 || status == 304 => Response.stream(
+        statusCode: status,
+        headers: headers,
+        body: const Stream<List<int>>.empty(),
+      ),
       null => Response(statusCode: status, headers: headers),
       final String text => Response(
         statusCode: status,
@@ -133,9 +132,7 @@ final class Failure extends Result<Never> {
     return Response.json(
       statusCode: refusal.kind.statusCode,
       headers: {
-        if (wait != null)
-          HttpHeaders.retryAfterHeader:
-              '${(wait.inMilliseconds / 1000).ceil()}',
+        if (wait != null) HttpHeaders.retryAfterHeader: '${(wait.inMilliseconds / 1000).ceil()}',
       },
       body: refusal.toJson(),
     );

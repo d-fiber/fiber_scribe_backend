@@ -73,8 +73,7 @@ void main() {
     );
   }
 
-  String lastCodeTo(String email) =>
-      sentMails().lastWhere((mail) => mail.email == email).secret;
+  String lastCodeTo(String email) => sentMails().lastWhere((mail) => mail.email == email).secret;
 
   test('asks for a recent proof, then takes the password as one', () async {
     final (_, caller, _) = await signedUp();
@@ -107,8 +106,7 @@ void main() {
   test('takes a code sent to the owner as a proof', () async {
     final (email, caller, _) = await signedUp();
     clock.advance(const Duration(minutes: 11));
-    final sent =
-        await asRequest(() => user.reauthenticate.sendCode(caller)) as CodeSent;
+    final sent = await asRequest(() => user.reauthenticate.sendCode(caller)) as CodeSent;
     expect(sentMails().last.purpose, TokenPurpose.reauthentication);
     expect(
       await asRequest(
@@ -147,8 +145,7 @@ void main() {
       sessionId: session.sessionId,
     );
     final sent = [
-      for (var proof = 0; proof < 3; proof++)
-        await asRequest(() => user.reauthenticate.sendCode(caller)),
+      for (var proof = 0; proof < 3; proof++) await asRequest(() => user.reauthenticate.sendCode(caller)),
     ];
     expect(sent.take(2), everyElement(isA<CodeSent>()));
     expect(
@@ -195,9 +192,7 @@ void main() {
         sessionId: mine.sessionId,
       );
       final next = freshEmail();
-      final sent =
-          await asRequest(() => user.account.requestEmailChange(caller, next))
-              as CodeSent;
+      final sent = await asRequest(() => user.account.requestEmailChange(caller, next)) as CodeSent;
       expect(sentMails().last.purpose, TokenPurpose.emailChange);
       expect(
         await asRequest(
@@ -272,9 +267,7 @@ void main() {
     final (_, caller, _) = await signedUp();
     final (_, stranger, _) = await signedUp();
     final next = freshEmail();
-    final sent =
-        await asRequest(() => user.account.requestEmailChange(caller, next))
-            as CodeSent;
+    final sent = await asRequest(() => user.account.requestEmailChange(caller, next)) as CodeSent;
     final result = await asRequest(
       () => user.account.confirmEmailChange(
         stranger,
@@ -288,9 +281,7 @@ void main() {
   test('gives an account a proven phone, and tells its email', () async {
     final (email, caller, _) = await signedUp();
     final phone = freshPhone();
-    final sent =
-        await asRequest(() => user.account.requestPhoneChange(caller, phone))
-            as CodeSent;
+    final sent = await asRequest(() => user.account.requestPhoneChange(caller, phone)) as CodeSent;
     expect(
       await asRequest(
         () => user.account.confirmPhoneChange(

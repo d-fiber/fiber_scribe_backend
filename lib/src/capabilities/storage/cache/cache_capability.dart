@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/capabilities/storage/cache/drivers/valkey_cache_store.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
+import '../../../clients/valkey/valkey.dart';
+import 'cache_store.dart';
+import 'drivers/valkey_cache_store.dart';
 
 /// The cache of the server: the store every `CacheClient` reads and
 /// writes, and the settings they share.
@@ -70,8 +70,7 @@ abstract final class CacheCapability {
   /// ```dart
   /// CacheCapability.open(prefix: 'staging-');
   /// ```
-  static void open({String prefix = ''}) =>
-      CacheStore.use(ValkeyCacheStore(Valkey.client, prefix: prefix));
+  static void open({String prefix = ''}) => CacheStore.use(ValkeyCacheStore(Valkey.client, prefix: prefix));
 
   /// The lifetime of an entry when the cache does not say: long, since a
   /// cache is correct at any lifetime and only its freshness changes.

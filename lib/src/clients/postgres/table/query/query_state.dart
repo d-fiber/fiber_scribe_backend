@@ -31,11 +31,7 @@ part of 'query.dart';
 
 /// What a query holds, whatever its step.
 @immutable
-final class _QueryState<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>
-> {
+final class _QueryState<T extends JsonModel, W extends Where<W>, U extends Updates<U>> {
   /// The state of a query on [session], with every row and no order until
   /// a step says otherwise.
   const _QueryState(

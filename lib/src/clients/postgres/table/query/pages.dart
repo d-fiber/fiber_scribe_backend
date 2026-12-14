@@ -33,12 +33,7 @@ part of 'query.dart';
 ///
 /// Mixed only into [SortedQuery] and [FilteredSortedQuery], so that a page
 /// of rows in no promised order does not compile.
-base mixin _Pages<
-  T extends JsonModel,
-  W extends Where<W>,
-  U extends Updates<U>,
-  Q extends QueryBase<T, W, U, Q>
->
+base mixin _Pages<T extends JsonModel, W extends Where<W>, U extends Updates<U>, Q extends QueryBase<T, W, U, Q>>
     on QueryBase<T, W, U, Q> {
   /// This query, keeping of the rows that hold the same value in the column
   /// [column] names only the first in its order.
@@ -100,6 +95,5 @@ base mixin _Pages<
   /// Throws an [ArgumentError] when the order names a column that accepts
   /// null, which has no place in a cursor, and an `invalid` [Refusal] for a
   /// cursor this query did not give.
-  Future<CursorPage<T>> pageAfter(CursorRequest request) =>
-      _keysetPage(request);
+  Future<CursorPage<T>> pageAfter(CursorRequest request) => _keysetPage(request);
 }

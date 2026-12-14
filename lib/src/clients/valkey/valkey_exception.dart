@@ -34,5 +34,4 @@
 /// scribe takes them as they are, and none quotes the command that failed.
 library;
 
-export 'package:engine/services.dart'
-    show ValkeyCommandFailure, ValkeyException, ValkeyUnavailable;
+export 'package:engine/services.dart' show ValkeyCommandFailure, ValkeyException, ValkeyUnavailable;

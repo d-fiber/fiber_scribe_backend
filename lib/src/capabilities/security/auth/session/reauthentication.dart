@@ -27,17 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/account/caller_account.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/types/scope/caller.dart';
+import '../../../../http/rate_limit/rate_decision.dart';
+import '../../../../http/rate_limit/rate_limiter.dart';
+import '../../../../types/scope/caller.dart';
+import '../account/caller_account.dart';
+import '../account/change/account_change.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../contact/contact.dart';
+import '../limits/auth_limits.dart';
+import '../tables/gen/database.dart';
+import '../token/token_purpose.dart';
 
 /// The proof, asked again of the owner of a session, that lets it make a
 /// sensitive change.
@@ -196,9 +196,7 @@ final class Reauthentication {
       purposes: const {TokenPurpose.reauthentication},
       deviceKey: session,
     );
-    if (token == null ||
-        token.accountId != account.id ||
-        token.target != Contact.reaching(account)?.$2) {
+    if (token == null || token.accountId != account.id || token.target != Contact.reaching(account)?.$2) {
       return const ChangeRefused(ChangeRefusal.invalidCredentials);
     }
     await runtime.sessions.reauthenticated(session);

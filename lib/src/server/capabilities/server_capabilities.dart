@@ -28,16 +28,16 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/server/capabilities/auth_opening.dart';
-import 'package:scribe/src/server/capabilities/bucket_opening.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
-import 'package:scribe/src/server/capabilities/cron_opening.dart';
-import 'package:scribe/src/server/capabilities/database_opening.dart';
-import 'package:scribe/src/server/capabilities/mail_opening.dart';
-import 'package:scribe/src/server/capabilities/queue_opening.dart';
-import 'package:scribe/src/server/capabilities/sms_opening.dart';
-import 'package:scribe/src/server/capabilities/valkey_opening.dart';
+import '../../capabilities/security/auth/auth_client.dart';
+import 'auth_opening.dart';
+import 'bucket_opening.dart';
+import 'capability.dart';
+import 'cron_opening.dart';
+import 'database_opening.dart';
+import 'mail_opening.dart';
+import 'queue_opening.dart';
+import 'sms_opening.dart';
+import 'valkey_opening.dart';
 
 /// The capabilities a server opens before the `init` of the project, in
 /// the order they open: Valkey, the database, the mail, the SMS, the

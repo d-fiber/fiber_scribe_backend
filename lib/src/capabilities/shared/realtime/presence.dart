@@ -33,7 +33,7 @@ library;
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
+import 'topic.dart';
 
 /// The presence a socket of a `Subscription` holds on a [topic] while it is
 /// open: under [key], usually the account of its caller, with [state].
@@ -67,8 +67,7 @@ final class Presence {
   /// Throws an [ArgumentError] when [key] is not letters, digits, `_`, `.`,
   /// `@` and `-`, up to 128 characters, and what [encodeState] throws for
   /// [state].
-  Presence(this.topic, {required this.key, Object? state, this.tracks = false})
-    : state = encodeState(state) {
+  Presence(this.topic, {required this.key, Object? state, this.tracks = false}) : state = encodeState(state) {
     if (!Topic.isKey(key)) {
       throw ArgumentError.value(
         key,

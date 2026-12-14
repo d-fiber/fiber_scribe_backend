@@ -30,13 +30,14 @@
 import 'dart:convert';
 
 import 'package:engine/services.dart' show ValkeyDelayedSet, ValkeyQueueKeys;
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../../../clients/valkey/connection/valkey_client.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../addressing/queue_keys.dart';
+import '../../brokers/broker.dart';
+import '../../job/envelope.dart';
+import '../../loop/polling_loop.dart';
+import 'delayed_jobs.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.
@@ -167,9 +168,7 @@ final class ValkeyDelayedJobs implements DelayedJobs {
         fields: {'count': unreadable},
       );
     }
-    return due.length == DelayedJobs.turnSize
-        ? published.length + await promote()
-        : published.length;
+    return due.length == DelayedJobs.turnSize ? published.length + await promote() : published.length;
   }
 
   /// Removes each member of [done] from the set, with the entry of its

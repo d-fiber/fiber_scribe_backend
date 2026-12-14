@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/valkey/connection/valkey_client.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../types/errors/programming_error.dart';
+import 'connection/valkey_client.dart';
+import 'connection/valkey_url.dart';
+import 'pubsub/valkey_subscriber.dart';
 
 /// The connection to Valkey a scribe project shares, opened once per
 /// process.
@@ -60,9 +60,7 @@ abstract final class Valkey {
   /// The client routes use.
   ///
   /// Throws a [StateError] before [open].
-  static ValkeyClient get client =>
-      _client ??
-      (throw StateError('Valkey is not open: call Valkey.open in init.'));
+  static ValkeyClient get client => _client ?? (throw StateError('Valkey is not open: call Valkey.open in init.'));
 
   /// Opens the client to [url] and checks that Valkey answers.
   ///

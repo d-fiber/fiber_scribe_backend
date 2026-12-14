@@ -29,17 +29,17 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/session/session_opening.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../http/rate_limit/rate_limiter.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../device/device_proof.dart';
+import '../../limits/auth_limits.dart';
+import '../../message/mail/auth_notice.dart';
+import '../../session/session_opening.dart';
+import '../../sign_in/sign_in_result.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
 
 /// Gives the second factor [code] for the ticket [challenge] of [role],
 /// from the [device] that holds it, and answers how the sign-in ended.
@@ -92,11 +92,8 @@ Future<SignInResult> confirmSecondFactor(
   }
   final enrolling = token.purpose == TokenPurpose.mfaEnrollment;
   final factors = runtime.factors;
-  final byApp = enrolling
-      ? await factors.confirm(account.id, code)
-      : await factors.verify(account.id, code);
-  final byRecovery =
-      !byApp && !enrolling && await factors.spendRecoveryCode(account.id, code);
+  final byApp = enrolling ? await factors.confirm(account.id, code) : await factors.verify(account.id, code);
+  final byRecovery = !byApp && !enrolling && await factors.spendRecoveryCode(account.id, code);
   if (!byApp && !byRecovery) {
     return const SignInRefused(SignInRefusal.invalidCredentials);
   }
@@ -105,9 +102,7 @@ Future<SignInResult> confirmSecondFactor(
     return const SignInRefused(SignInRefusal.invalidCredentials);
   }
   if (await refusalOf(role, account) case final refused?) return refused;
-  final recoveryCodes = enrolling
-      ? await factors.newRecoveryCodes(account.id)
-      : null;
+  final recoveryCodes = enrolling ? await factors.newRecoveryCodes(account.id) : null;
   if (enrolling) {
     await runtime.messages.notify(role, account, AuthNoticeKind.mfaEnabled);
   }

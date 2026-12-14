@@ -30,19 +30,19 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/job_judge.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/leases.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/message_actions.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/settlement.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/queue_message.dart';
-import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/capabilities/shared/in_flight.dart';
-import 'package:scribe/src/capabilities/shared/job_seal.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../shared/in_flight.dart';
+import '../../../shared/job_seal.dart';
+import '../brokers/broker.dart';
+import '../job/queue_message.dart';
+import '../loop/polling_loop.dart';
+import '../queue_client.dart';
+import '../sending/delayed/delayed_jobs.dart';
+import 'job_judge.dart';
+import 'leases.dart';
+import 'message_actions.dart';
+import 'settlement.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.
@@ -246,16 +246,15 @@ final class Worker<T extends JsonModel> {
   /// server. The messages of a group that failed this way are left to the
   /// broker, which hands them out again once their lease runs out, counted
   /// as one more delivery.
-  Future<void> _guarded(List<ReceivedMessage> deliveries) =>
-      _settle(deliveries).then<void>(
-        (_) {},
-        onError: (Object error, StackTrace stackTrace) => _log.error(
-          'queue work failed, its messages are left to the broker',
-          fields: {'queue': queue.name, 'count': deliveries.length},
-          error: error,
-          stackTrace: stackTrace,
-        ),
-      );
+  Future<void> _guarded(List<ReceivedMessage> deliveries) => _settle(deliveries).then<void>(
+    (_) {},
+    onError: (Object error, StackTrace stackTrace) => _log.error(
+      'queue work failed, its messages are left to the broker',
+      fields: {'queue': queue.name, 'count': deliveries.length},
+      error: error,
+      stackTrace: stackTrace,
+    ),
+  );
 
   /// Waits for every handler started so far.
   Future<void> settled() => _running.settled();
@@ -314,15 +313,13 @@ final class Worker<T extends JsonModel> {
       );
     } on Object catch (error, stackTrace) {
       await Future.wait([
-        for (final (delivery, message) in ready)
-          _judge.failed(message, error, stackTrace).apply(delivery, _actions),
+        for (final (delivery, message) in ready) _judge.failed(message, error, stackTrace).apply(delivery, _actions),
       ]);
       _overruns.add(work.then<void>((_) {}, onError: (Object _) {}));
       return;
     }
     await Future.wait([
-      for (final (delivery, _) in ready)
-        const Acknowledged().apply(delivery, _actions),
+      for (final (delivery, _) in ready) const Acknowledged().apply(delivery, _actions),
     ]);
   }
 }

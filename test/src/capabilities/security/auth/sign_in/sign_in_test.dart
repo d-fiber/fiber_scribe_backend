@@ -84,9 +84,7 @@ void main() {
         ),
       );
       final challenge = (result as ChallengeRequired).challenge;
-      final code = sentMails()
-          .lastWhere((m) => m.purpose == TokenPurpose.signIn)
-          .secret;
+      final code = sentMails().lastWhere((m) => m.purpose == TokenPurpose.signIn).secret;
       expect(
         await asRequest(
           () => user.signIn.confirm(
@@ -274,9 +272,7 @@ void main() {
       await closeAuth();
       await openAuth([watched]);
       final (email, device) = await signedUp(role: watched);
-      final account = (await accountTable
-          .where((o) => o.role.eq('watched')..email.eq(email))
-          .one())!;
+      final account = (await accountTable.where((o) => o.role.eq('watched')..email.eq(email)).one())!;
       banning = true;
       final result = await asRequest(
         () => watched.signIn.password(
@@ -328,8 +324,7 @@ void main() {
     return (result as ChallengeRequired).challenge;
   }
 
-  String lastCode() =>
-      sentMails().lastWhere((m) => m.purpose == TokenPurpose.signIn).secret;
+  String lastCode() => sentMails().lastWhere((m) => m.purpose == TokenPurpose.signIn).secret;
 
   test('removes a code at its fifth wrong guess', () async {
     final (email, _) = await signedUp();
@@ -409,9 +404,7 @@ void main() {
     final device = freshDevice();
     final challenge = await challengeOf(email, device);
     final code = lastCode();
-    await accountTable
-        .where((o) => o.role.eq('user')..email.eq(email))
-        .update((o) => o.email(freshEmail()));
+    await accountTable.where((o) => o.role.eq('user')..email.eq(email)).update((o) => o.email(freshEmail()));
     expect(
       await asRequest(
         () => user.signIn.confirm(

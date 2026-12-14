@@ -63,6 +63,5 @@ final class CoseKey {
 
   /// Whether [signature] is this key's signature of [message], in the form
   /// WebAuthn sends it: DER for ECDSA, the raw block for RSA.
-  bool verifies(List<int> message, List<int> signature) =>
-      verifyCoseSignature(_bytes, message, signature);
+  bool verifies(List<int> message, List<int> signature) => verifyCoseSignature(_bytes, message, signature);
 }

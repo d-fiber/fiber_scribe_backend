@@ -28,11 +28,12 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/departure.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
-import 'package:scribe/src/capabilities/storage/cache/drivers/valkey_cache_store.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../../../clients/valkey/valkey.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../../../storage/cache/drivers/valkey_cache_store.dart';
+import '../departure.dart';
+import '../outgoing_job.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.

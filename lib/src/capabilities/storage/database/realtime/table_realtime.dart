@@ -35,20 +35,21 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
-import 'package:scribe/src/capabilities/storage/database/realtime/caller_reads.dart';
-import 'package:scribe/src/capabilities/storage/database/realtime/table_topic.dart';
-import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
-import 'package:scribe/src/clients/postgres/reaction/row_change.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
-import 'package:scribe/src/clients/postgres/table/field/field.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/process/metrics/metrics.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/scope/caller.dart';
+
+import '../../../../clients/postgres/reaction/reactions.dart';
+import '../../../../clients/postgres/reaction/row_change.dart';
+import '../../../../clients/postgres/sql/sql_statement.dart';
+import '../../../../clients/postgres/table/condition/condition.dart';
+import '../../../../clients/postgres/table/field/field.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../process/metrics/metrics.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../../types/scope/caller.dart';
+import '../../../shared/realtime/realtime_bus.dart';
+import '../../../shared/realtime/realtime_event.dart';
+import '../../../shared/realtime/topic.dart';
+import 'caller_reads.dart';
+import 'table_topic.dart';
 
 /// The logger of the realtime of the tables, whose lines carry the scope
 /// `realtime`.
@@ -300,9 +301,7 @@ final class TableRealtime<T extends JsonModel, W extends Where<W>> {
     Topic topic,
   ) {
     final filter = topic is TableTopic<W> ? topic.filter : null;
-    final conditions = filter == null
-        ? const <Condition>[]
-        : filter(columns()).conditions;
+    final conditions = filter == null ? const <Condition>[] : filter(columns()).conditions;
     final seen = _seen[event] ??= {};
     final reader = perCaller ? CallerReads.keyOf(caller) : '*';
     return seen['$reader ${_conditionKey(conditions)}'] ??= _viewFor(
@@ -329,9 +328,7 @@ final class TableRealtime<T extends JsonModel, W extends Where<W>> {
     } when key.keys.toSet().containsAll(primaryKey)) {
       final row = published['row'];
       if (!perCaller && conditions.isEmpty) {
-        return published.containsKey('before')
-            ? RealtimeEvent(event.topicId, _shown(change, kind, key, row))
-            : event;
+        return published.containsKey('before') ? RealtimeEvent(event.topicId, _shown(change, kind, key, row)) : event;
       }
       if (kind == 'deleted') {
         return RealtimeEvent(
@@ -349,8 +346,7 @@ final class TableRealtime<T extends JsonModel, W extends Where<W>> {
           _withRow(change, kind, key, read.toJson()),
         );
       }
-      if (kind != 'updated' ||
-          (!perCaller && _stayedOut(conditions, published['before'], row))) {
+      if (kind != 'updated' || (!perCaller && _stayedOut(conditions, published['before'], row))) {
         return null;
       }
       return RealtimeEvent(event.topicId, _head(change, 'left', key));
@@ -516,9 +512,7 @@ final class TableRealtime<T extends JsonModel, W extends Where<W>> {
     String kind,
     Map<String, Object?> key,
     Object? row,
-  ) => row is Map<String, Object?>
-      ? _withRow(id, kind, key, row)
-      : _head(id, kind, key);
+  ) => row is Map<String, Object?> ? _withRow(id, kind, key, row) : _head(id, kind, key);
 
   /// The event of the change numbered [id], of [kind], to the row of the
   /// primary key [key], without the row.
@@ -556,8 +550,7 @@ final class TableRealtime<T extends JsonModel, W extends Where<W>> {
       try {
         await RealtimeBus.current.publishEncoded(topic, payload);
         _delays.observe(
-          DateTime.now().difference(change.at).inMicroseconds /
-              Duration.microsecondsPerSecond,
+          DateTime.now().difference(change.at).inMicroseconds / Duration.microsecondsPerSecond,
           [name],
         );
         return;

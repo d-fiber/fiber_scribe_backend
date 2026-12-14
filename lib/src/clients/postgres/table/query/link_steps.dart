@@ -47,12 +47,7 @@ part of 'query.dart';
 ///     .get();
 /// final (customer, articles) = rows.first; // Customer, List<Article>
 /// ```
-extension HasManyThrough<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  J extends JsonModel,
-  JW extends Where<JW>
->
+extension HasManyThrough<PW extends Where<PW>, P extends JsonModel, J extends JsonModel, JW extends Where<JW>>
     on HasMany<PW, P, J, JW, J> {
   /// The rows [target] names from each join row of this relation, the
   /// many-to-many relation through the join table.
@@ -83,12 +78,7 @@ extension HasManyThrough<
 /// final (order, lines) = rows.first;
 /// final (line, sameOrder) = lines.first; // OrderLine, Order?
 /// ```
-extension HasManyInclude<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>
->
+extension HasManyInclude<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>>
     on HasMany<PW, P, C, CW, C> {
   /// This relation, each row read with what [link] loads for it:
   /// `(row, loaded)`.
@@ -114,13 +104,7 @@ extension HasManyInclude<
 /// final (customer, orders) = rows.first;
 /// final (order, lines, notes) = orders.first;
 /// ```
-extension HasManyAnd<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  X
->
+extension HasManyAnd<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, X>
     on HasMany<PW, P, C, CW, (C, X)> {
   /// This relation, each row read with what [link] loads for it as well:
   /// `(row, first, second)`.
@@ -148,14 +132,7 @@ extension HasManyAnd<
 ///         .and((o) => o.orderLines.count))
 ///     .get();
 /// ```
-extension HasManyAndMore<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  X,
-  Y
->
+extension HasManyAndMore<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, X, Y>
     on HasMany<PW, P, C, CW, (C, X, Y)> {
   /// This relation, each row read with what [link] loads for it as well:
   /// `(row, first, second, third)`.
@@ -182,12 +159,7 @@ extension HasManyAndMore<
 ///     .get();
 /// final (line, order) = rows.first; // OrderLine, (Order, List<Note>)?
 /// ```
-extension BelongsToInclude<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>
->
+extension BelongsToInclude<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>>
     on BelongsTo<PW, P, C, CW, C> {
   /// This relation, its row read with what [link] loads for it:
   /// `(row, loaded)`.
@@ -211,13 +183,7 @@ extension BelongsToInclude<
 ///     .include((l) => l.order.include((o) => o.notes).and((o) => o.orderLines))
 ///     .get();
 /// ```
-extension BelongsToAnd<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  X
->
+extension BelongsToAnd<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, X>
     on BelongsTo<PW, P, C, CW, (C, X)> {
   /// This relation, its row read with what [link] loads for it as well:
   /// `(row, first, second)`.
@@ -245,14 +211,7 @@ extension BelongsToAnd<
 ///         .and((o) => o.orderLines.count))
 ///     .get();
 /// ```
-extension BelongsToAndMore<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  X,
-  Y
->
+extension BelongsToAndMore<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, X, Y>
     on BelongsTo<PW, P, C, CW, (C, X, Y)> {
   /// This relation, its row read with what [link] loads for it as well:
   /// `(row, first, second, third)`.

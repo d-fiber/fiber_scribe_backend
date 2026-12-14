@@ -45,6 +45,5 @@ import 'dart:math';
 extension WholeSeconds on Duration {
   /// This duration in whole seconds, rounded up, and one for a duration of
   /// zero or less.
-  int get wholeSeconds =>
-      max(1, (inMicroseconds / Duration.microsecondsPerSecond).ceil());
+  int get wholeSeconds => max(1, (inMicroseconds / Duration.microsecondsPerSecond).ceil());
 }

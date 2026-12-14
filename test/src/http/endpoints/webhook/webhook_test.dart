@@ -128,21 +128,18 @@ Future<Reply> _deliver(
 
 String _withPrefix(String prefix) {
   final url = Uri.parse(
-    Platform.environment['VALKEY_TEST_URL'] ??
-        (throw StateError('VALKEY_TEST_URL is not set')),
+    Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
   );
   return '${url.replace(queryParameters: {...url.queryParameters, 'prefix': prefix})}';
 }
 
 Future<void> _openUnprefixed() => Valkey.open(
-  Platform.environment['VALKEY_TEST_URL'] ??
-      (throw StateError('VALKEY_TEST_URL is not set')),
+  Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
 );
 
 var _deliveries = 0;
 
-String _newDelivery() =>
-    'delivery-${DateTime.now().microsecondsSinceEpoch}-${_deliveries++}';
+String _newDelivery() => 'delivery-${DateTime.now().microsecondsSinceEpoch}-${_deliveries++}';
 
 String _keyOf(String secret, String delivery, String body) =>
     'scribe:webhook:$secret:${sha256.convert(utf8.encode('$delivery\n$body'))}';
@@ -263,8 +260,7 @@ void main() {
     });
 
     test('refuses a timestamp too old or too far ahead', () {
-      bool at(Duration shift) =>
-          _standard.verifies(_specHeaders(), _specBody, _specSentAt.add(shift));
+      bool at(Duration shift) => _standard.verifies(_specHeaders(), _specBody, _specSentAt.add(shift));
 
       expect(at(const Duration(minutes: 4)), isTrue);
       expect(at(const Duration(minutes: 6)), isFalse);
@@ -356,8 +352,7 @@ void main() {
   group('Webhook deliveries', () {
     setUpAll(() async {
       await Valkey.open(
-        Platform.environment['VALKEY_TEST_URL'] ??
-            (throw StateError('VALKEY_TEST_URL is not set')),
+        Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
       );
     });
 
@@ -534,9 +529,7 @@ void main() {
 
   group('Webhook deliveries without Valkey at the end', () {
     test('answers the work it did when Valkey fails to mark it', () async {
-      final url =
-          Platform.environment['VALKEY_TEST_URL'] ??
-          (throw StateError('VALKEY_TEST_URL is not set'));
+      final url = Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set'));
       final valve = await _Valve.open(url);
       addTearDown(valve.close);
       await Valkey.open(valve.urlFor(url));

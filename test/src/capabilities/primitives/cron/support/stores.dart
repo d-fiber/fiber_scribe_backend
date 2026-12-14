@@ -51,8 +51,7 @@ final class BrokenStore implements CacheStore {
   Future<String?> get(String key) async => _fail(failure);
 
   @override
-  Future<bool> claim(String key, String token, Duration hold) async =>
-      _fail(failure);
+  Future<bool> claim(String key, String token, Duration hold) async => _fail(failure);
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -75,8 +74,7 @@ final class PauselessStore implements CacheStore {
   Future<String?> get(String key) async => _fail(failure);
 
   @override
-  Future<bool> claim(String key, String token, Duration hold) =>
-      _locks.claim(key, token, hold);
+  Future<bool> claim(String key, String token, Duration hold) => _locks.claim(key, token, hold);
 
   @override
   Future<bool> release(String key, String token) => _locks.release(key, token);
@@ -101,8 +99,7 @@ final class LocklessStore implements CacheStore {
   Future<String?> get(String key) => _memory.get(key);
 
   @override
-  Future<bool> claim(String key, String token, Duration hold) async =>
-      _fail(failure);
+  Future<bool> claim(String key, String token, Duration hold) async => _fail(failure);
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -124,19 +121,16 @@ final class StatelessStore implements CacheStore {
   Future<String?> get(String key) => _locks.get(key);
 
   @override
-  Future<bool> claim(String key, String token, Duration hold) =>
-      _locks.claim(key, token, hold);
+  Future<bool> claim(String key, String token, Duration hold) => _locks.claim(key, token, hold);
 
   @override
   Future<bool> release(String key, String token) => _locks.release(key, token);
 
   @override
-  Future<void> set(String key, String value, Duration ttl) async =>
-      _fail(failure);
+  Future<void> set(String key, String value, Duration ttl) async => _fail(failure);
 
   @override
-  Future<void> setMany(List<(String, String, Duration)> entries) async =>
-      _fail(failure);
+  Future<void> setMany(List<(String, String, Duration)> entries) async => _fail(failure);
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -158,19 +152,16 @@ final class UnreleasableStore implements CacheStore {
   Future<String?> get(String key) => _memory.get(key);
 
   @override
-  Future<bool> claim(String key, String token, Duration hold) =>
-      _memory.claim(key, token, hold);
+  Future<bool> claim(String key, String token, Duration hold) => _memory.claim(key, token, hold);
 
   @override
   Future<bool> release(String key, String token) async => _fail(failure);
 
   @override
-  Future<void> set(String key, String value, Duration ttl) =>
-      _memory.set(key, value, ttl);
+  Future<void> set(String key, String value, Duration ttl) => _memory.set(key, value, ttl);
 
   @override
-  Future<void> setMany(List<(String, String, Duration)> entries) =>
-      _memory.setMany(entries);
+  Future<void> setMany(List<(String, String, Duration)> entries) => _memory.setMany(entries);
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -178,5 +169,4 @@ final class UnreleasableStore implements CacheStore {
 
 /// Throws [failure], an [Exception] or an [Error] chosen by the test, with
 /// the trace of the call.
-Never _fail(Object failure) =>
-    Error.throwWithStackTrace(failure, StackTrace.current);
+Never _fail(Object failure) => Error.throwWithStackTrace(failure, StackTrace.current);

@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/gate/job_gate.dart';
+import 'gate/job_gate.dart';
 
 /// A job ready to leave: its identifier, its envelope, and the gate it
 /// passes.

@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../types/errors/programming_error.dart';
 
 /// The settings [read] takes from the kit's reading of an address, an
 /// [AddressRefusal] turned into the [ConfigurationError] scribe reports.

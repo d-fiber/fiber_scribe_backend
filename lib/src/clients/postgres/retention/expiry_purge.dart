@@ -28,10 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
+import '../database/database.dart';
+import '../evolution/migrations/migrations.dart';
+import '../protection/owner/row_scope.dart';
+import '../sql/sql_identifier.dart';
 
 /// Removes the rows past their `expires`, and the changes of the history
 /// past the `keep` of their `audited`, of every table registered with the

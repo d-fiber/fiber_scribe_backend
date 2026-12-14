@@ -107,9 +107,7 @@ abstract class Webhook<T> extends _BodyEndpoint<T> {
   Future<Result> _run(RequestContext context) async {
     final delivery = signature.deliveryOf(context.request.headers);
     if (delivery == null) return super._run(context);
-    final signed = signature.signsDelivery
-        ? delivery
-        : '$delivery\n${await context.request.body()}';
+    final signed = signature.signsDelivery ? delivery : '$delivery\n${await context.request.body()}';
     final ledger = _DeliveryLedger(signature, signed);
     switch (await ledger.claim(handlingFor)) {
       case _Claim.handled:

@@ -40,7 +40,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/http/auth/same_secret.dart';
+import '../../../../http/auth/same_secret.dart';
 
 /// The SHA-256 of [text], in hexadecimal.
 ///
@@ -50,8 +50,7 @@ import 'package:scribe/src/http/auth/same_secret.dart';
 String sha256Hex(String text) => sha256.convert(utf8.encode(text)).toString();
 
 /// The HMAC-SHA256 of [text] keyed with [key], in hexadecimal.
-String hmacHex(String key, String text) =>
-    Hmac(sha256, utf8.encode(key)).convert(utf8.encode(text)).toString();
+String hmacHex(String key, String text) => Hmac(sha256, utf8.encode(key)).convert(utf8.encode(text)).toString();
 
 /// A key of 32 bytes for [purpose], derived from [secret] with HKDF-SHA256
 /// (RFC 5869), extracted under the salt `scribe-auth`.
@@ -66,12 +65,10 @@ String hmacHex(String key, String text) =>
 /// ```dart
 /// deriveKey(sessionSecret, 'access-token v1').length; // 32
 /// ```
-List<int> deriveKey(String secret, String purpose) =>
-    kit.deriveKey(secret, purpose);
+List<int> deriveKey(String secret, String purpose) => kit.deriveKey(secret, purpose);
 
 /// Whether the digest [presented] is [stored], compared in constant time.
 ///
 /// A [stored] digest that is null or empty matches nothing, so a row read
 /// without its secret column refuses every secret.
-bool sameDigest(String? stored, String presented) =>
-    stored != null && sameSecret(stored, presented);
+bool sameDigest(String? stored, String presented) => stored != null && sameSecret(stored, presented);

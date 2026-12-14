@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_event.dart';
+import '../realtime_event.dart';
 
 /// What a transport tells the bus that built it: each event that arrives,
 /// with its topic id, its payload and its place among the events its family

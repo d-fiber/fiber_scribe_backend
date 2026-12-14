@@ -27,13 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
-import 'package:scribe/src/capabilities/shared/failure_log.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../shared/failure_log.dart';
+import '../cron_event.dart';
+import '../run/cron_try.dart';
+import '../run/outcome.dart';
+import 'cron_news.dart';
+import 'cron_observer.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');
@@ -128,8 +128,7 @@ final class LogObserver implements CronObserver {
   static String _skipMessage(CronSkip reason) => switch (reason) {
     CronSkip.paused => 'occurrence skipped, paused',
     CronSkip.runningHere => 'previous occurrence still running here, skipped',
-    CronSkip.runningElsewhere =>
-      'previous occurrence still running elsewhere, skipped',
+    CronSkip.runningElsewhere => 'previous occurrence still running elsewhere, skipped',
     CronSkip.lockFailed => 'occurrence skipped, the lock could not be taken',
     CronSkip.retryDropped => 'retry dropped, the next occurrence came first',
     CronSkip.pauseUnread => 'occurrence skipped, the pause could not be read',

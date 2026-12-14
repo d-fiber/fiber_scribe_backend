@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/valkey/valkey.dart';
-import 'package:scribe/src/http/rate_limit/drivers/local_rate_limiter.dart';
-import 'package:scribe/src/http/rate_limit/drivers/memory_rate_limiter.dart';
-import 'package:scribe/src/http/rate_limit/drivers/rate_limit_driver.dart';
-import 'package:scribe/src/http/rate_limit/drivers/valkey_rate_limiter.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../clients/valkey/valkey.dart';
+import '../../types/errors/programming_error.dart';
+import 'drivers/local_rate_limiter.dart';
+import 'drivers/memory_rate_limiter.dart';
+import 'drivers/rate_limit_driver.dart';
+import 'drivers/valkey_rate_limiter.dart';
+import 'rate_decision.dart';
+import 'rate_limit.dart';
 
 /// The decision of the rate limiter on one call of `bucket` under `limit`.
 ///
@@ -44,8 +44,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// whether it would pass. [RateLimiter.open] and [RateLimiter.useMemory]
 /// fill both from the `hit` and `peek` of one [RateLimitDriver], and
 /// [RateLimiter.refundPort] from its `refund`.
-typedef RateLimiterPort =
-    Future<RateDecision> Function(RateLimit limit, String bucket);
+typedef RateLimiterPort = Future<RateDecision> Function(RateLimit limit, String bucket);
 
 /// Gives back one call that [RateLimiter.port] let through on `bucket`
 /// under `limit`, the shape of [RateLimiter.refundPort].
@@ -110,8 +109,7 @@ abstract final class RateLimiter {
   /// RateLimiter.port = limiter.hit;
   /// addTearDown(() => RateLimiter.port = null);
   /// ```
-  static RateLimiterPort get port =>
-      _port ?? (limit, bucket) async => _local.hit(limit, bucket);
+  static RateLimiterPort get port => _port ?? (limit, bucket) async => _local.hit(limit, bucket);
 
   static set port(RateLimiterPort? port) => _port = port;
 
@@ -128,8 +126,7 @@ abstract final class RateLimiter {
   /// RateLimiter.port = limiter.hit;
   /// RateLimiter.peekPort = limiter.peek;
   /// ```
-  static RateLimiterPort get peekPort =>
-      _peekPort ?? (limit, bucket) async => _local.peek(limit, bucket);
+  static RateLimiterPort get peekPort => _peekPort ?? (limit, bucket) async => _local.peek(limit, bucket);
 
   static set peekPort(RateLimiterPort? port) => _peekPort = port;
 
@@ -147,8 +144,7 @@ abstract final class RateLimiter {
   /// if (await RateLimiter.port(limit, bucket) case Limited()) return;
   /// if (await check()) await RateLimiter.refundPort(limit, bucket);
   /// ```
-  static RateRefundPort get refundPort =>
-      _refundPort ?? (limit, bucket) async => _local.refund(limit, bucket);
+  static RateRefundPort get refundPort => _refundPort ?? (limit, bucket) async => _local.refund(limit, bucket);
 
   static set refundPort(RateRefundPort? port) => _refundPort = port;
 

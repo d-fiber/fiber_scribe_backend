@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../../types/models/json_model.dart';
+import '../../../types/scope/system.dart';
 
 /// A change of one row of a table, as a reaction receives it: a row
 /// created, updated or deleted.
@@ -105,8 +105,7 @@ final class UpdatedRow<T> extends RowChange<T> {
   /// ```dart
   /// if (change.changed((o) => o.status)) ...
   /// ```
-  bool changed(Object? Function(T row) field) =>
-      !_same(field(before), field(after));
+  bool changed(Object? Function(T row) field) => !_same(field(before), field(after));
 
   /// Whether [a] and [b] hold the same values, compared by content.
   static bool _same(Object? a, Object? b) => switch ((a, b)) {
@@ -117,8 +116,7 @@ final class UpdatedRow<T> extends RowChange<T> {
             for (var i = 0; i < a.length; i++) i,
           ].every((i) => _same(a[i], b[i])),
     (final Map<Object?, Object?> a, final Map<Object?, Object?> b) =>
-      a.length == b.length &&
-          a.keys.every((key) => b.containsKey(key) && _same(a[key], b[key])),
+      a.length == b.length && a.keys.every((key) => b.containsKey(key) && _same(a[key], b[key])),
     _ => a == b,
   };
 }

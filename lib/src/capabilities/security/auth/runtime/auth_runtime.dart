@@ -27,21 +27,21 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_settings.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/factors.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/passkey_store.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/webauthn.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/breached_passwords.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/password_hasher.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/apple/apple_tokens.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/identity_provider.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/provider/verification/id_token_verifier.dart';
-import 'package:scribe/src/capabilities/security/auth/device/devices.dart';
-import 'package:scribe/src/capabilities/security/auth/message/auth_messages.dart';
-import 'package:scribe/src/capabilities/security/auth/session/sessions.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/session_keys.dart';
-import 'package:scribe/src/capabilities/security/auth/token/one_time_tokens.dart';
+import '../auth_client.dart';
+import '../auth_settings.dart';
+import '../credential/mfa/factors.dart';
+import '../credential/passkey/passkey_store.dart';
+import '../credential/passkey/webauthn/webauthn.dart';
+import '../credential/password/breached_passwords.dart';
+import '../credential/password/password_hasher.dart';
+import '../credential/provider/apple/apple_tokens.dart';
+import '../credential/provider/identity_provider.dart';
+import '../credential/provider/verification/id_token_verifier.dart';
+import '../device/devices.dart';
+import '../message/auth_messages.dart';
+import '../session/sessions.dart';
+import '../session/token/session_keys.dart';
+import '../token/one_time_tokens.dart';
 
 /// What the flows of the roles share, built once by `AuthCapability.open`
 /// and replaced whole by the next.

@@ -53,8 +53,7 @@ const ColumnSchema _position = ColumnSchema(
 
 const TableSchema _stamped = TableSchema('stamped', [_key, _position]);
 
-const String _moveToVersion7 =
-    'ALTER TABLE "stamped" ALTER COLUMN "id" SET DEFAULT scribe_uuidv7();';
+const String _moveToVersion7 = 'ALTER TABLE "stamped" ALTER COLUMN "id" SET DEFAULT scribe_uuidv7();';
 
 Future<List<Row>> _sql(String text, [List<Object?> parameters = const []]) =>
     Postgres.unscopedSql(_system, text, parameters);

@@ -28,10 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../capabilities/primitives/cron/cron_client.dart';
+import '../../capabilities/primitives/queue/queue_client.dart';
+import '../../process/config/environment.dart';
+import '../../types/models/json_model.dart';
 
 /// One capability a scribe server opens from its environment: how it
 /// opens, how its background work starts, and how it closes.
@@ -125,13 +125,11 @@ final class CapabilityOpening {
 
   /// The queues to consume: those the capabilities brought, then those of
   /// the project.
-  List<QueueClient<JsonModel>> get queues =>
-      List.unmodifiable([..._queues, ..._projectQueues]);
+  List<QueueClient<JsonModel>> get queues => List.unmodifiable([..._queues, ..._projectQueues]);
 
   /// The crons to run: those of the project, then those the capabilities
   /// brought.
-  List<CronClient> get crons =>
-      List.unmodifiable([..._projectCrons, ..._crons]);
+  List<CronClient> get crons => List.unmodifiable([..._projectCrons, ..._crons]);
 
   /// Adds [queue], which a capability brings, to [queues].
   void addQueue(QueueClient<JsonModel> queue) => _queues.add(queue);

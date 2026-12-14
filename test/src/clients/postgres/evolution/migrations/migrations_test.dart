@@ -83,8 +83,7 @@ void main() {
     test('reads one migration per version, in the order of the numbers, '
         'v10 after v9', () async {
       final folder = await _migrationsFolder({
-        for (var number = 1; number <= 10; number++)
-          'v$number/step.sql': 'SELECT $number;',
+        for (var number = 1; number <= 10; number++) 'v$number/step.sql': 'SELECT $number;',
       });
 
       final migrations = Migrations.read(folder);
@@ -127,8 +126,7 @@ void main() {
     test('runs a concurrent file outside a transaction', () async {
       final folder = await _migrationsFolder({
         'v1/todos.sql': 'CREATE TABLE todos (title text);',
-        'v2/todos_title.concurrently.sql':
-            'CREATE INDEX CONCURRENTLY IF NOT EXISTS t ON todos (title);',
+        'v2/todos_title.concurrently.sql': 'CREATE INDEX CONCURRENTLY IF NOT EXISTS t ON todos (title);',
       });
 
       final migrations = Migrations.read(folder);
@@ -199,8 +197,7 @@ void main() {
     test('refuses a concurrent file beside another file', () async {
       final folder = await _migrationsFolder({
         'v1/todos.sql': 'CREATE TABLE todos (title text);',
-        'v1/todos_title.concurrently.sql':
-            'CREATE INDEX CONCURRENTLY IF NOT EXISTS t ON todos (title);',
+        'v1/todos_title.concurrently.sql': 'CREATE INDEX CONCURRENTLY IF NOT EXISTS t ON todos (title);',
       });
 
       expect(

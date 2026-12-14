@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/message_actions.dart';
+import '../brokers/broker.dart';
+import 'message_actions.dart';
 
 /// What becomes of a message the consumer holds.
 ///
@@ -65,8 +65,7 @@ final class Acknowledged extends Settlement {
   const Acknowledged();
 
   @override
-  Future<void> apply(ReceivedMessage message, MessageActions actions) =>
-      actions.acknowledge(message);
+  Future<void> apply(ReceivedMessage message, MessageActions actions) => actions.acknowledge(message);
 }
 
 /// A message whose job runs again at [attempt] after [delay]: a retry, a
@@ -83,8 +82,7 @@ final class Parked extends Settlement {
   final Duration delay;
 
   @override
-  Future<void> apply(ReceivedMessage message, MessageActions actions) =>
-      actions.park(message, attempt, delay);
+  Future<void> apply(ReceivedMessage message, MessageActions actions) => actions.park(message, attempt, delay);
 }
 
 /// A message moved to the dead-letter queue, for [reason].
@@ -97,6 +95,5 @@ final class Buried extends Settlement {
   final String reason;
 
   @override
-  Future<void> apply(ReceivedMessage message, MessageActions actions) =>
-      actions.bury(message, reason);
+  Future<void> apply(ReceivedMessage message, MessageActions actions) => actions.bury(message, reason);
 }

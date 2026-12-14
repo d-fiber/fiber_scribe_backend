@@ -132,10 +132,9 @@ final class _TableFollows {
       held.askedAt = DateTime.now();
       return Future.value(true);
     }
-    return _starting[table] ??= _start(table, stillFollowed, onLapse)
-        .whenComplete(() {
-          _starting.remove(table);
-        });
+    return _starting[table] ??= _start(table, stillFollowed, onLapse).whenComplete(() {
+      _starting.remove(table);
+    });
   }
 
   /// Takes the lease of [table], then waits for the writes in flight, and
@@ -222,15 +221,14 @@ final class _TableFollows {
 
   /// Moves the moment of each of [tables] [lease] ahead of the clock of
   /// Postgres, never back; a table whose sequence is gone is skipped.
-  static Future<void> _extend(List<String> tables, Duration lease) =>
-      Postgres.internalSql(
-        'SELECT setval(r, greatest(coalesce(pg_sequence_last_value(r), 0), '
-        r'extract(epoch FROM clock_timestamp())::bigint + $2)) FROM '
-        "(SELECT to_regclass(format('%I.%I', current_schema(), "
-        r"'__follow_' || t || '__')) AS r FROM unnest($1::text[]) AS t) s "
-        'WHERE r IS NOT NULL',
-        [tables, lease.inSeconds],
-      );
+  static Future<void> _extend(List<String> tables, Duration lease) => Postgres.internalSql(
+    'SELECT setval(r, greatest(coalesce(pg_sequence_last_value(r), 0), '
+    r'extract(epoch FROM clock_timestamp())::bigint + $2)) FROM '
+    "(SELECT to_regclass(format('%I.%I', current_schema(), "
+    r"'__follow_' || t || '__')) AS r FROM unnest($1::text[]) AS t) s "
+    'WHERE r IS NOT NULL',
+    [tables, lease.inSeconds],
+  );
 
   /// Waits for every transaction that held an identifier now to end, up
   /// to [settleLimit] for [table].
@@ -268,8 +266,7 @@ final class _TableFollows {
 final class _Follow {
   /// The follow whose clients [stillFollowed] counts, [onLapse] told when
   /// it lapses, its lease ending at [until].
-  _Follow(this.stillFollowed, this.onLapse, this.until)
-    : askedAt = DateTime.now();
+  _Follow(this.stillFollowed, this.onLapse, this.until) : askedAt = DateTime.now();
 
   /// Whether a client of this instance still follows the table.
   final bool Function() stillFollowed;

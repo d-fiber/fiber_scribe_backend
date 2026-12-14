@@ -31,12 +31,12 @@ import 'dart:io';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
-import 'package:scribe/src/http/messages/method.dart';
-import 'package:scribe/src/http/routing/cascade.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/http/web_socket/route_socket.dart';
-import 'package:scribe/src/http/web_socket/upgrade.dart';
+import '../messages/method.dart';
+import '../routing/cascade.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
+import '../web_socket/route_socket.dart';
+import '../web_socket/upgrade.dart';
 
 /// The path under which `scribe dev` serves alchemy, `/_alchemy`, which
 /// no route of a project answers, in development as in production.
@@ -106,14 +106,12 @@ Handler withAlchemy(Handler project, {int? api, String? site}) {
   final router = Router()
     ..mount(
       '$alchemyPath/api',
-      (RequestContext context) => _isUpgrade(context.request)
-          ? _relaySocket(context, api)
-          : _forward(context.request, api),
+      (RequestContext context) =>
+          _isUpgrade(context.request) ? _relaySocket(context, api) : _forward(context.request, api),
     )
     ..mount(alchemyPath, _siteFiles(site));
   final withSite = Cascade().add(router.call).add(project).handler;
-  return (context) =>
-      _fromThisMachine(context.request) ? withSite(context) : project(context);
+  return (context) => _fromThisMachine(context.request) ? withSite(context) : project(context);
 }
 
 /// A handler that answers a `GET` or a `HEAD` with the file of [root] at
@@ -145,16 +143,13 @@ Handler _siteFiles(String root) {
   return (context) {
     final request = context.request;
     final file = files[request.url.pathSegments.join('/')];
-    if (file == null ||
-        (request.method != HttpMethod.get &&
-            request.method != HttpMethod.head)) {
+    if (file == null || (request.method != HttpMethod.get && request.method != HttpMethod.head)) {
       return missingAnswer;
     }
     return Response.stream(
       body: file.openRead(),
       headers: {
-        HttpHeaders.contentTypeHeader:
-            lookupMimeType(file.path) ?? 'application/octet-stream',
+        HttpHeaders.contentTypeHeader: lookupMimeType(file.path) ?? 'application/octet-stream',
         HttpHeaders.contentLengthHeader: '${file.lengthSync()}',
       },
     );
@@ -196,12 +191,10 @@ bool _fromThisMachine(Request request) {
   final headers = request.headers;
   final host = headers['host'];
   if (host == null || !_localHost.hasMatch(host)) return false;
-  if (headers['sec-fetch-site'] case final site?
-      when !_ownFetches.contains(site)) {
+  if (headers['sec-fetch-site'] case final site? when !_ownFetches.contains(site)) {
     return false;
   }
-  if (headers['origin'] case final origin?
-      when origin.toLowerCase() != 'http://${host.toLowerCase()}') {
+  if (headers['origin'] case final origin? when origin.toLowerCase() != 'http://${host.toLowerCase()}') {
     return false;
   }
   return request.connectionInfo.remoteAddress.isLoopback;
@@ -213,14 +206,11 @@ bool _fromThisMachine(Request request) {
 /// likes and the API must not read as the address of the request.
 bool _notForwarded(String name) {
   final lower = name.toLowerCase();
-  return lower == HttpHeaders.hostHeader ||
-      lower == 'forwarded' ||
-      lower.startsWith('x-forwarded-');
+  return lower == HttpHeaders.hostHeader || lower == 'forwarded' || lower.startsWith('x-forwarded-');
 }
 
 /// Whether [request] asks to open a WebSocket, `Upgrade: websocket`.
-bool _isUpgrade(Request request) =>
-    request.headers['upgrade']?.toLowerCase() == 'websocket';
+bool _isUpgrade(Request request) => request.headers['upgrade']?.toLowerCase() == 'websocket';
 
 /// The WebSocket of [context] relayed to the same path of the API of
 /// `scribe_cli` on [port] of the loopback address, or 503 when there is no
@@ -312,10 +302,8 @@ Future<Response> _forward(Request request, int? port) async {
       statusCode: answer.statusCode,
       body: answer.handleError((Object _) {}),
       headers: {
-        if (answer.headers.contentType case final type?)
-          HttpHeaders.contentTypeHeader: '$type',
-        if (answer.headers.value(HttpHeaders.cacheControlHeader)
-            case final cache?)
+        if (answer.headers.contentType case final type?) HttpHeaders.contentTypeHeader: '$type',
+        if (answer.headers.value(HttpHeaders.cacheControlHeader) case final cache?)
           HttpHeaders.cacheControlHeader: cache,
       },
     );

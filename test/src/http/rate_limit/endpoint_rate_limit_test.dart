@@ -49,8 +49,7 @@ final class _Tight extends Get<void> {
   final String key;
 
   @override
-  RateLimit get rateLimit =>
-      RateLimit(key: key, limit: 2, window: const Duration(minutes: 1));
+  RateLimit get rateLimit => RateLimit(key: key, limit: 2, window: const Duration(minutes: 1));
 
   @override
   Result<String> call(RequestContext<void> context) => const Ok('ok');
@@ -105,9 +104,7 @@ void main() {
     final router = Router()
       ..all('/first', Endpoints([first.Live()]).call)
       ..all('/second', Endpoints([second.Live()]).call);
-    final handler = const Pipeline()
-        .addMiddleware(requestScope())
-        .addHandler(router.call);
+    final handler = const Pipeline().addMiddleware(requestScope()).addHandler(router.call);
 
     await send(handler, 'GET', '/first');
     await send(handler, 'GET', '/second');
@@ -161,8 +158,7 @@ void main() {
 
   test('counts in Valkey across instances once opened', () async {
     await Valkey.open(
-      Platform.environment['VALKEY_TEST_URL'] ??
-          (throw StateError('VALKEY_TEST_URL is not set')),
+      Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
     );
     addTearDown(Valkey.close);
     RateLimiter.open();

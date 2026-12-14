@@ -29,12 +29,12 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_keys.dart';
-import 'package:scribe/src/capabilities/shared/failure_log.dart';
-import 'package:scribe/src/capabilities/storage/cache/distributed_lock.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/values/clock.dart';
+import '../../../shared/failure_log.dart';
+import '../../../storage/cache/distributed_lock.dart';
+import '../run/cron_try.dart';
+import '../state/cron_keys.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');

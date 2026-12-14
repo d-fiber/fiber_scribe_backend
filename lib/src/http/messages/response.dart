@@ -180,8 +180,7 @@ class Response with _MessageBody implements Result<Never> {
   Stream<List<int>> _readBody() => _body.read();
 
   @override
-  Future<String> _readBodyText() =>
-      (_charsetOf(headers) ?? utf8).decodeStream(_body.read());
+  Future<String> _readBodyText() => (_charsetOf(headers) ?? utf8).decodeStream(_body.read());
 
   @override
   Completer<String>? get _kept => _keptText;

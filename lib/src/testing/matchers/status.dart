@@ -29,8 +29,9 @@
 
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
+
+import '../../../scribe.dart';
 
 /// Matches a [Response] whose status is 405, the method is not allowed.
 Matcher get isMethodNotAllowed => hasStatus(HttpStatus.methodNotAllowed);
@@ -102,16 +103,13 @@ Matcher get isNotAcceptable => hasStatus(HttpStatus.notAcceptable);
 Matcher get isPreconditionFailed => hasStatus(HttpStatus.preconditionFailed);
 
 /// Matches a [Response] whose status is 413, the body is too large.
-Matcher get isRequestEntityTooLarge =>
-    hasStatus(HttpStatus.requestEntityTooLarge);
+Matcher get isRequestEntityTooLarge => hasStatus(HttpStatus.requestEntityTooLarge);
 
 /// Matches a [Response] whose status is 415, an unsupported media type.
-Matcher get isUnsupportedMediaType =>
-    hasStatus(HttpStatus.unsupportedMediaType);
+Matcher get isUnsupportedMediaType => hasStatus(HttpStatus.unsupportedMediaType);
 
 /// Matches a [Response] whose status is 416, the range cannot be satisfied.
-Matcher get isRequestedRangeNotSatisfiable =>
-    hasStatus(HttpStatus.requestedRangeNotSatisfiable);
+Matcher get isRequestedRangeNotSatisfiable => hasStatus(HttpStatus.requestedRangeNotSatisfiable);
 
 /// Matches a [Response] whose status is 417, an expectation failed.
 Matcher get isExpectationFailed => hasStatus(HttpStatus.expectationFailed);
@@ -123,16 +121,13 @@ Matcher get isFailedDependency => hasStatus(HttpStatus.failedDependency);
 Matcher get isUpgradeRequired => hasStatus(HttpStatus.upgradeRequired);
 
 /// Matches a [Response] whose status is 428, a precondition is required.
-Matcher get isPreconditionRequired =>
-    hasStatus(HttpStatus.preconditionRequired);
+Matcher get isPreconditionRequired => hasStatus(HttpStatus.preconditionRequired);
 
 /// Matches a [Response] whose status is 431, the headers are too large.
-Matcher get isRequestHeaderFieldsTooLarge =>
-    hasStatus(HttpStatus.requestHeaderFieldsTooLarge);
+Matcher get isRequestHeaderFieldsTooLarge => hasStatus(HttpStatus.requestHeaderFieldsTooLarge);
 
 /// Matches a [Response] whose status is 451, unavailable for legal reasons.
-Matcher get isUnavailableForLegalReasons =>
-    hasStatus(HttpStatus.unavailableForLegalReasons);
+Matcher get isUnavailableForLegalReasons => hasStatus(HttpStatus.unavailableForLegalReasons);
 
 /// Matches a [Response] whose status is [statusCode].
 ///

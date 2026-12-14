@@ -29,7 +29,7 @@
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-import 'package:scribe/scribe.dart';
+import '../../../../../../scribe.dart';
 
 /// A row of `__storage_objects__`, declared by `indexedObjects` in `scribe.yaml`.
 final class IndexedObject implements JsonModel {
@@ -45,8 +45,7 @@ final class IndexedObject implements JsonModel {
   });
 
   /// The row [json] holds, as Postgres writes it.
-  factory IndexedObject.fromJson(Map<String, Object?> json) =>
-      _$IndexedObjectFromJson(json);
+  factory IndexedObject.fromJson(Map<String, Object?> json) => _$IndexedObjectFromJson(json);
 
   /// The column `key` of `__storage_objects__`.
   final ObjectKey key;
@@ -73,16 +72,15 @@ final class IndexedObject implements JsonModel {
   Map<String, Object?> toJson() => _$IndexedObjectToJson(this);
 }
 
-IndexedObject _$IndexedObjectFromJson(Map<String, Object?> json) =>
-    IndexedObject(
-      key: json['key']! as ObjectKey,
-      visibility: Visibility.values.byName(json['visibility']! as String),
-      contentType: json['content_type']! as String,
-      byteSize: (json['byte_size']! as num).toInt(),
-      checksum: json['checksum']! as String,
-      blurHash: json['blur_hash'] as String?,
-      updatedAt: pgDecodeTimestamptz(json['updated_at']),
-    );
+IndexedObject _$IndexedObjectFromJson(Map<String, Object?> json) => IndexedObject(
+  key: json['key']! as ObjectKey,
+  visibility: Visibility.values.byName(json['visibility']! as String),
+  contentType: json['content_type']! as String,
+  byteSize: (json['byte_size']! as num).toInt(),
+  checksum: json['checksum']! as String,
+  blurHash: json['blur_hash'] as String?,
+  updatedAt: pgDecodeTimestamptz(json['updated_at']),
+);
 
 Map<String, Object?> _$IndexedObjectToJson(IndexedObject value) => {
   'key': value.key,
@@ -172,8 +170,7 @@ Map<String, Object?> _$IndexedObjectDraftToRow(IndexedObjectDraft value) => {
   'byte_size': pgCheckRange(value.byteSize, 0, null, 'byteSize'),
   'checksum': value.checksum,
   'blur_hash': value.blurHash,
-  if (value.updatedAt != null)
-    'updated_at': pgEncodeTimestamptz(value.updatedAt!),
+  if (value.updatedAt != null) 'updated_at': pgEncodeTimestamptz(value.updatedAt!),
 };
 
 /// The typed columns of [IndexedObject], on which a `where` writes its conditions.
@@ -182,27 +179,20 @@ final class IndexedObjectWhere extends Where<IndexedObjectWhere> {
   IndexedObjectWhere fresh() => IndexedObjectWhere();
 
   /// The column `key`.
-  TextField<IndexedObjectWhere, ObjectKey> get key =>
-      text<ObjectKey>('key', (json) => json! as ObjectKey);
+  TextField<IndexedObjectWhere, ObjectKey> get key => text<ObjectKey>('key', (json) => json! as ObjectKey);
 
   /// The column `visibility`.
-  Field<IndexedObjectWhere, Visibility> get visibility => equality<Visibility>(
-    'visibility',
-    (json) => Visibility.values.byName(json! as String),
-    (value) => value.name,
-  );
+  Field<IndexedObjectWhere, Visibility> get visibility =>
+      equality<Visibility>('visibility', (json) => Visibility.values.byName(json! as String), (value) => value.name);
 
   /// The column `content_type`.
-  TextField<IndexedObjectWhere, String> get contentType =>
-      text<String>('content_type', (json) => json! as String);
+  TextField<IndexedObjectWhere, String> get contentType => text<String>('content_type', (json) => json! as String);
 
   /// The column `byte_size`.
-  OrderedField<IndexedObjectWhere, int> get byteSize =>
-      ordered<int>('byte_size', (json) => (json! as num).toInt());
+  OrderedField<IndexedObjectWhere, int> get byteSize => ordered<int>('byte_size', (json) => (json! as num).toInt());
 
   /// The column `checksum`.
-  TextField<IndexedObjectWhere, String> get checksum =>
-      text<String>('checksum', (json) => json! as String);
+  TextField<IndexedObjectWhere, String> get checksum => text<String>('checksum', (json) => json! as String);
 
   /// The column `blur_hash`.
   NullableTextField<IndexedObjectWhere, String> get blurHash =>
@@ -218,16 +208,13 @@ final class IndexedObjectWhere extends Where<IndexedObjectWhere> {
 /// none.
 final class IndexedObjectUpdate extends Updates<IndexedObjectUpdate> {
   /// Sets the column `visibility`.
-  IndexedObjectUpdate visibility(Visibility value) =>
-      assign('visibility', value.name);
+  IndexedObjectUpdate visibility(Visibility value) => assign('visibility', value.name);
 
   /// Sets the column `content_type`.
-  IndexedObjectUpdate contentType(String value) =>
-      assign('content_type', value);
+  IndexedObjectUpdate contentType(String value) => assign('content_type', value);
 
   /// Sets the column `byte_size`.
-  IndexedObjectUpdate byteSize(int value) =>
-      assign('byte_size', pgCheckRange(value, 0, null, 'byteSize'));
+  IndexedObjectUpdate byteSize(int value) => assign('byte_size', pgCheckRange(value, 0, null, 'byteSize'));
 
   /// Adds [by] to the column `byte_size` in the database, `byte_size + by`, which
   /// reads no value first and so loses no change made meanwhile.
@@ -240,29 +227,15 @@ final class IndexedObjectUpdate extends Updates<IndexedObjectUpdate> {
   IndexedObjectUpdate blurHash(String? value) => assign('blur_hash', value);
 
   /// Sets the column `updated_at`.
-  IndexedObjectUpdate updatedAt(DateTime value) =>
-      assign('updated_at', pgEncodeTimestamptz(value));
+  IndexedObjectUpdate updatedAt(DateTime value) => assign('updated_at', pgEncodeTimestamptz(value));
 }
 
 /// The table `__storage_objects__`, whose rows are [IndexedObject], keyed by [ObjectKey]
 /// and written from [IndexedObjectDraft].
 final indexedObjectTable =
-    TableClient<
-      IndexedObject,
-      ObjectKey,
-      IndexedObjectWhere,
-      IndexedObjectUpdate,
-      IndexedObjectDraft
-    >(
+    TableClient<IndexedObject, ObjectKey, IndexedObjectWhere, IndexedObjectUpdate, IndexedObjectDraft>(
       const TableSchema('__storage_objects__', [
-        ColumnSchema(
-          name: 'key',
-          sqlType: 'text',
-          catalogType: 'text',
-          notNull: true,
-          primary: true,
-          collation: 'C',
-        ),
+        ColumnSchema(name: 'key', sqlType: 'text', catalogType: 'text', notNull: true, primary: true, collation: 'C'),
         ColumnSchema(
           name: 'visibility',
           sqlType: 'text',
@@ -270,12 +243,7 @@ final indexedObjectTable =
           notNull: true,
           check: "visibility IN ('public', 'private')",
         ),
-        ColumnSchema(
-          name: 'content_type',
-          sqlType: 'text',
-          catalogType: 'text',
-          notNull: true,
-        ),
+        ColumnSchema(name: 'content_type', sqlType: 'text', catalogType: 'text', notNull: true),
         ColumnSchema(
           name: 'byte_size',
           sqlType: 'bigint',
@@ -283,18 +251,8 @@ final indexedObjectTable =
           notNull: true,
           check: 'byte_size >= 0',
         ),
-        ColumnSchema(
-          name: 'checksum',
-          sqlType: 'text',
-          catalogType: 'text',
-          notNull: true,
-        ),
-        ColumnSchema(
-          name: 'blur_hash',
-          sqlType: 'text',
-          catalogType: 'text',
-          notNull: false,
-        ),
+        ColumnSchema(name: 'checksum', sqlType: 'text', catalogType: 'text', notNull: true),
+        ColumnSchema(name: 'blur_hash', sqlType: 'text', catalogType: 'text', notNull: false),
         ColumnSchema(
           name: 'updated_at',
           sqlType: 'timestamptz',
@@ -312,26 +270,14 @@ final indexedObjectTable =
 
 /// The queries of [indexedObjectTable] past its owner filter.
 extension IndexedObjectUnscoped
-    on
-        TableClient<
-          IndexedObject,
-          ObjectKey,
-          IndexedObjectWhere,
-          IndexedObjectUpdate,
-          IndexedObjectDraft
-        > {
+    on TableClient<IndexedObject, ObjectKey, IndexedObjectWhere, IndexedObjectUpdate, IndexedObjectDraft> {
   /// The queries of this table without the owner filter, for code that
   /// [system] proves serves no account: a cron, a job, a trigger, or a
   /// route after `requireService` or `requireRole`. On a table that keeps
   /// nothing, it is the conditions on its relations that it lifts.
-  TableSession<
-    IndexedObject,
-    ObjectKey,
-    IndexedObjectWhere,
-    IndexedObjectUpdate,
-    IndexedObjectDraft
-  >
-  unscoped(System system) =>
+  TableSession<IndexedObject, ObjectKey, IndexedObjectWhere, IndexedObjectUpdate, IndexedObjectDraft> unscoped(
+    System system,
+  ) =>
       // ignore: invalid_use_of_internal_member
       withoutOwnerFilter(system);
 }
@@ -356,8 +302,7 @@ final class PendingUpload implements JsonModel {
   });
 
   /// The row [json] holds, as Postgres writes it.
-  factory PendingUpload.fromJson(Map<String, Object?> json) =>
-      _$PendingUploadFromJson(json);
+  factory PendingUpload.fromJson(Map<String, Object?> json) => _$PendingUploadFromJson(json);
 
   /// The column `id` of `__storage_uploads__`.
   final PendingUploadId id;
@@ -393,19 +338,18 @@ final class PendingUpload implements JsonModel {
   Map<String, Object?> toJson() => _$PendingUploadToJson(this);
 }
 
-PendingUpload _$PendingUploadFromJson(Map<String, Object?> json) =>
-    PendingUpload(
-      id: json['id']! as PendingUploadId,
-      path: json['path']! as String,
-      account: json['account'] as String?,
-      handle: json['handle']! as String,
-      name: json['name']! as String,
-      byteSize: (json['byte_size']! as num).toInt(),
-      received: (json['received']! as num).toInt(),
-      data: json['data'] as String?,
-      expiresAt: pgDecodeTimestamptz(json['expires_at']),
-      createdAt: pgDecodeTimestamptz(json['created_at']),
-    );
+PendingUpload _$PendingUploadFromJson(Map<String, Object?> json) => PendingUpload(
+  id: json['id']! as PendingUploadId,
+  path: json['path']! as String,
+  account: json['account'] as String?,
+  handle: json['handle']! as String,
+  name: json['name']! as String,
+  byteSize: (json['byte_size']! as num).toInt(),
+  received: (json['received']! as num).toInt(),
+  data: json['data'] as String?,
+  expiresAt: pgDecodeTimestamptz(json['expires_at']),
+  createdAt: pgDecodeTimestamptz(json['created_at']),
+);
 
 Map<String, Object?> _$PendingUploadToJson(PendingUpload value) => {
   'id': value.id,
@@ -519,12 +463,10 @@ Map<String, Object?> _$PendingUploadDraftToRow(PendingUploadDraft value) => {
   'handle': value.handle,
   'name': value.name,
   'byte_size': pgCheckRange(value.byteSize, 1, null, 'byteSize'),
-  if (value.received != null)
-    'received': pgCheckRange(value.received!, 0, null, 'received'),
+  if (value.received != null) 'received': pgCheckRange(value.received!, 0, null, 'received'),
   'data': value.data,
   'expires_at': pgEncodeTimestamptz(value.expiresAt),
-  if (value.createdAt != null)
-    'created_at': pgEncodeTimestamptz(value.createdAt!),
+  if (value.createdAt != null) 'created_at': pgEncodeTimestamptz(value.createdAt!),
 };
 
 /// The typed columns of [PendingUpload], on which a `where` writes its conditions.
@@ -537,32 +479,26 @@ final class PendingUploadWhere extends Where<PendingUploadWhere> {
       text<PendingUploadId>('id', (json) => json! as PendingUploadId);
 
   /// The column `path`.
-  TextField<PendingUploadWhere, String> get path =>
-      text<String>('path', (json) => json! as String);
+  TextField<PendingUploadWhere, String> get path => text<String>('path', (json) => json! as String);
 
   /// The column `account`.
   NullableTextField<PendingUploadWhere, String> get account =>
       nullableText<String>('account', (json) => json as String?);
 
   /// The column `handle`.
-  TextField<PendingUploadWhere, String> get handle =>
-      text<String>('handle', (json) => json! as String);
+  TextField<PendingUploadWhere, String> get handle => text<String>('handle', (json) => json! as String);
 
   /// The column `name`.
-  TextField<PendingUploadWhere, String> get name =>
-      text<String>('name', (json) => json! as String);
+  TextField<PendingUploadWhere, String> get name => text<String>('name', (json) => json! as String);
 
   /// The column `byte_size`.
-  OrderedField<PendingUploadWhere, int> get byteSize =>
-      ordered<int>('byte_size', (json) => (json! as num).toInt());
+  OrderedField<PendingUploadWhere, int> get byteSize => ordered<int>('byte_size', (json) => (json! as num).toInt());
 
   /// The column `received`.
-  OrderedField<PendingUploadWhere, int> get received =>
-      ordered<int>('received', (json) => (json! as num).toInt());
+  OrderedField<PendingUploadWhere, int> get received => ordered<int>('received', (json) => (json! as num).toInt());
 
   /// The column `data`.
-  NullableTextField<PendingUploadWhere, String> get data =>
-      nullableText<String>('data', (json) => json as String?);
+  NullableTextField<PendingUploadWhere, String> get data => nullableText<String>('data', (json) => json as String?);
 
   /// The column `expires_at`.
   OrderedField<PendingUploadWhere, DateTime> get expiresAt =>
@@ -590,16 +526,14 @@ final class PendingUploadUpdate extends Updates<PendingUploadUpdate> {
   PendingUploadUpdate name(String value) => assign('name', value);
 
   /// Sets the column `byte_size`.
-  PendingUploadUpdate byteSize(int value) =>
-      assign('byte_size', pgCheckRange(value, 1, null, 'byteSize'));
+  PendingUploadUpdate byteSize(int value) => assign('byte_size', pgCheckRange(value, 1, null, 'byteSize'));
 
   /// Adds [by] to the column `byte_size` in the database, `byte_size + by`, which
   /// reads no value first and so loses no change made meanwhile.
   PendingUploadUpdate incrementByteSize(int by) => increase('byte_size', by);
 
   /// Sets the column `received`.
-  PendingUploadUpdate received(int value) =>
-      assign('received', pgCheckRange(value, 0, null, 'received'));
+  PendingUploadUpdate received(int value) => assign('received', pgCheckRange(value, 0, null, 'received'));
 
   /// Adds [by] to the column `received` in the database, `received + by`, which
   /// reads no value first and so loses no change made meanwhile.
@@ -609,59 +543,24 @@ final class PendingUploadUpdate extends Updates<PendingUploadUpdate> {
   PendingUploadUpdate data(String? value) => assign('data', value);
 
   /// Sets the column `expires_at`.
-  PendingUploadUpdate expiresAt(DateTime value) =>
-      assign('expires_at', pgEncodeTimestamptz(value));
+  PendingUploadUpdate expiresAt(DateTime value) => assign('expires_at', pgEncodeTimestamptz(value));
 
   /// Sets the column `created_at`.
-  PendingUploadUpdate createdAt(DateTime value) =>
-      assign('created_at', pgEncodeTimestamptz(value));
+  PendingUploadUpdate createdAt(DateTime value) => assign('created_at', pgEncodeTimestamptz(value));
 }
 
 /// The table `__storage_uploads__`, whose rows are [PendingUpload], keyed by [PendingUploadId]
 /// and written from [PendingUploadDraft].
 final pendingUploadTable =
-    TableClient<
-      PendingUpload,
-      PendingUploadId,
-      PendingUploadWhere,
-      PendingUploadUpdate,
-      PendingUploadDraft
-    >(
+    TableClient<PendingUpload, PendingUploadId, PendingUploadWhere, PendingUploadUpdate, PendingUploadDraft>(
       const TableSchema(
         '__storage_uploads__',
         [
-          ColumnSchema(
-            name: 'id',
-            sqlType: 'text',
-            catalogType: 'text',
-            notNull: true,
-            primary: true,
-            collation: 'C',
-          ),
-          ColumnSchema(
-            name: 'path',
-            sqlType: 'text',
-            catalogType: 'text',
-            notNull: true,
-          ),
-          ColumnSchema(
-            name: 'account',
-            sqlType: 'text',
-            catalogType: 'text',
-            notNull: false,
-          ),
-          ColumnSchema(
-            name: 'handle',
-            sqlType: 'text',
-            catalogType: 'text',
-            notNull: true,
-          ),
-          ColumnSchema(
-            name: 'name',
-            sqlType: 'text',
-            catalogType: 'text',
-            notNull: true,
-          ),
+          ColumnSchema(name: 'id', sqlType: 'text', catalogType: 'text', notNull: true, primary: true, collation: 'C'),
+          ColumnSchema(name: 'path', sqlType: 'text', catalogType: 'text', notNull: true),
+          ColumnSchema(name: 'account', sqlType: 'text', catalogType: 'text', notNull: false),
+          ColumnSchema(name: 'handle', sqlType: 'text', catalogType: 'text', notNull: true),
+          ColumnSchema(name: 'name', sqlType: 'text', catalogType: 'text', notNull: true),
           ColumnSchema(
             name: 'byte_size',
             sqlType: 'bigint',
@@ -677,12 +576,7 @@ final pendingUploadTable =
             defaultSql: '0',
             check: 'received >= 0',
           ),
-          ColumnSchema(
-            name: 'data',
-            sqlType: 'text',
-            catalogType: 'text',
-            notNull: false,
-          ),
+          ColumnSchema(name: 'data', sqlType: 'text', catalogType: 'text', notNull: false),
           ColumnSchema(
             name: 'expires_at',
             sqlType: 'timestamptz',
@@ -710,103 +604,64 @@ final pendingUploadTable =
 
 /// The queries of [pendingUploadTable] past its owner filter.
 extension PendingUploadUnscoped
-    on
-        TableClient<
-          PendingUpload,
-          PendingUploadId,
-          PendingUploadWhere,
-          PendingUploadUpdate,
-          PendingUploadDraft
-        > {
+    on TableClient<PendingUpload, PendingUploadId, PendingUploadWhere, PendingUploadUpdate, PendingUploadDraft> {
   /// The queries of this table without the owner filter, for code that
   /// [system] proves serves no account: a cron, a job, a trigger, or a
   /// route after `requireService` or `requireRole`. On a table that keeps
   /// nothing, it is the conditions on its relations that it lifts.
-  TableSession<
-    PendingUpload,
-    PendingUploadId,
-    PendingUploadWhere,
-    PendingUploadUpdate,
-    PendingUploadDraft
-  >
-  unscoped(System system) =>
+  TableSession<PendingUpload, PendingUploadId, PendingUploadWhere, PendingUploadUpdate, PendingUploadDraft> unscoped(
+    System system,
+  ) =>
       // ignore: invalid_use_of_internal_member
       withoutOwnerFilter(system);
 }
 
-/// The tables of this project, one static member per table or view it declares,
-/// and the members of `DatabaseCapability` the code of the project calls while
-/// it serves. `scribe generate` writes this file from the declarations; it is
-/// never edited by hand.
+/// The tables of this project, one static member per table or view it declares, and the members of `DatabaseCapability`
+/// the code of the project calls while it serves. `scribe generate` writes this file from the declarations; it is never
+/// edited by hand.
 abstract final class Database {
-  /// The table `__storage_objects__`, declared by `indexedObjects` in
-  /// `scribe.yaml`.
+  /// The table `__storage_objects__`, declared by `indexedObjects` in `scribe.yaml`.
   static final indexedObjects = indexedObjectTable;
 
-  /// The table `__storage_uploads__`, declared by `pendingUploads` in
-  /// `scribe.yaml`.
+  /// The table `__storage_uploads__`, declared by `pendingUploads` in `scribe.yaml`.
   static final pendingUploads = pendingUploadTable;
 
-  /// Runs [body] in a transaction, committed when it completes and rolled back
-  /// when it throws; see `DatabaseCapability.transaction`.
-  static Future<T> transaction<T>(Future<T> Function() body) =>
-      DatabaseCapability.transaction(body);
+  /// Runs [body] in a transaction, committed when it completes and rolled back when it throws; see
+  /// `DatabaseCapability.transaction`.
+  static Future<T> transaction<T>(Future<T> Function() body) => DatabaseCapability.transaction(body);
 
-  /// Runs [body] in a `SERIALIZABLE` transaction, run again on a conflict; see
-  /// `DatabaseCapability.serializable`.
-  static Future<T> serializable<T>(Future<T> Function() body) =>
-      DatabaseCapability.serializable(body);
+  /// Runs [body] in a `SERIALIZABLE` transaction, run again on a conflict; see `DatabaseCapability.serializable`.
+  static Future<T> serializable<T>(Future<T> Function() body) => DatabaseCapability.serializable(body);
 
   /// Whether the current zone runs inside a transaction.
   static bool get inTransaction => DatabaseCapability.inTransaction;
 
-  /// Runs [sql] with [parameters] past the owner filter that [system] proves;
-  /// see `DatabaseCapability.unscopedSql`.
-  static Future<List<Row>> unscopedSql(
-    System system,
-    String sql, [
-    List<Object?> parameters = const [],
-  ]) => DatabaseCapability.unscopedSql(system, sql, parameters);
+  /// Runs [sql] with [parameters] past the owner filter that [system] proves; see `DatabaseCapability.unscopedSql`.
+  static Future<List<Row>> unscopedSql(System system, String sql, [List<Object?> parameters = const []]) =>
+      DatabaseCapability.unscopedSql(system, sql, parameters);
 
-  /// The last [limit] changes of the row [key] of the audited [table]; see
-  /// `DatabaseCapability.history`.
-  static Future<List<AuditEntry>> history(
-    System system,
-    String table,
-    Object key, {
-    int limit = 1000,
-  }) => DatabaseCapability.history(system, table, key, limit: limit);
+  /// The last [limit] changes of the row [key] of the audited [table]; see `DatabaseCapability.history`.
+  static Future<List<AuditEntry>> history(System system, String table, Object key, {int limit = 1000}) =>
+      DatabaseCapability.history(system, table, key, limit: limit);
 
-  /// Removes the rows past their lifetime, and answers how many of each table;
-  /// see `DatabaseCapability.purgeExpired`.
-  static Future<Map<String, int>> purgeExpired(
-    System system, {
-    int batchSize = 1000,
-  }) => DatabaseCapability.purgeExpired(system, batchSize: batchSize);
+  /// Removes the rows past their lifetime, and answers how many of each table; see `DatabaseCapability.purgeExpired`.
+  static Future<Map<String, int>> purgeExpired(System system, {int batchSize = 1000}) =>
+      DatabaseCapability.purgeExpired(system, batchSize: batchSize);
 
-  /// The number of rows of the table of [schema] as Postgres last counted them;
-  /// see `DatabaseCapability.estimatedRows`.
+  /// The number of rows of the table of [schema] as Postgres last counted them; see `DatabaseCapability.estimatedRows`.
   static Future<int> estimatedRows(System system, TableSchema schema) =>
       DatabaseCapability.estimatedRows(system, schema);
 
   /// Refreshes the materialized [view]; see `DatabaseCapability.refresh`.
-  static Future<void> refresh(System system, TableSchema view) =>
-      DatabaseCapability.refresh(system, view);
+  static Future<void> refresh(System system, TableSchema view) => DatabaseCapability.refresh(system, view);
 
-  /// How many changes of the tables wait for their reactions; see
-  /// `DatabaseCapability.changeBacklog`.
-  static Future<ChangeBacklog> changeBacklog() =>
-      DatabaseCapability.changeBacklog();
+  /// How many changes of the tables wait for their reactions; see `DatabaseCapability.changeBacklog`.
+  static Future<ChangeBacklog> changeBacklog() => DatabaseCapability.changeBacklog();
 
-  /// Gives every failed change its attempts again, and answers how many; see
-  /// `DatabaseCapability.retryFailedChanges`.
-  static Future<int> retryFailedChanges(System system) =>
-      DatabaseCapability.retryFailedChanges(system);
+  /// Gives every failed change its attempts again, and answers how many; see `DatabaseCapability.retryFailedChanges`.
+  static Future<int> retryFailedChanges(System system) => DatabaseCapability.retryFailedChanges(system);
 
-  /// Every row the account [ownerId] owns, table by table; see
-  /// `DatabaseCapability.exportOwner`.
-  static Stream<(String, Map<String, Object?>)> exportOwner(
-    System system,
-    String ownerId,
-  ) => DatabaseCapability.exportOwner(system, ownerId);
+  /// Every row the account [ownerId] owns, table by table; see `DatabaseCapability.exportOwner`.
+  static Stream<(String, Map<String, Object?>)> exportOwner(System system, String ownerId) =>
+      DatabaseCapability.exportOwner(system, ownerId);
 }

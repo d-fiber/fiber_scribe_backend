@@ -108,9 +108,7 @@ final class CacheEntry {
       current: current,
     );
     if (until == null) return null;
-    return until == expiresAt
-        ? this
-        : CacheEntry(value, until, cost, generation);
+    return until == expiresAt ? this : CacheEntry(value, until, cost, generation);
   }
 
   /// This entry as stored.

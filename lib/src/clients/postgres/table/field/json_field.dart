@@ -38,8 +38,7 @@ base mixin _JsonConditions<W extends Where<W>> on _Column<W> {
   ///
   /// A key nested deeper is not found; a list matches when it holds [key]
   /// as a string item.
-  W hasKey(String key) =>
-      _where._add(JsonComparison(name, JsonOperator.hasKey, key));
+  W hasKey(String key) => _where._add(JsonComparison(name, JsonOperator.hasKey, key));
 
   /// The rows whose value holds [json], `@>`: the same keys with the same
   /// values for an object, the same items for a list, at any depth.
@@ -50,8 +49,7 @@ base mixin _JsonConditions<W extends Where<W>> on _Column<W> {
   ///
   /// Throws a [JsonUnsupportedObjectError] when [json] holds a value JSON
   /// cannot write; a model is written by its `toJson`, a [DateTime] in UTC.
-  W includes(Object json) =>
-      _where._add(JsonComparison(name, JsonOperator.contains, _jsonText(json)));
+  W includes(Object json) => _where._add(JsonComparison(name, JsonOperator.contains, _jsonText(json)));
 }
 
 /// A `jsonb` column: a map, a list or a model, compared by its content.
@@ -71,18 +69,14 @@ base mixin _JsonConditions<W extends Where<W>> on _Column<W> {
 /// ```dart
 /// orderTable.where((o) => o.extra.includes({'gift': true}))
 /// ```
-final class JsonField<W extends Where<W>, V> extends Field<W, V>
-    with _JsonConditions<W> {
+final class JsonField<W extends Where<W>, V> extends Field<W, V> with _JsonConditions<W> {
   /// The `jsonb` column [name] of [where], whose JSON [decode] reads.
-  JsonField._(W where, String name, V Function(Object? json) decode)
-    : super._(where, name, decode, _jsonText);
+  JsonField._(W where, String name, V Function(Object? json) decode) : super._(where, name, decode, _jsonText);
 }
 
 /// A `jsonb` column that accepts null.
-final class NullableJsonField<W extends Where<W>, V> extends Field<W, V?>
-    with _NullChecks<W>, _JsonConditions<W> {
+final class NullableJsonField<W extends Where<W>, V> extends Field<W, V?> with _NullChecks<W>, _JsonConditions<W> {
   /// The `jsonb` column [name] of [where] that accepts null, whose JSON
   /// [decode] reads.
-  NullableJsonField._(W where, String name, V? Function(Object? json) decode)
-    : super._(where, name, decode, _jsonText);
+  NullableJsonField._(W where, String name, V? Function(Object? json) decode) : super._(where, name, decode, _jsonText);
 }

@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
+import '../runtime.dart';
+import 'pipeline.dart';
 
 /// A handler that tries several handlers in turn, and returns the first
 /// response that should not fall through to the next one.
@@ -69,8 +69,7 @@ class Cascade {
 
   /// A cascade that tries [handler] after the handlers of this one, which
   /// stays unchanged.
-  Cascade add(Handler handler) =>
-      Cascade._(_shouldCascade, [..._handlers, handler]);
+  Cascade add(Handler handler) => Cascade._(_shouldCascade, [..._handlers, handler]);
 
   /// The handler that runs this cascade.
   ///

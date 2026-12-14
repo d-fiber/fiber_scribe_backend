@@ -77,8 +77,7 @@ final class ScribeRoute {
   }) : _names = routePatternNames(pattern),
        _folderNames = routePatternNames(folder).toSet(),
        _folderSegments = folder == '/' ? 0 : '/'.allMatches(folder).length {
-    if (folder != '/' &&
-        !(pattern == folder || pattern.startsWith('$folder/'))) {
+    if (folder != '/' && !(pattern == folder || pattern.startsWith('$folder/'))) {
       throw ArgumentError.value(
         folder,
         'folder',
@@ -145,14 +144,10 @@ final class ScribeRoute {
     final moved = _folderSegments == 0
         ? request._routedWith(own)
         : request._mountedAt(
-            request.uri.path.length -
-                routingPath.length +
-                RouteTable._folderLength(routingPath, _folderSegments),
+            request.uri.path.length - routingPath.length + RouteTable._folderLength(routingPath, _folderSegments),
             own,
           );
-    final state = mounted.isEmpty
-        ? context._state.withParams(own)
-        : context._state.mountedWith(own, mounted);
+    final state = mounted.isEmpty ? context._state.withParams(own) : context._state.mountedWith(own, mounted);
     return _handler(RequestContext._sharing(moved, state));
   }
 }

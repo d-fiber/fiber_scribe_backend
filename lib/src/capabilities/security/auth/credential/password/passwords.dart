@@ -29,24 +29,24 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/security/auth/account/caller_account.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/account/lifecycle/account_claim.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/contact/contact.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/acceptable_password.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../http/rate_limit/rate_limiter.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../../../../types/scope/caller.dart';
+import '../../../../../types/values/clock.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../account/caller_account.dart';
+import '../../account/change/account_change.dart';
+import '../../account/lifecycle/account_claim.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../contact/contact.dart';
+import '../../limits/auth_limits.dart';
+import '../../message/mail/auth_notice.dart';
+import '../../tables/gen/database.dart';
+import '../../token/token_purpose.dart';
+import 'acceptable_password.dart';
 
 /// The journal of `auth`, which names a reset link that could not be sent.
 const Logger _log = Logger('auth');
@@ -96,8 +96,7 @@ final class Passwords {
     if (target is Limited) return target;
     final runtime = AuthCapability.runtime;
     final account = await Contact.email.holder(role.name, normalized);
-    if (account != null &&
-        runtime.messages.canSend(TokenPurpose.passwordReset)) {
+    if (account != null && runtime.messages.canSend(TokenPurpose.passwordReset)) {
       unawaited(_sendResetLink(account.id, normalized));
     }
     return const Allowed(0);
@@ -164,13 +163,8 @@ final class Passwords {
       TokenPurpose.passwordReset,
     );
     final accountId = token?.accountId;
-    final account = accountId == null
-        ? null
-        : await accountTable.find(accountId);
-    if (token == null ||
-        account == null ||
-        account.role != role.name ||
-        account.email != token.target) {
+    final account = accountId == null ? null : await accountTable.find(accountId);
+    if (token == null || account == null || account.role != role.name || account.email != token.target) {
       return const ChangeRefused(ChangeRefusal.invalidCredentials);
     }
     final hash = await runtime.hasher.hash(password);
@@ -311,9 +305,8 @@ final class Passwords {
   };
 
   /// The password credential of [accountId], or null.
-  Future<Credential?> _credential(AccountId accountId) => credentialTable
-      .where((o) => o.accountId.eq(accountId)..provider.eq('password'))
-      .one();
+  Future<Credential?> _credential(AccountId accountId) =>
+      credentialTable.where((o) => o.accountId.eq(accountId)..provider.eq('password')).one();
 
   /// Writes [hash] as the password of [accountId], over the one it had.
   ///

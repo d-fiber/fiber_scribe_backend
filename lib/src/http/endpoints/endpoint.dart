@@ -173,13 +173,12 @@ abstract class Endpoint<T> {
   /// The limit of an endpoint is built at its first call and kept, since
   /// [rateLimit] is read on every call and the name of a class costs more
   /// to write than the rest of the limit to check.
-  static RateLimit defaultRateLimit(Endpoint<Object?> endpoint) =>
-      _defaultLimits[endpoint] ??= RateLimit(
-        key: _keyOf(endpoint.runtimeType),
-        limit: 300,
-        window: const Duration(minutes: 1),
-        maxPenalty: const Duration(minutes: 15),
-      );
+  static RateLimit defaultRateLimit(Endpoint<Object?> endpoint) => _defaultLimits[endpoint] ??= RateLimit(
+    key: _keyOf(endpoint.runtimeType),
+    limit: 300,
+    window: const Duration(minutes: 1),
+    maxPenalty: const Duration(minutes: 15),
+  );
 
   /// The limit [defaultRateLimit] built for each endpoint, kept for as long
   /// as the endpoint lives.

@@ -32,21 +32,22 @@ import 'dart:math';
 
 import 'package:engine/engine.dart' as engine;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/storage/database/database_capability.dart';
-import 'package:scribe/src/http/middleware/request_scope_middleware.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/config/sealed_environment.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/process/metrics/metrics.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
-import 'package:scribe/src/server/capabilities/server_capabilities.dart';
-import 'package:scribe/src/server/engine_table.dart';
-import 'package:scribe/src/server/scribe_server.dart';
-import 'package:scribe/src/server/server_migrations.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../capabilities/security/auth/auth_capability.dart';
+import '../capabilities/storage/database/database_capability.dart';
+import '../http/middleware/request_scope_middleware.dart';
+import '../http/routing/pipeline.dart';
+import '../http/runtime.dart';
+import '../process/config/environment.dart';
+import '../process/config/sealed_environment.dart';
+import '../process/logging/logger.dart';
+import '../process/metrics/metrics.dart';
+import '../types/errors/programming_error.dart';
+import 'capabilities/capability.dart';
+import 'capabilities/server_capabilities.dart';
+import 'engine_table.dart';
+import 'scribe_server.dart';
+import 'server_migrations.dart';
 
 /// What a [ScribeServer] does once [ScribeServer.run] is called: it sets
 /// the environment, opens the services of an isolate, and starts, reloads
@@ -177,12 +178,8 @@ final class ServerBoot {
   /// `TRUSTED_PROXY_HOPS` is read once, and the [Pipeline] wraps as many
   /// handlers as the engine has routes.
   Pipeline protection() {
-    final scope = const Pipeline()
-        .addMiddleware(requestScope())
-        .addMiddleware(refusedSocketOpenings());
-    return server.roles.isEmpty
-        ? scope
-        : scope.addMiddleware(AuthCapability.authentication());
+    final scope = const Pipeline().addMiddleware(requestScope()).addMiddleware(refusedSocketOpenings());
+    return server.roles.isEmpty ? scope : scope.addMiddleware(AuthCapability.authentication());
   }
 
   /// Starts serving on [address] and [port], in development, which reads

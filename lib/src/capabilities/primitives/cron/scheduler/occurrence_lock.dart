@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_keys.dart';
-import 'package:scribe/src/capabilities/storage/cache/distributed_lock.dart';
+import '../../../storage/cache/distributed_lock.dart';
+import '../run/cron_try.dart';
+import '../state/cron_keys.dart';
 
 /// The lock that gives one occurrence of a cron to one instance of the fleet,
 /// `cron:lock:<name>:<instant>`.
@@ -73,9 +73,7 @@ final class OccurrenceLock {
   /// timeout of the cron when that is longer.
   static Duration _holdFor(CronTry attempt) {
     final cron = attempt.cron;
-    final gap = cron.scheduled
-        .next(attempt.occurrence)
-        .difference(attempt.occurrence);
+    final gap = cron.scheduled.next(attempt.occurrence).difference(attempt.occurrence);
     return gap > cron.timeLimit ? gap : cron.timeLimit;
   }
 }

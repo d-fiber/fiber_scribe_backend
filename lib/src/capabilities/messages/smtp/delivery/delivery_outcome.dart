@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/email.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mailer.dart';
+import '../message/email.dart';
+import '../transport/mailer.dart';
 
 /// How one try to hand an email to the service ended.
 ///

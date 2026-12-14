@@ -28,10 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_settings.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/security/auth/auth_capability.dart';
+import '../../capabilities/security/auth/auth_client.dart';
+import '../../capabilities/security/auth/auth_settings.dart';
+import 'capability.dart';
 
 /// `auth`, which opens when the project declares a role and brings its
 /// sweep, a cron.

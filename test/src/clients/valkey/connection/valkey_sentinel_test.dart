@@ -38,16 +38,14 @@ import '../../../support/clients.dart';
 import '../fake_valkey.dart';
 
 Uri get _valkey => Uri.parse(
-  Platform.environment['VALKEY_TEST_URL'] ??
-      (throw StateError('VALKEY_TEST_URL is not set')),
+  Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
 );
 
 String get _password => _valkey.userInfo.substring(
   _valkey.userInfo.indexOf(':') + 1,
 );
 
-String get _database =>
-    _valkey.pathSegments.where((s) => s.isNotEmpty).firstOrNull ?? '0';
+String get _database => _valkey.pathSegments.where((s) => s.isNotEmpty).firstOrNull ?? '0';
 
 List<Object?> _master(String host, int port) => [host, '$port'];
 
@@ -70,15 +68,14 @@ ValkeyClient _client(String url) {
   return client;
 }
 
-Future<FakeValkey> _fakeMaster({required Object? Function() onSet}) =>
-    FakeValkey.start(
-      (command) => switch (command) {
-        ['AUTH', ...] || ['SELECT', _] => 'OK',
-        ['ROLE'] => ['master', 0, <Object?>[]],
-        ['SET', ...] => onSet(),
-        _ => const FakeError('ERR unknown command'),
-      },
-    );
+Future<FakeValkey> _fakeMaster({required Object? Function() onSet}) => FakeValkey.start(
+  (command) => switch (command) {
+    ['AUTH', ...] || ['SELECT', _] => 'OK',
+    ['ROLE'] => ['master', 0, <Object?>[]],
+    ['SET', ...] => onSet(),
+    _ => const FakeError('ERR unknown command'),
+  },
+);
 
 final class _Proxy {
   _Proxy._(this._server) {

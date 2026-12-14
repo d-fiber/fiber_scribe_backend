@@ -152,8 +152,7 @@ final class _FromAggregates extends _SelectionSource {
     A Function(Object? value) decode,
     A placeholder,
   ) {
-    if (index >= values.length ||
-        recorded[index].expression != aggregate.expression) {
+    if (index >= values.length || recorded[index].expression != aggregate.expression) {
       throw StateError(
         'A select asked for the ${aggregate.label} on one row and not on '
         'the others: it must ask for the same values every time.',

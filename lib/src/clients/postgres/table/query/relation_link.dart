@@ -71,14 +71,7 @@ sealed class RelationLink<PW extends Where<PW>, P extends JsonModel, X> {
 /// in one query under the owner filter of [_table], each turned into an
 /// entry [E] by [_shape]. They differ only in how the entries are handed
 /// back to each row, a list or a single row, which [_assemble] says.
-sealed class _TableLink<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  E,
-  X
->
+sealed class _TableLink<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, E, X>
     extends RelationLink<PW, P, X> {
   /// The relation of the rows of [P] by [_local] to the rows of [_table] by
   /// [_remote], turned into entries by [_shape] and kept by [_condition].
@@ -172,8 +165,7 @@ sealed class _TableLink<
   /// of [_table], for a `where` on this relation.
   ///
   /// Throws an [ArgumentError] when [filter] writes no condition.
-  Condition _narrowed(Filter<CW> filter) =>
-      _and(_condition, filter(_table.columns()).conditions);
+  Condition _narrowed(Filter<CW> filter) => _and(_condition, filter(_table.columns()).conditions);
 }
 
 /// The rows of a table of [C] that reference a row of [P], each turned
@@ -205,13 +197,7 @@ sealed class _TableLink<
 ///     .where((o) => o.orderLines.some())
 ///     .get();
 /// ```
-final class HasMany<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  E
->
+final class HasMany<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, E>
     extends _TableLink<PW, P, C, CW, E, List<E>> {
   /// The rows of [table] whose [column] holds the key [parentKey] of a row
   /// of [P], turned into entries by [shape] and kept by [condition].
@@ -226,12 +212,8 @@ final class HasMany<
 
   /// The rows of [table] whose [column] holds the key [parentKey] of a row
   /// of [P], for the code the generator of `scribe_cli` writes.
-  static HasMany<PW, P, C, CW, C> of<
-    PW extends Where<PW>,
-    P extends JsonModel,
-    C extends JsonModel,
-    CW extends Where<CW>
-  >(
+  static HasMany<PW, P, C, CW, C>
+  of<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>>(
     TableClient<C, dynamic, CW, dynamic, dynamic> table,
     String column,
     String parentKey, [
@@ -334,13 +316,7 @@ final class HasMany<
 ///     .where((l) => l.order.matches((o) => o.status.eq('paid')))
 ///     .get();
 /// ```
-final class BelongsTo<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  C extends JsonModel,
-  CW extends Where<CW>,
-  E
->
+final class BelongsTo<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>, E>
     extends _TableLink<PW, P, C, CW, E, E?> {
   /// The relation of a row of [P] to the row of [_table] whose key
   /// [_remote] its column [_local] holds, turned into an entry by [_shape]
@@ -356,12 +332,8 @@ final class BelongsTo<
 
   /// The row of [table] whose key [key] the column [reference] of a row of
   /// [P] holds, for the code the generator of `scribe_cli` writes.
-  static BelongsTo<PW, P, C, CW, C> of<
-    PW extends Where<PW>,
-    P extends JsonModel,
-    C extends JsonModel,
-    CW extends Where<CW>
-  >(
+  static BelongsTo<PW, P, C, CW, C>
+  of<PW extends Where<PW>, P extends JsonModel, C extends JsonModel, CW extends Where<CW>>(
     TableClient<C, dynamic, CW, dynamic, dynamic> table,
     String reference,
     String key, [

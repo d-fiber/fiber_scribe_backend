@@ -30,10 +30,11 @@
 import 'dart:io';
 
 import 'package:engine/services.dart' show ValkeyBrokerHandle;
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../../clients/valkey/connection/valkey_url.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/values/identifier.dart';
+import 'broker.dart';
 
 /// The logger of the package, for the warnings on a consumer group made
 /// again and on stream entries without a body.
@@ -110,8 +111,7 @@ final class ValkeyBroker implements Broker {
   Future<void> declare(String queue) => _broker.declare(queue);
 
   @override
-  Future<void> publish(String queue, String body) =>
-      _broker.publish(queue, body);
+  Future<void> publish(String queue, String body) => _broker.publish(queue, body);
 
   @override
   Future<List<ReceivedMessage>> receive(

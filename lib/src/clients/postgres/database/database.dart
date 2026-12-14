@@ -33,31 +33,32 @@ import 'dart:math';
 import 'package:engine/kit.dart' show TableSchema;
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/connection/database_pools.dart';
-import 'package:scribe/src/clients/postgres/connection/database_session.dart';
-import 'package:scribe/src/clients/postgres/connection/database_url.dart';
-import 'package:scribe/src/clients/postgres/connection/transaction.dart';
-import 'package:scribe/src/clients/postgres/errors/schema_mismatch_error.dart';
-import 'package:scribe/src/clients/postgres/errors/sql_state.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrator.dart';
-import 'package:scribe/src/clients/postgres/evolution/verification/verification.dart';
-import 'package:scribe/src/clients/postgres/protection/audit/audit_entry.dart';
-import 'package:scribe/src/clients/postgres/protection/audit/audit_history.dart';
-import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
-import 'package:scribe/src/clients/postgres/protection/encryption/search_key.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/owner_export.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/row_scope.dart';
-import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
-import 'package:scribe/src/clients/postgres/reaction/reactions.dart';
-import 'package:scribe/src/clients/postgres/retention/expiry_purge.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/scope/system.dart';
+
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/scope/caller.dart';
+import '../../../types/scope/request_scope.dart';
+import '../../../types/scope/system.dart';
+import '../connection/database_pools.dart';
+import '../connection/database_session.dart';
+import '../connection/database_url.dart';
+import '../connection/transaction.dart';
+import '../errors/schema_mismatch_error.dart';
+import '../errors/sql_state.dart';
+import '../evolution/migrations/migrations.dart';
+import '../evolution/migrations/migrator.dart';
+import '../evolution/verification/verification.dart';
+import '../protection/audit/audit_entry.dart';
+import '../protection/audit/audit_history.dart';
+import '../protection/encryption/column_keys.dart';
+import '../protection/encryption/search_key.dart';
+import '../protection/owner/owner_export.dart';
+import '../protection/owner/row_scope.dart';
+import '../reaction/change_backlog.dart';
+import '../reaction/reactions.dart';
+import '../retention/expiry_purge.dart';
+import '../sql/raw/row.dart';
+import '../sql/sql_identifier.dart';
 
 /// The logger of the package, whose lines carry the scope `database`.
 const Logger _log = Logger('database');
@@ -106,8 +107,7 @@ abstract final class Postgres {
   ///
   /// Throws a [BindingError] before [open].
   @internal
-  static DatabaseSession get session =>
-      ZoneTransaction.current?.session ?? _requirePools().main;
+  static DatabaseSession get session => ZoneTransaction.current?.session ?? _requirePools().main;
 
   /// Runs [statement], the SQL [sql] on [table] or raw when null, and
   /// accounts for its time.
@@ -147,8 +147,7 @@ abstract final class Postgres {
   /// The first word of [sql] in capitals, such as `SELECT`, or null when
   /// [sql] holds no word; it names a statement in the journal without its
   /// text.
-  static String? _verb(String sql) =>
-      RegExp(r'^\s*(\w+)').firstMatch(sql)?.group(1)?.toUpperCase();
+  static String? _verb(String sql) => RegExp(r'^\s*(\w+)').firstMatch(sql)?.group(1)?.toUpperCase();
 
   /// Removes the rows past their `expires`, and the changes of the history
   /// past the `keep` of their `audited`, of every table registered with the
@@ -347,8 +346,7 @@ abstract final class Postgres {
     return ZoneTransaction.once(
           read.pool,
           read.settings,
-          (session) =>
-              session.execute(sql, parameters: parameters, types: types),
+          (session) => session.execute(sql, parameters: parameters, types: types),
         ) ??
         ZoneTransaction.open(
           read.pool,
@@ -465,9 +463,7 @@ abstract final class Postgres {
   /// one is open and no transaction runs, [session] otherwise.
   @internal
   static DatabaseSession readSession({required bool fromReplica}) =>
-      fromReplica && ZoneTransaction.current == null
-      ? _requirePools().forRead(fromReplica: true).pool
-      : session;
+      fromReplica && ZoneTransaction.current == null ? _requirePools().forRead(fromReplica: true).pool : session;
 
   /// Creates the tables of scribe, those of the driver itself, `database`
   /// and `trigger`, then those of each capability that registered its own,
@@ -623,8 +619,7 @@ abstract final class Postgres {
           serializable: true,
         );
       } on PostgresServerError catch (error) {
-        if (!_retried.contains(SqlState.of(error)) ||
-            attempt >= serializableAttempts) {
+        if (!_retried.contains(SqlState.of(error)) || attempt >= serializableAttempts) {
           rethrow;
         }
         _log.info(

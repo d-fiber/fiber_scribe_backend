@@ -28,16 +28,17 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/brevo_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/ovh_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/sns_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/twilio_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/vonage_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
-import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../../clients/cloud/aws/aws_api.dart';
+import '../../../../clients/cloud/aws/aws_credential_chain.dart';
+import '../../../../process/config/kit_address.dart';
+import '../../../../types/errors/programming_error.dart';
+import '../drivers/brevo_sender.dart';
+import '../drivers/ovh_sender.dart';
+import '../drivers/sns_sender.dart';
+import '../drivers/twilio_sender.dart';
+import '../drivers/vonage_sender.dart';
+import 'sms_sender.dart';
 
 /// The provider of SMS that `SMS_URL` names, and the sender that reaches it.
 ///
@@ -70,53 +71,52 @@ abstract final class SmsUrl {
   /// Throws a [ConfigurationError] naming `SMS_URL`, never quoting it,
   /// when the scheme is unknown or a setting the provider needs is missing
   /// or malformed.
-  static SmsSender sender(String raw) =>
-      switch (configuredAddress(() => readSmsAddress(raw))) {
-        final TwilioAddress twilio => TwilioSender(
-          account: twilio.account,
-          user: twilio.user,
-          secret: twilio.secret,
-          from: twilio.from,
-          messagingService: twilio.messagingService,
-          base: twilio.endpoint,
+  static SmsSender sender(String raw) => switch (configuredAddress(() => readSmsAddress(raw))) {
+    final TwilioAddress twilio => TwilioSender(
+      account: twilio.account,
+      user: twilio.user,
+      secret: twilio.secret,
+      from: twilio.from,
+      messagingService: twilio.messagingService,
+      base: twilio.endpoint,
+    ),
+    final SnsAddress sns => SnsSender(
+      AwsApi(
+        region: sns.region,
+        service: 'sns',
+        credentials: AwsCredentialChain(
+          environment: switch ((sns.accessKey, sns.secretKey)) {
+            (final String key, final String secret) => {
+              'AWS_ACCESS_KEY_ID': key,
+              'AWS_SECRET_ACCESS_KEY': secret,
+            },
+            _ => null,
+          },
         ),
-        final SnsAddress sns => SnsSender(
-          AwsApi(
-            region: sns.region,
-            service: 'sns',
-            credentials: AwsCredentialChain(
-              environment: switch ((sns.accessKey, sns.secretKey)) {
-                (final String key, final String secret) => {
-                  'AWS_ACCESS_KEY_ID': key,
-                  'AWS_SECRET_ACCESS_KEY': secret,
-                },
-                _ => null,
-              },
-            ),
-          ),
-          region: sns.region,
-          senderId: sns.senderId,
-          origination: sns.origination,
-          base: sns.endpoint,
-        ),
-        final VonageAddress vonage => VonageSender(
-          key: vonage.key,
-          secret: vonage.secret,
-          from: vonage.from,
-          base: vonage.endpoint,
-        ),
-        final BrevoAddress brevo => BrevoSender(
-          key: brevo.key,
-          sender: brevo.sender,
-          base: brevo.endpoint,
-        ),
-        final OvhAddress ovh => OvhSender(
-          applicationKey: ovh.applicationKey,
-          applicationSecret: ovh.applicationSecret,
-          consumerKey: ovh.consumer,
-          service: ovh.service,
-          sender: ovh.sender,
-          base: ovh.endpoint,
-        ),
-      };
+      ),
+      region: sns.region,
+      senderId: sns.senderId,
+      origination: sns.origination,
+      base: sns.endpoint,
+    ),
+    final VonageAddress vonage => VonageSender(
+      key: vonage.key,
+      secret: vonage.secret,
+      from: vonage.from,
+      base: vonage.endpoint,
+    ),
+    final BrevoAddress brevo => BrevoSender(
+      key: brevo.key,
+      sender: brevo.sender,
+      base: brevo.endpoint,
+    ),
+    final OvhAddress ovh => OvhSender(
+      applicationKey: ovh.applicationKey,
+      applicationSecret: ovh.applicationSecret,
+      consumerKey: ovh.consumer,
+      service: ovh.service,
+      sender: ovh.sender,
+      base: ovh.endpoint,
+    ),
+  };
 }

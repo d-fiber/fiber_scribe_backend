@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/values/backoff.dart';
+import '../../../../types/values/backoff.dart';
 
 /// The wait before a job that failed [attempt] with [error] is tried
 /// again, or `null` for the queue's doubling wait.
@@ -102,6 +102,5 @@ final class JobRetry {
   /// It doubles from [first] up to [max], and a random part of at most half
   /// is taken off, so that jobs failing together do not all come back
   /// together.
-  Duration delayFor(int attempt) =>
-      Backoff(first, max: max).spreadAfter(attempt);
+  Duration delayFor(int attempt) => Backoff(first, max: max).spreadAfter(attempt);
 }

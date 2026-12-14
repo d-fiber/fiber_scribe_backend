@@ -77,8 +77,7 @@ String lastSmsCode(String phone) => RegExp(
 ).firstMatch(sentSms().lastWhere((sms) => sms.to == phone).text)![0]!;
 
 /// A French mobile number no other test uses.
-String freshPhone() =>
-    '+336${List.generate(8, (_) => _random.nextInt(10)).join()}';
+String freshPhone() => '+336${List.generate(8, (_) => _random.nextInt(10)).join()}';
 
 /// The caller of each sign-up of a test role, in order.
 final List<Caller?> signUpCallers = [];
@@ -163,8 +162,7 @@ List<AuthMail> sentMails() => [
     reauthenticationCodeEmail,
     emailChangeCodeEmail,
   ])
-    for (final mail in _outbox?.sent(template) ?? const <SentMail<AuthMail>>[])
-      mail.data,
+    for (final mail in _outbox?.sent(template) ?? const <SentMail<AuthMail>>[]) mail.data,
 ];
 
 /// The emails of [purpose] sent since [openAuth], once at least [count] of
@@ -207,9 +205,7 @@ List<AuthNotice> sentNotices() => [
     passkeyAddedEmail,
     passkeyRemovedEmail,
   ])
-    for (final notice
-        in _outbox?.sent(template) ?? const <SentMail<AuthNotice>>[])
-      notice.data,
+    for (final notice in _outbox?.sent(template) ?? const <SentMail<AuthNotice>>[]) notice.data,
 ];
 
 /// Forgets the emails sent so far, so that [sentMails] starts empty.
@@ -256,14 +252,12 @@ void useUnreachableLimiter() {
 String freshEmail() => 'person-${Identifier.next().substring(24)}@example.com';
 
 /// A device no other test uses, with [token] when given.
-DeviceProof freshDevice({String? token}) =>
-    DeviceProof('device-${Identifier.next().substring(24)}', token: token);
+DeviceProof freshDevice({String? token}) => DeviceProof('device-${Identifier.next().substring(24)}', token: token);
 
 /// The nonce [role] issues to [device] for a sign-in through a provider,
 /// asked from an address no other test uses.
 Future<String> issuedNonce(AuthClient role, DeviceProof device) async =>
-    (await asRequest(() => role.signIn.nonce(device: device)) as NonceIssued)
-        .nonce;
+    (await asRequest(() => role.signIn.nonce(device: device)) as NonceIssued).nonce;
 
 /// The code an authenticator app shows at [at] for [secret], the base32
 /// secret of a `TotpStarted`.
@@ -271,8 +265,7 @@ Future<String> issuedNonce(AuthClient role, DeviceProof device) async =>
 /// ```dart
 /// await user.mfa.confirmTotp(caller, totpCodeOf(started.secret, clock.now()));
 /// ```
-String totpCodeOf(String secret, DateTime at) =>
-    Totp.codeAt(_base32(secret), Totp.stepAt(at));
+String totpCodeOf(String secret, DateTime at) => Totp.codeAt(_base32(secret), Totp.stepAt(at));
 
 /// The bytes [text] holds in the base32 of RFC 4648, without padding.
 List<int> _base32(String text) {

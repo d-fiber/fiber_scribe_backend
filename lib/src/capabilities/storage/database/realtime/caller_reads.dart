@@ -34,9 +34,9 @@ library;
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
+import '../../../../clients/postgres/database/database.dart';
+import '../../../../types/scope/caller.dart';
+import '../../../../types/scope/request_scope.dart';
 
 /// The reads a change of a realtime table asks for, one per caller that
 /// follows it, run together in one transaction.

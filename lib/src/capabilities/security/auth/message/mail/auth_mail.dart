@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
+import '../../token/token_purpose.dart';
 
 /// A code or a link that `auth` sends to the owner of an account, as the
 /// email templates of `auth` receive it.

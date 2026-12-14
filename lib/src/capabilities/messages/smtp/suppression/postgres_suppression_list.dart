@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/suppression_list.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../../../clients/postgres/database/database.dart';
+import '../../../../clients/postgres/sql/raw/column.dart';
+import '../../../../types/scope/system.dart';
+import '../address/mail_address.dart';
+import 'suppression_list.dart';
 
 /// The [SuppressionList] of the server, in the table `__mail_suppressions__`
 /// of Postgres.
@@ -76,13 +76,12 @@ final class PostgresSuppressionList implements SuppressionList {
   }
 
   @override
-  Future<void> suppress(MailAddress address, String reason) =>
-      Postgres.unscopedSql(
-        _system,
-        'INSERT INTO __mail_suppressions__ (address_hash, reason) '
-        r'VALUES ($1, $2) ON CONFLICT (address_hash) DO NOTHING',
-        [fingerprint(address), reason],
-      );
+  Future<void> suppress(MailAddress address, String reason) => Postgres.unscopedSql(
+    _system,
+    'INSERT INTO __mail_suppressions__ (address_hash, reason) '
+    r'VALUES ($1, $2) ON CONFLICT (address_hash) DO NOTHING',
+    [fingerprint(address), reason],
+  );
 
   @override
   Future<void> lift(MailAddress address) => Postgres.unscopedSql(

@@ -57,11 +57,12 @@ import 'package:engine/kit.dart'
         VerificationRun,
         VerificationStatement;
 import 'package:engine/services.dart';
-import 'package:scribe/src/clients/postgres/connection/database_session.dart';
-import 'package:scribe/src/clients/postgres/evolution/schema_difference.dart';
-import 'package:scribe/src/clients/postgres/protection/encryption/column_keys.dart';
-import 'package:scribe/src/clients/postgres/protection/encryption/search_key.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+
+import '../../../../process/logging/logger.dart';
+import '../../connection/database_session.dart';
+import '../../protection/encryption/column_keys.dart';
+import '../../protection/encryption/search_key.dart';
+import '../schema_difference.dart';
 
 /// The logger of the verification, whose lines carry the scope
 /// `database:verify`.

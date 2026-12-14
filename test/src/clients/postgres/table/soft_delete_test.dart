@@ -70,14 +70,10 @@ void main() {
             ),
           ),
         );
-        Future<int> documents(CustomerId who) =>
-            asCaller(account(who), () => documentTable.all.count());
+        Future<int> documents(CustomerId who) => asCaller(account(who), () => documentTable.all.count());
         expect(await documents(bob), 1);
         ok(
-          await teamMemberTable
-              .unscoped(testSystem)
-              .where((o) => o.id.eq(bobs.id))
-              .delete(),
+          await teamMemberTable.unscoped(testSystem).where((o) => o.id.eq(bobs.id)).delete(),
         );
         expect(
           await documents(bob),
@@ -89,8 +85,7 @@ void main() {
         expect(
           await teamMemberTable.unscoped(testSystem).all.count(),
           0,
-          reason:
-              "alice's membership is marked with the team, bob's already was",
+          reason: "alice's membership is marked with the team, bob's already was",
         );
         ok(await teamTable.where((o) => o.id.eq(team)).restore());
         expect(await documents(alice), 1);
@@ -139,10 +134,7 @@ void main() {
         expect(ok(await teamTable.where((o) => o.id.eq(gone)).delete()), 1);
         expect(await teamTable.all.count(), 1);
         expect(await teamTable.find(gone), isNull);
-        final marked = await teamTable
-            .where((o) => o.id.eq(gone))
-            .withDeleted()
-            .one();
+        final marked = await teamTable.where((o) => o.id.eq(gone)).withDeleted().one();
         expect(marked?.deletedAt, isNotNull);
         expect(
           ok(await teamTable.where((o) => o.id.eq(gone)).delete()),

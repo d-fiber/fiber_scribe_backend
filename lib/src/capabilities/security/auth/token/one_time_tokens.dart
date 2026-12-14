@@ -29,12 +29,12 @@
 
 import 'dart:math';
 
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../types/values/clock.dart';
+import '../crypto/digests.dart';
+import '../crypto/encoding/base64_url.dart';
+import '../tables/gen/database.dart';
+import 'token_purpose.dart';
 
 /// Codes and links spent once: a sign-in code, a password reset, an email
 /// proof, the code of a sign-up.
@@ -263,16 +263,14 @@ final class OneTimeTokens {
 
   /// The identifier of the token of [challenge]: the start of its SHA-256,
   /// which says nothing of the challenge.
-  static PendingTokenId _challengeId(String challenge) =>
-      PendingTokenId('pk${sha256Hex(challenge).substring(0, 30)}');
+  static PendingTokenId _challengeId(String challenge) => PendingTokenId('pk${sha256Hex(challenge).substring(0, 30)}');
 
   /// Spends the token [id] a check let through, and answers whether this
   /// call is the one that spent it.
-  Future<bool> remove(PendingTokenId id) async =>
-      switch (await pendingTokenTable.where((o) => o.id.eq(id)).delete()) {
-        Written(value: 1) => true,
-        _ => false,
-      };
+  Future<bool> remove(PendingTokenId id) async => switch (await pendingTokenTable.where((o) => o.id.eq(id)).delete()) {
+    Written(value: 1) => true,
+    _ => false,
+  };
 
   /// Spends the code [code] of the challenge [id], sent in [role] for one
   /// of [purposes] to the device [deviceKey], and answers its token, or
@@ -330,15 +328,11 @@ final class OneTimeTokens {
   /// of a password just replaced; no purpose removes nothing.
   Future<void> revoke(AccountId accountId, Set<TokenPurpose> purposes) async {
     if (purposes.isEmpty) return;
-    await pendingTokenTable
-        .where((o) => o.accountId.eq(accountId)..purpose.isIn(purposes))
-        .delete();
+    await pendingTokenTable.where((o) => o.accountId.eq(accountId)..purpose.isIn(purposes)).delete();
   }
 
   /// Removes the expired tokens, and answers how many.
-  Future<int> sweep() async => switch (await pendingTokenTable
-      .where((o) => o.expiresAt.lt(Clock.now()))
-      .delete()) {
+  Future<int> sweep() async => switch (await pendingTokenTable.where((o) => o.expiresAt.lt(Clock.now())).delete()) {
     Written(:final value) => value,
     Rejected() => 0,
   };
@@ -366,9 +360,7 @@ final class OneTimeTokens {
             ..attempts.lt(maxAttempts)
             ..expiresAt.gt(Clock.now());
           if (role != null) o.role.eq(role);
-          return deviceKey == null
-              ? o.deviceKey.isNull()
-              : o.deviceKey.eq(deviceKey);
+          return deviceKey == null ? o.deviceKey.isNull() : o.deviceKey.eq(deviceKey);
         })
         .updateReturning((o) => o.incrementAttempts(1));
     return switch (reserved) {
@@ -380,9 +372,7 @@ final class OneTimeTokens {
   /// Counts one wrong secret on the ticket [id], and removes it at the
   /// attempt that reaches [maxAttempts].
   Future<void> _miss(PendingTokenId id) async {
-    final counted = await pendingTokenTable
-        .where((o) => o.id.eq(id))
-        .updateReturning((o) => o.incrementAttempts(1));
+    final counted = await pendingTokenTable.where((o) => o.id.eq(id)).updateReturning((o) => o.incrementAttempts(1));
     if (counted case Written(
       :final value,
     ) when value.any((token) => token.attempts >= maxAttempts)) {
@@ -420,6 +410,5 @@ final class OneTimeTokens {
   }
 
   /// [bytes] random bytes in base64url.
-  static String _randomText(int bytes) =>
-      encodeBase64Url(List.generate(bytes, (_) => _random.nextInt(256)));
+  static String _randomText(int bytes) => encodeBase64Url(List.generate(bytes, (_) => _random.nextInt(256)));
 }

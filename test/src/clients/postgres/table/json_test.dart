@@ -82,13 +82,9 @@ void main() {
         final mine = ok(await orderTable.insert(orderDraft()));
         final later = DateTime.utc(2030);
         ok(
-          await orderTable
-              .where((o) => o.id.eq(mine.id))
-              .update((o) => o.createdAt(later)..note('moved')),
+          await orderTable.where((o) => o.id.eq(mine.id)).update((o) => o.createdAt(later)..note('moved')),
         );
-        final found = await orderTable
-            .where((o) => o.createdAt.gte(DateTime.utc(2029)))
-            .one();
+        final found = await orderTable.where((o) => o.createdAt.gte(DateTime.utc(2029))).one();
         expect((found?.createdAt, found?.note), (later, 'moved'));
       });
     });
@@ -119,9 +115,7 @@ void main() {
       () {
         expect(() => noteTable.where((o) => o), throwsArgumentError);
         expect(
-          () => noteTable
-              .where((o) => o.id.eq(const NoteId('x')))
-              .update((o) => o),
+          () => noteTable.where((o) => o.id.eq(const NoteId('x'))).update((o) => o),
           throwsArgumentError,
         );
       },

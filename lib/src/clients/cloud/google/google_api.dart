@@ -29,9 +29,10 @@
 
 import 'package:engine/services.dart' show GoogleSignedApi;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/cloud/google/google_service_account.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../types/values/clock.dart';
+import '../http/cloud_client.dart';
+import 'google_service_account.dart';
 
 /// The HTTP API of one Google service, every call carrying the access
 /// token of the service account, or no token against an emulator.
@@ -55,16 +56,13 @@ final class GoogleApi {
     GoogleServiceAccount? account,
     CloudClient? client,
   }) : this._(
-         emulator == null
-             ? Uri.https(host, path)
-             : Uri.parse('http://$emulator$path'),
+         emulator == null ? Uri.https(host, path) : Uri.parse('http://$emulator$path'),
          emulator == null ? account ?? GoogleServiceAccount() : null,
          client ?? CloudClient(),
        );
 
   /// The API at [root], with the token of [account], through [client].
-  GoogleApi._(this.root, this.account, this.client)
-    : _api = GoogleSignedApi(client.engine, account?.engine);
+  GoogleApi._(this.root, this.account, this.client) : _api = GoogleSignedApi(client.engine, account?.engine);
 
   /// Where the calls go, such as `https://pubsub.googleapis.com/v1/projects/p`.
   final Uri root;

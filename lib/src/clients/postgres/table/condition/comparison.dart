@@ -176,9 +176,7 @@ final class Prefix extends Condition {
   /// [ignoreCase].
   const Prefix.anywhere(this.column, String text, {required bool ignoreCase})
     : prefix = text,
-      _match = ignoreCase
-          ? _TextMatch.anywhereIgnoringCase
-          : _TextMatch.anywhere;
+      _match = ignoreCase ? _TextMatch.anywhereIgnoringCase : _TextMatch.anywhere;
 
   /// The name of the column checked.
   final String column;
@@ -198,10 +196,7 @@ final class Prefix extends Condition {
 
   @override
   void writeTo(SqlStatement statement) {
-    final literal = prefix
-        .replaceAll(r'\', r'\\')
-        .replaceAll('%', r'\%')
-        .replaceAll('_', r'\_');
+    final literal = prefix.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
     statement
       ..writeIdentifier(column)
       ..write(' ${_match.operator} ')

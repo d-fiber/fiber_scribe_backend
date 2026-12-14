@@ -347,8 +347,7 @@ class Request with _MessageBody {
 
   /// This request with the [params] of a route, still under the mounts
   /// above it, with the text [body] kept.
-  Request _routedWith(Map<String, String> params) =>
-      Request._(_source, params, _handlerPath).._keptText = _keptText;
+  Request _routedWith(Map<String, String> params) => Request._(_source, params, _handlerPath).._keptText = _keptText;
 
   /// This request inside a mount that took the requested path up to
   /// [length], with [params] as the parameters of its pattern.
@@ -369,9 +368,7 @@ class Request with _MessageBody {
   ///
   /// Throws an [ArgumentError] when [taken] is not a prefix of [path].
   static String _handlerPathOf(String path, String taken) {
-    final handlerPath = taken.length == path.length || taken.endsWith('/')
-        ? taken
-        : '$taken/';
+    final handlerPath = taken.length == path.length || taken.endsWith('/') ? taken : '$taken/';
     if (!path.startsWith(handlerPath)) {
       throw ArgumentError(
         'handlerPath "$handlerPath" must be a prefix of requestedUri path '
@@ -441,13 +438,9 @@ class Request with _MessageBody {
   }) {
     final handlerPath = _handlerPath ?? '/';
     final copy = Request._(
-      headers == null && body == null
-          ? _source
-          : _source.changed(headers: headers, body: body),
+      headers == null && body == null ? _source : _source.changed(headers: headers, body: body),
       _params,
-      path == null
-          ? _handlerPath
-          : _handlerPathOf(_source.requestedUri.path, '$handlerPath$path'),
+      path == null ? _handlerPath : _handlerPathOf(_source.requestedUri.path, '$handlerPath$path'),
     );
     if (body != null) return copy;
     return copy

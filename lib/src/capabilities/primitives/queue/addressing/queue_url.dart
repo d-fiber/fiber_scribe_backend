@@ -29,9 +29,9 @@
 
 import 'package:engine/kit.dart';
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../../clients/valkey/connection/valkey_url.dart';
+import '../../../../process/config/kit_address.dart';
+import '../../../../types/errors/programming_error.dart';
 
 /// The address of the broker, read from `QUEUE_URL`, whose scheme picks the
 /// driver.
@@ -78,16 +78,13 @@ extension type QueueUrl._(QueueAddress _address) implements QueueAddress {
   /// prefix is the one [ValkeyUrl.prefix] reads. Pub/Sub and SQS are read
   /// by the kit, so that a server in any language accepts and refuses the
   /// same addresses.
-  factory QueueUrl.parse(String raw) =>
-      QueueUrl._(configuredAddress(() => readQueueAddress(raw)));
+  factory QueueUrl.parse(String raw) => QueueUrl._(configuredAddress(() => readQueueAddress(raw)));
 }
 
 /// A broker on Valkey Streams, the case for the VPS.
-extension type ValkeyQueueUrl._(ValkeyQueueAddress _address)
-    implements ValkeyQueueAddress, QueueUrl {
+extension type ValkeyQueueUrl._(ValkeyQueueAddress _address) implements ValkeyQueueAddress, QueueUrl {
   /// The broker at [valkey], whose streams start with [prefix].
-  ValkeyQueueUrl(ValkeyUrl valkey, {String prefix = ''})
-    : this._(ValkeyQueueAddress(valkey, prefix: prefix));
+  ValkeyQueueUrl(ValkeyUrl valkey, {String prefix = ''}) : this._(ValkeyQueueAddress(valkey, prefix: prefix));
 
   /// The address of Valkey.
   @redeclare
@@ -96,9 +93,7 @@ extension type ValkeyQueueUrl._(ValkeyQueueAddress _address)
 
 /// A broker on Google Cloud Pub/Sub, on an emulator reached in plain HTTP
 /// without a token when [PubSubAddress.emulator] is set.
-extension type PubSubQueueUrl._(PubSubAddress _address)
-    implements PubSubAddress, QueueUrl {}
+extension type PubSubQueueUrl._(PubSubAddress _address) implements PubSubAddress, QueueUrl {}
 
 /// A broker on Amazon SQS, called at [SqsAddress.endpoint].
-extension type SqsQueueUrl._(SqsAddress _address)
-    implements SqsAddress, QueueUrl {}
+extension type SqsQueueUrl._(SqsAddress _address) implements SqsAddress, QueueUrl {}

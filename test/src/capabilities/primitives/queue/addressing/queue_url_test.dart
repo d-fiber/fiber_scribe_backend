@@ -46,9 +46,7 @@ void main() {
                 '?master=main&prefix=dev-',
               )
               as ValkeyQueueUrl;
-      final cluster =
-          QueueUrl.parse('valkeys+cluster://:pw@n1:6379,n2:6379?prefix=ci')
-              as ValkeyQueueUrl;
+      final cluster = QueueUrl.parse('valkeys+cluster://:pw@n1:6379,n2:6379?prefix=ci') as ValkeyQueueUrl;
 
       expect(
         (sentinel.valkey.master, sentinel.valkey.nodes.length),

@@ -29,21 +29,21 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/worker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/postgres_delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/valkey_delayed_jobs.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/departure.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outbox/queue_outbox.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/outgoing_job.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+import '../../../../clients/postgres/database/database.dart';
+import '../../../../clients/valkey/valkey.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/errors/programming_error.dart';
+import '../../../../types/models/json_model.dart';
+import '../addressing/queue_keys.dart';
+import '../brokers/broker.dart';
+import '../consumer/worker.dart';
+import '../queue_client.dart';
+import '../sending/delayed/delayed_jobs.dart';
+import '../sending/delayed/postgres_delayed_jobs.dart';
+import '../sending/delayed/valkey_delayed_jobs.dart';
+import '../sending/departure.dart';
+import '../sending/outbox/queue_outbox.dart';
+import '../sending/outgoing_job.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.
@@ -121,9 +121,7 @@ final class QueueRuntime {
       throw StateError('The queue broker did not answer at start-up: $error');
     }
     final keys = QueueKeys(prefix);
-    final delayed = durable
-        ? PostgresDelayedJobs(broker)
-        : ValkeyDelayedJobs(Valkey.client, broker, keys);
+    final delayed = durable ? PostgresDelayedJobs(broker) : ValkeyDelayedJobs(Valkey.client, broker, keys);
     _log.info(
       'opened',
       fields: {'queues': queues.length, 'durable': durable},
@@ -209,8 +207,7 @@ final class QueueRuntime {
     }
     for (var start = 0; start < jobs.length; start += _sendConcurrency) {
       await Future.wait([
-        for (final job in jobs.skip(start).take(_sendConcurrency))
-          _departure.send(queue.name, job, delay),
+        for (final job in jobs.skip(start).take(_sendConcurrency)) _departure.send(queue.name, job, delay),
       ]);
     }
   }

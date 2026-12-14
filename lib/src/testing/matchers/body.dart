@@ -27,8 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
+
+import '../../../scribe.dart';
 
 /// Expects the body of [result], decoded as JSON, to equal
 /// [expectedBody]; [result] is a [Response] or any other [Result].

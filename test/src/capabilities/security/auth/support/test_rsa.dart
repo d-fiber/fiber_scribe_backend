@@ -59,8 +59,7 @@ const String opensslMessage = 'fiber identity token';
 
 /// The bytes a hexadecimal text stands for.
 List<int> hexBytes(String hex) => [
-  for (var index = 0; index < hex.length; index += 2)
-    int.parse(hex.substring(index, index + 2), radix: 16),
+  for (var index = 0; index < hex.length; index += 2) int.parse(hex.substring(index, index + 2), radix: 16),
 ];
 
 /// The JSON Web Key of the test key, under [keyId].
@@ -116,9 +115,6 @@ String signTestToken(Map<String, Object?> claims, {String keyId = 'test-key'}) {
   for (final byte in encoded) {
     message = (message << 8) | BigInt.from(byte);
   }
-  final signature = message
-      .modPow(_privateExponent, testModulus)
-      .toRadixString(16)
-      .padLeft(512, '0');
+  final signature = message.modPow(_privateExponent, testModulus).toRadixString(16).padLeft(512, '0');
   return '$input.${encodeBase64Url(hexBytes(signature))}';
 }

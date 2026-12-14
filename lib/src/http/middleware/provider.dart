@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
+import '../routing/pipeline.dart';
+import '../runtime.dart';
 
 /// A middleware that makes the value [create] returns readable with
 /// [RequestContext.read] by every handler below it.

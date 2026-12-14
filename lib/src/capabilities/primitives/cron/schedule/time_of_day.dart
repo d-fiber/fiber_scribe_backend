@@ -85,14 +85,12 @@ final class TimeOfDay {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is TimeOfDay && other.hour == hour && other.minute == minute;
+  bool operator ==(Object other) => other is TimeOfDay && other.hour == hour && other.minute == minute;
 
   @override
   int get hashCode => Object.hash(hour, minute);
 
   /// This time as `HH:mm`, such as `08:05`.
   @override
-  String toString() =>
-      '${'$hour'.padLeft(2, '0')}:${'$minute'.padLeft(2, '0')}';
+  String toString() => '${'$hour'.padLeft(2, '0')}:${'$minute'.padLeft(2, '0')}';
 }

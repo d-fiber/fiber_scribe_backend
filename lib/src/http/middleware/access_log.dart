@@ -61,9 +61,7 @@ Middleware requestLogger({
   // ignore: avoid_positional_boolean_parameters
   void Function(String message, bool isError)? logger,
 }) {
-  final record = logger == null
-      ? _logAccess
-      : (_Access access) => logger(access.textLine, access.error != null);
+  final record = logger == null ? _logAccess : (_Access access) => logger(access.textLine, access.error != null);
   return (handler) => (context) async {
     final startTime = DateTime.now();
     final watch = Stopwatch()..start();

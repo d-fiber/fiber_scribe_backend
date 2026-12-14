@@ -28,10 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_capability.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/storage/cache/cache_capability.dart';
+import '../../clients/valkey/valkey.dart';
+import '../../http/rate_limit/rate_limiter.dart';
+import 'capability.dart';
 
 /// Valkey, with the rate limiter and the cache built on it: what every
 /// server opens first, since the others lean on it.

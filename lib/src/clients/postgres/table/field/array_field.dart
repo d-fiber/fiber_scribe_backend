@@ -45,16 +45,14 @@ base mixin _ArrayConditions<W extends Where<W>, E> on _Column<W> {
   /// ```dart
   /// everythingTable.where((e) => e.tags.hasAny(['sale', 'new']))
   /// ```
-  W hasAny(Iterable<E> values) =>
-      _where._add(_condition(ArrayOperator.overlaps, values));
+  W hasAny(Iterable<E> values) => _where._add(_condition(ArrayOperator.overlaps, values));
 
   /// The rows whose list holds every one of [values], `@>`.
   ///
   /// An empty [values] matches every row whose list is not null, since every
   /// list holds the empty one. Throws an [ArgumentError] past
   /// [Field.maxInValues] values.
-  W hasAll(Iterable<E> values) =>
-      _where._add(_condition(ArrayOperator.contains, values));
+  W hasAll(Iterable<E> values) => _where._add(_condition(ArrayOperator.contains, values));
 
   /// The comparison of the list with [values], each encoded, by [operator].
   ///
@@ -85,8 +83,7 @@ base mixin _ArrayConditions<W extends Where<W>, E> on _Column<W> {
 /// ```dart
 /// everythingTable.where((e) => e.tags.hasAny(['red', 'blue']))
 /// ```
-final class ArrayField<W extends Where<W>, E> extends Field<W, List<E>>
-    with _ArrayConditions<W, E> {
+final class ArrayField<W extends Where<W>, E> extends Field<W, List<E>> with _ArrayConditions<W, E> {
   /// The array column [name] of [where], whose JSON [decode] reads and each
   /// value of which [encodeItem] writes.
   ArrayField._(

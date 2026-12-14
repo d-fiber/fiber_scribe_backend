@@ -29,24 +29,24 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/callback_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/log_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/observer_chain.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/state_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/occurrence_starter.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/scheduled_cron.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/try_runner.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_state.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
-import 'package:scribe/src/capabilities/shared/in_flight.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../../types/errors/programming_error.dart';
+import '../../../../types/values/clock.dart';
+import '../../../shared/in_flight.dart';
+import '../cron_client.dart';
+import '../cron_event.dart';
+import '../report/callback_observer.dart';
+import '../report/cron_news.dart';
+import '../report/cron_observer.dart';
+import '../report/log_observer.dart';
+import '../report/observer_chain.dart';
+import '../report/state_observer.dart';
+import '../run/cron_try.dart';
+import '../state/cron_state.dart';
+import '../state/state_store.dart';
+import 'occurrence_starter.dart';
+import 'scheduled_cron.dart';
+import 'try_runner.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');
@@ -265,8 +265,7 @@ final class Scheduler {
     ]);
     final now = Clock.now();
     return [
-      for (final (index, scheduled) in _crons.indexed)
-        scheduled.stateFrom(stored[index], now),
+      for (final (index, scheduled) in _crons.indexed) scheduled.stateFrom(stored[index], now),
     ];
   }
 
@@ -278,15 +277,13 @@ final class Scheduler {
   /// ```
   ///
   /// Throws an [ArgumentError] for a cron this scheduler was not given.
-  Future<void> pause(CronClient cron) =>
-      StateStore.current.pause(_scheduled(cron).cron.name);
+  Future<void> pause(CronClient cron) => StateStore.current.pause(_scheduled(cron).cron.name);
 
   /// Resumes [cron] across the fleet, from its next occurrence; the
   /// occurrences skipped while it was paused are not caught up.
   ///
   /// Throws an [ArgumentError] for a cron this scheduler was not given.
-  Future<void> resume(CronClient cron) =>
-      StateStore.current.resume(_scheduled(cron).cron.name);
+  Future<void> resume(CronClient cron) => StateStore.current.resume(_scheduled(cron).cron.name);
 
   /// Runs [cron] now, on this instance, paused or not, and answers once its
   /// try ends whether it ran.
@@ -366,9 +363,7 @@ final class Scheduler {
     final now = Clock.now();
     final soonest = _crons.isEmpty
         ? now.add(maxSleep)
-        : _crons
-              .map((scheduled) => scheduled.wake)
-              .reduce((a, b) => a.isBefore(b) ? a : b);
+        : _crons.map((scheduled) => scheduled.wake).reduce((a, b) => a.isBefore(b) ? a : b);
     var sleep = soonest.difference(now);
     if (sleep > maxSleep) sleep = maxSleep;
     if (sleep < minSleep) sleep = minSleep;

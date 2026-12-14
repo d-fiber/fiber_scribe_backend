@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_literal.dart';
+import 'sql_identifier.dart';
+import 'sql_literal.dart';
 
 /// The SQL of the JSON of the row [record], `to_jsonb(record)`, with the
 /// value of each column of [values] replaced by its SQL.
@@ -46,13 +46,11 @@ import 'package:scribe/src/clients/postgres/sql/sql_literal.dart';
 String rowJsonSql(String record, Map<String, String> values) {
   if (values.isEmpty) return 'to_jsonb($record)';
   final pairs = [
-    for (final MapEntry(key: column, value: sql) in values.entries)
-      '${SqlLiteral.quote(column)}, $sql',
+    for (final MapEntry(key: column, value: sql) in values.entries) '${SqlLiteral.quote(column)}, $sql',
   ];
   return 'to_jsonb($record) || jsonb_build_object(${pairs.join(', ')})';
 }
 
 /// The SQL of the value of [column] of the row [record] as text, such as
 /// `t."total"::text`, which [rowJsonSql] takes for a `numeric` column.
-String textValueSql(String record, String column) =>
-    '$record.${SqlIdentifier.quote(column)}::text';
+String textValueSql(String record, String column) => '$record.${SqlIdentifier.quote(column)}::text';

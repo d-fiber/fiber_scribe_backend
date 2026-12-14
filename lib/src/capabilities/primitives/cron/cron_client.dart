@@ -28,14 +28,15 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_retry.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_run.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/jitter.dart';
-import 'package:scribe/src/capabilities/primitives/cron/schedule/schedule.dart';
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/capabilities/shared/name_rule.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../types/errors/programming_error.dart';
+import '../../shared/declaration_seal.dart';
+import '../../shared/name_rule.dart';
+import 'cron_event.dart';
+import 'run/cron_retry.dart';
+import 'run/cron_run.dart';
+import 'schedule/jitter.dart';
+import 'schedule/schedule.dart';
 
 /// A task that runs on a schedule, once per occurrence across the fleet.
 ///
@@ -175,9 +176,7 @@ final class CronClient {
   /// The instant [occurrence] starts at: itself, or later by its
   /// [CronClientBuilder.jitter].
   @internal
-  DateTime startOf(DateTime occurrence) =>
-      _jitter?.startOf(name, occurrence, scheduled.next(occurrence)) ??
-      occurrence;
+  DateTime startOf(DateTime occurrence) => _jitter?.startOf(name, occurrence, scheduled.next(occurrence)) ?? occurrence;
 
   /// The longest one try is waited for: the one given to
   /// [CronClientBuilder.timeout], or [defaultTimeout].

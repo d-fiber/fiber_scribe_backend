@@ -141,8 +141,7 @@ base mixin _KeyedWrites<
     final keyValues = table.keyValues(key);
     return {
       ...updates.values,
-      for (final (index, column) in table.keys.indexed)
-        column: keyValues[index],
+      for (final (index, column) in table.keys.indexed) column: keyValues[index],
     };
   }
 }

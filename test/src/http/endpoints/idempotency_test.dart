@@ -111,19 +111,16 @@ final class _Feed extends Post<void> {
 
 String _withPrefix(String prefix) {
   final url = Uri.parse(
-    Platform.environment['VALKEY_TEST_URL'] ??
-        (throw StateError('VALKEY_TEST_URL is not set')),
+    Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
   );
   return '${url.replace(queryParameters: {...url.queryParameters, 'prefix': prefix})}';
 }
 
 Future<void> _openUnprefixed() => Valkey.open(
-  Platform.environment['VALKEY_TEST_URL'] ??
-      (throw StateError('VALKEY_TEST_URL is not set')),
+  Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
 );
 
-String _newKey() =>
-    'key-${Random().nextInt(1 << 32)}-${DateTime.now().microsecondsSinceEpoch}';
+String _newKey() => 'key-${Random().nextInt(1 << 32)}-${DateTime.now().microsecondsSinceEpoch}';
 
 String _keyOf(String presented) => IdempotencyKeys(Valkey.client).keyOf(
   prefix: Valkey.client.url.prefix,
@@ -134,9 +131,7 @@ String _keyOf(String presented) => IdempotencyKeys(Valkey.client).keyOf(
   presented: presented,
 );
 
-Handler _serving(_Orders route) => const Pipeline()
-    .addMiddleware(requestScope())
-    .addHandler(Endpoints([route]).call);
+Handler _serving(_Orders route) => const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([route]).call);
 
 Future<Reply> _post(_Orders route, String body, {String? key}) => send(
   _serving(route),
@@ -152,8 +147,7 @@ Future<Reply> _post(_Orders route, String body, {String? key}) => send(
 void main() {
   setUpAll(() async {
     await Valkey.open(
-      Platform.environment['VALKEY_TEST_URL'] ??
-          (throw StateError('VALKEY_TEST_URL is not set')),
+      Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set')),
     );
   });
 
@@ -190,9 +184,7 @@ void main() {
     final route = _Uploads();
     final key = _newKey();
     Future<Reply> upload(String body) => send(
-      const Pipeline()
-          .addMiddleware(requestScope())
-          .addHandler(Endpoints([route]).call),
+      const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([route]).call),
       'POST',
       '/',
       headers: {
@@ -275,9 +267,7 @@ void main() {
       'other repeated headers', () async {
     final key = _newKey();
     Future<Reply> signIn() => send(
-      const Pipeline()
-          .addMiddleware(requestScope())
-          .addHandler(Endpoints([_SignIn()]).call),
+      const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([_SignIn()]).call),
       'POST',
       '/',
       headers: {'idempotency-key': key},
@@ -298,9 +288,7 @@ void main() {
     final route = _Feed(rest);
     final key = _newKey();
     final server = await serve(
-      const Pipeline()
-          .addMiddleware(requestScope())
-          .addHandler(Endpoints([route]).call),
+      const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([route]).call),
       InternetAddress.loopbackIPv4,
       0,
     );
@@ -317,9 +305,7 @@ void main() {
     rest.complete();
     await chunks.cancel();
     final again = await send(
-      const Pipeline()
-          .addMiddleware(requestScope())
-          .addHandler(Endpoints([route]).call),
+      const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([route]).call),
       'POST',
       '/',
       headers: {'idempotency-key': key},
@@ -335,9 +321,7 @@ void main() {
     final route = _Refresh();
     final key = _newKey();
     Future<Reply> refresh() => send(
-      const Pipeline()
-          .addMiddleware(requestScope())
-          .addHandler(Endpoints([route]).call),
+      const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([route]).call),
       'POST',
       '/',
       headers: {'idempotency-key': key},
@@ -373,9 +357,7 @@ void main() {
     );
 
     final reply = await send(
-      const Pipeline()
-          .addMiddleware(requestScope())
-          .addHandler(Endpoints([route]).call),
+      const Pipeline().addMiddleware(requestScope()).addHandler(Endpoints([route]).call),
       'POST',
       '/',
       headers: {'idempotency-key': presented},

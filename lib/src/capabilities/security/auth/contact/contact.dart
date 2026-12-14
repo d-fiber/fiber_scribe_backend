@@ -28,15 +28,16 @@
 // in legal action.
 
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/auth_messages.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
+
+import '../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../http/rate_limit/rate_limit.dart';
+import '../../../messages/sms/address/phone_number.dart';
+import '../auth_client.dart';
+import '../limits/auth_limits.dart';
+import '../message/auth_messages.dart';
+import '../message/mail/auth_notice.dart';
+import '../tables/gen/database.dart';
+import '../token/token_purpose.dart';
 
 part 'email_contact.dart';
 part 'phone_contact.dart';

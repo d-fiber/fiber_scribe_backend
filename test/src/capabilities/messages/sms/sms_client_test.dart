@@ -93,10 +93,8 @@ void main() {
 
   test('refuses a template without a number or a text', () async {
     SmsCapability.fake();
-    final withoutNumber = SmsClientBuilder<_Account>('no-number')
-      ..text((account) => 'Hello');
-    final withoutText = SmsClientBuilder<_Account>('no-text')
-      ..to((account) => account.phone);
+    final withoutNumber = SmsClientBuilder<_Account>('no-number')..text((account) => 'Hello');
+    final withoutText = SmsClientBuilder<_Account>('no-text')..to((account) => account.phone);
 
     await expectLater(
       withoutNumber.send(_ada),

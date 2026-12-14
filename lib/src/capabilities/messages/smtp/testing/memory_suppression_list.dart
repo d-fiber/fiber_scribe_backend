@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/suppression_list.dart';
+import '../address/mail_address.dart';
+import '../suppression/suppression_list.dart';
 
 /// A [SuppressionList] in memory, for the tests that deliver emails without
 /// a database.
@@ -42,17 +42,15 @@ final class MemorySuppressionList implements SuppressionList {
   final Map<String, String> reasons = {};
 
   @override
-  Future<Set<MailAddress>> suppressedAmong(List<MailAddress> addresses) async =>
-      {
-        for (final address in addresses)
-          if (reasons.containsKey(fingerprint(address))) address,
-      };
+  Future<Set<MailAddress>> suppressedAmong(List<MailAddress> addresses) async => {
+    for (final address in addresses)
+      if (reasons.containsKey(fingerprint(address))) address,
+  };
 
   @override
   Future<void> suppress(MailAddress address, String reason) async =>
       reasons.putIfAbsent(fingerprint(address), () => reason);
 
   @override
-  Future<void> lift(MailAddress address) async =>
-      reasons.remove(fingerprint(address));
+  Future<void> lift(MailAddress address) async => reasons.remove(fingerprint(address));
 }

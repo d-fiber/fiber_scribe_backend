@@ -30,7 +30,7 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/scope/system.dart';
+import '../../../../types/scope/system.dart';
 
 /// One try of an occurrence of a cron, as its work sees it: the argument of the
 /// function a cron runs.

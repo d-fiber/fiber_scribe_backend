@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/webauthn.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../types/values/clock.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../tables/gen/database.dart';
+import 'webauthn/webauthn.dart';
 
 /// The passkeys of the accounts, as `__passkeys__` keeps them.
 ///
@@ -76,8 +76,7 @@ final class PasskeyStore {
   }
 
   /// The passkey of the credential [credentialId], or null.
-  Future<Passkey?> byCredential(String credentialId) =>
-      passkeyTable.findByCredentialId(credentialId);
+  Future<Passkey?> byCredential(String credentialId) => passkeyTable.findByCredentialId(credentialId);
 
   /// Records a use of [passkey] that signed [signCount], and answers
   /// whether the count is believable.
@@ -113,9 +112,7 @@ final class PasskeyStore {
   /// Removes the passkey [id] of [accountId], and answers whether it
   /// existed.
   Future<bool> remove(AccountId accountId, PasskeyId id) async =>
-      switch (await passkeyTable
-          .where((o) => o.id.eq(id)..accountId.eq(accountId))
-          .delete()) {
+      switch (await passkeyTable.where((o) => o.id.eq(id)..accountId.eq(accountId)).delete()) {
         Written(:final value) => value > 0,
         Rejected() => false,
       };

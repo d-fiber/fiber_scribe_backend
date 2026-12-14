@@ -28,17 +28,18 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_event.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/callback_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/scheduler.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cache_state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_state.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/postgres_state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
-import 'package:scribe/src/clients/postgres/evolution/migrations/migrations.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../clients/postgres/evolution/migrations/migrations.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/models/json_model.dart';
+import 'cron_client.dart';
+import 'cron_event.dart';
+import 'report/callback_observer.dart';
+import 'scheduler/scheduler.dart';
+import 'state/cache_state_store.dart';
+import 'state/cron_state.dart';
+import 'state/postgres_state_store.dart';
+import 'state/state_store.dart';
 
 /// The logger of the crons, whose lines carry the scope `cron`.
 const Logger _log = Logger('cron');
@@ -102,8 +103,7 @@ abstract final class CronCapability {
   /// ```dart
   /// CronCapability.onStarted((event) async => metrics.count('cron.${event.cron}'));
   /// ```
-  static void onStarted(Future<void> Function(CronEvent event) callback) =>
-      CallbackObserver.started.add(callback);
+  static void onStarted(Future<void> Function(CronEvent event) callback) => CallbackObserver.started.add(callback);
 
   /// Runs [callback] each time a try of a cron returns, with its duration.
   ///
@@ -112,8 +112,7 @@ abstract final class CronCapability {
   /// ```dart
   /// CronCapability.onSucceeded((event) async => metrics.time(event.cron, event.duration!));
   /// ```
-  static void onSucceeded(Future<void> Function(CronEvent event) callback) =>
-      CallbackObserver.succeeded.add(callback);
+  static void onSucceeded(Future<void> Function(CronEvent event) callback) => CallbackObserver.succeeded.add(callback);
 
   /// Runs [callback] each time an occurrence of a cron fails for good: its
   /// last try threw, or timed out.
@@ -126,8 +125,7 @@ abstract final class CronCapability {
   /// ```dart
   /// CronCapability.onFailed((event) async => alerts.send('${event.cron} failed (${event.error})'));
   /// ```
-  static void onFailed(Future<void> Function(CronEvent event) callback) =>
-      CallbackObserver.failed.add(callback);
+  static void onFailed(Future<void> Function(CronEvent event) callback) => CallbackObserver.failed.add(callback);
 
   /// Runs [callback] each time an occurrence of a cron does not run, for the
   /// reason in `CronEvent.skip`.
@@ -139,8 +137,7 @@ abstract final class CronCapability {
   ///   if (event.skip == CronSkip.lockFailed) metrics.count('cron.valkey-down');
   /// });
   /// ```
-  static void onSkipped(Future<void> Function(CronEvent event) callback) =>
-      CallbackObserver.skipped.add(callback);
+  static void onSkipped(Future<void> Function(CronEvent event) callback) => CallbackObserver.skipped.add(callback);
 
   /// Forgets every callback given to [onStarted], [onSucceeded], [onFailed]
   /// and [onSkipped], for tests; the loop is closed by [close].
@@ -216,8 +213,7 @@ abstract final class CronCapability {
   /// The loop of this instance.
   ///
   /// Throws a [StateError] before [open].
-  static Scheduler get _open =>
-      _scheduler ?? (throw StateError('CronCapability.open has not run.'));
+  static Scheduler get _open => _scheduler ?? (throw StateError('CronCapability.open has not run.'));
 
   /// Opens the loop for [crons], running at most [concurrency] tries at once on
   /// this instance, without starting it, keeping the pauses and the last
@@ -254,9 +250,7 @@ abstract final class CronCapability {
     Models.register<CronEvent>(CronEvent.fromJson);
     _scheduler = Scheduler(crons, concurrency: concurrency);
     if (durable) registerTables();
-    StateStore.current = durable
-        ? const PostgresStateStore()
-        : const CacheStateStore();
+    StateStore.current = durable ? const PostgresStateStore() : const CacheStateStore();
     _log.info('opened', fields: {'crons': crons.length, 'durable': durable});
   }
 

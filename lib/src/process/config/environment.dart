@@ -32,7 +32,7 @@ library;
 
 import 'dart:io';
 
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../types/errors/programming_error.dart';
 
 /// The variables the server was started with: those of the `.env` of the
 /// project under `scribe dev`, under those of the process; a production
@@ -56,8 +56,7 @@ import 'package:scribe/src/types/errors/programming_error.dart';
 /// ```
 final class Environment {
   /// An environment that reads [variables], for tests and tools.
-  Environment(Map<String, String> variables)
-    : _variables = Map.unmodifiable(variables);
+  Environment(Map<String, String> variables) : _variables = Map.unmodifiable(variables);
 
   /// The environment of the running process alone.
   ///
@@ -210,13 +209,11 @@ String _readString(String name, String raw) => raw;
 
 /// [raw] as a whole number.
 int _readInt(String name, String raw) =>
-    int.tryParse(raw) ??
-    (throw ConfigurationError.invalid(name, 'a whole number'));
+    int.tryParse(raw) ?? (throw ConfigurationError.invalid(name, 'a whole number'));
 
 /// [raw] as a number.
 double _readDouble(String name, String raw) =>
-    double.tryParse(raw) ??
-    (throw ConfigurationError.invalid(name, 'a number'));
+    double.tryParse(raw) ?? (throw ConfigurationError.invalid(name, 'a number'));
 
 /// [raw] as `true`, `false`, `1` or `0`, in any case.
 bool _readBool(String name, String raw) => switch (raw.toLowerCase()) {
@@ -235,8 +232,5 @@ Uri _readUri(String name, String raw) {
 }
 
 /// [raw] split at its commas, each entry trimmed, without empty entries.
-List<String> _readList(String name, String raw) => raw
-    .split(',')
-    .map((entry) => entry.trim())
-    .where((entry) => entry.isNotEmpty)
-    .toList(growable: false);
+List<String> _readList(String name, String raw) =>
+    raw.split(',').map((entry) => entry.trim()).where((entry) => entry.isNotEmpty).toList(growable: false);

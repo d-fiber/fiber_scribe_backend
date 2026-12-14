@@ -31,19 +31,20 @@ import 'dart:async';
 
 import 'package:engine/kit.dart' show OnChange, TableSchema;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/connection/transaction.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/reaction/capture.dart';
-import 'package:scribe/src/clients/postgres/reaction/capture_install.dart';
-import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
-import 'package:scribe/src/clients/postgres/reaction/row_operation.dart';
-import 'package:scribe/src/clients/postgres/reaction/table_reactions.dart';
-import 'package:scribe/src/clients/postgres/reaction/trigger_outbox.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_identifier.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/backoff.dart';
+
+import '../../../process/logging/logger.dart';
+import '../../../types/values/backoff.dart';
+import '../connection/transaction.dart';
+import '../database/database.dart';
+import '../sql/raw/column.dart';
+import '../sql/raw/row.dart';
+import '../sql/sql_identifier.dart';
+import 'capture.dart';
+import 'capture_install.dart';
+import 'change_backlog.dart';
+import 'row_operation.dart';
+import 'table_reactions.dart';
+import 'trigger_outbox.dart';
 
 part 'claimed_change.dart';
 part 'delivery_loop.dart';
@@ -179,13 +180,10 @@ abstract final class Reactions {
   /// changes the rows of [schema], so that a write on them may put a
   /// change of [schema] in the outbox.
   static Set<String> _reachingParents(TableSchema schema) {
-    bool reaches(OnChange action) =>
-        action != OnChange.noAction && action != OnChange.restrict;
+    bool reaches(OnChange action) => action != OnChange.noAction && action != OnChange.restrict;
     return {
       for (final column in schema.columns)
-        if (column.references case final key?
-            when reaches(key.onDelete) || reaches(key.onUpdate))
-          key.table,
+        if (column.references case final key? when reaches(key.onDelete) || reaches(key.onUpdate)) key.table,
       for (final key in schema.foreignKeys)
         if (reaches(key.onDelete) || reaches(key.onUpdate)) key.table,
     };
@@ -217,8 +215,7 @@ abstract final class Reactions {
     _state.settled = [
       for (final capture in captures)
         for (final operation in capture.reactions.operations)
-          if (!capture.reactions.reacted.contains(operation))
-            ReactionKey(capture.table, operation),
+          if (!capture.reactions.reacted.contains(operation)) ReactionKey(capture.table, operation),
     ];
     _state.reacted = reactedKeys([
       for (final capture in captures) capture.reactions,
@@ -260,8 +257,7 @@ abstract final class Reactions {
   /// ```
   @internal
   static void written(String? table) {
-    if (_state.wakers.isEmpty ||
-        (table != null && !_state.wakers.contains(table))) {
+    if (_state.wakers.isEmpty || (table != null && !_state.wakers.contains(table))) {
       return;
     }
     final transaction = ZoneTransaction.current;
@@ -328,8 +324,7 @@ abstract final class Reactions {
   static Future<int> deliver() async {
     if (_state.claimed.isEmpty) return 0;
     final declaredAt = _state.declaredAt;
-    if (declaredAt == null ||
-        DateTime.now().difference(declaredAt) >= declarationRefresh) {
+    if (declaredAt == null || DateTime.now().difference(declaredAt) >= declarationRefresh) {
       await declareReactions(_state.claimed, reacted: _state.reacted);
       _state.declaredAt = DateTime.now();
     }
@@ -351,8 +346,7 @@ abstract final class Reactions {
   }
 
   /// How many changes wait, since when, and how many failed.
-  static Future<ChangeBacklog> backlog() =>
-      TriggerOutbox.backlog(countLimit: backlogCountLimit);
+  static Future<ChangeBacklog> backlog() => TriggerOutbox.backlog(countLimit: backlogCountLimit);
 
   /// Gives every failed change its attempts again, and answers how many.
   static Future<int> retryFailed() async {

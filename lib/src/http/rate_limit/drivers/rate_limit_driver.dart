@@ -29,8 +29,8 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
+import '../rate_decision.dart';
+import '../rate_limit.dart';
 
 /// Where a rate limiter counts: Valkey, the memory of this instance, or a
 /// plain count for a test.

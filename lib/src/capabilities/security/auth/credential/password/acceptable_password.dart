@@ -38,5 +38,4 @@
 /// isAcceptablePassword('correct horse'); // true
 /// isAcceptablePassword('short'); // false
 /// ```
-bool isAcceptablePassword(String password) =>
-    password.length >= 8 && password.length <= 128;
+bool isAcceptablePassword(String password) => password.length >= 8 && password.length <= 128;

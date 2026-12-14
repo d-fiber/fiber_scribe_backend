@@ -147,8 +147,7 @@ final class _Server {
   }
 }
 
-Uint8List _file(int size) =>
-    Uint8List.fromList([for (var i = 0; i < size; i++) i * 7 % 251]);
+Uint8List _file(int size) => Uint8List.fromList([for (var i = 0; i < size; i++) i * 7 % 251]);
 
 String _tokenOf(Object? answer) => (answer! as Map)['upload'] as String;
 

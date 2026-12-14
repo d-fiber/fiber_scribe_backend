@@ -28,9 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/allowed_domains.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/messages/smtp/address/allowed_domains.dart';
+import '../../capabilities/messages/smtp/smtp_capability.dart';
+import 'capability.dart';
 
 /// The mail, which opens when `MAIL_URL` is set and brings its queue.
 ///

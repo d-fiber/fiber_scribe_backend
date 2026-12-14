@@ -123,9 +123,7 @@ final class _DeliveryLoop {
           );
           failures = 0;
         }
-        wait = claimed < Reactions.batchSize
-            ? Reactions.interval
-            : Duration.zero;
+        wait = claimed < Reactions.batchSize ? Reactions.interval : Duration.zero;
       } on Object catch (error) {
         failures++;
         if (failures == 1) {

@@ -52,13 +52,11 @@ Future<List<String>> _waitingIds() async {
   return [for (final row in rows) row.get(const Column<String>('job_id'))];
 }
 
-Future<int> _parkedInValkey() async =>
-    await Valkey.client.command(['ZCARD', _keys.delayed]) as int? ?? 0;
+Future<int> _parkedInValkey() async => await Valkey.client.command(['ZCARD', _keys.delayed]) as int? ?? 0;
 
 final class _FailingBroker implements Broker {
   @override
-  Future<void> publish(String queue, String body) async =>
-      throw const FormatException('broker down');
+  Future<void> publish(String queue, String body) async => throw const FormatException('broker down');
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -297,10 +295,9 @@ void main() {
     final handled = <String>[];
     late QueueClient<Note> reminders;
 
-    QueueClient<Note> remindersQueue() =>
-        textQueue('reminders', (message) async {
-          handled.add('${message.data.text} ${message.attempt}');
-        });
+    QueueClient<Note> remindersQueue() => textQueue('reminders', (message) async {
+      handled.add('${message.data.text} ${message.attempt}');
+    });
 
     setUp(() async {
       handled.clear();

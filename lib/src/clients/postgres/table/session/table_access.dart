@@ -74,9 +74,7 @@ abstract base class _TableAccess<
     ownerColumn: table.owner,
     members: table.schema.members,
     unscoped: system != null,
-    hasPolicies:
-        table.schema.policies.isNotEmpty ||
-        (table.schema.view?.materialized ?? false),
+    hasPolicies: table.schema.policies.isNotEmpty || (table.schema.view?.materialized ?? false),
   );
 
   /// Refuses a write on a view, which takes none.
@@ -123,9 +121,7 @@ abstract base class _TableAccess<
       _ => (false, null),
     };
     return table.schema.policies.where(
-      (policy) =>
-          (policy.write || !write) &&
-          policy.grants(signedIn: signedIn, role: role),
+      (policy) => (policy.write || !write) && policy.grants(signedIn: signedIn, role: role),
     );
   }
 
@@ -176,9 +172,7 @@ abstract base class _TableAccess<
       if (!_reads(statement)) Reactions.written(table.name);
       return result;
     } on PostgresServerError catch (error) {
-      if (!_reads(statement) ||
-          table.schema.view != null ||
-          !SqlState.of(error).isDataException) {
+      if (!_reads(statement) || table.schema.view != null || !SqlState.of(error).isDataException) {
         rethrow;
       }
       _log.warning(
@@ -227,9 +221,7 @@ abstract base class _TableAccess<
       statement.text,
       statement.parameters,
       fromReplica: fromReplica,
-      scope: past != null
-          ? const RowScope.system()
-          : RowScope.of(RequestScope.current?.caller),
+      scope: past != null ? const RowScope.system() : RowScope.of(RequestScope.current?.caller),
     );
   }
 
@@ -253,8 +245,7 @@ abstract base class _TableAccess<
     final text = table.textColumns.toSet();
     return rowJsonSql(TableSession.alias, {
       for (final column in table.schema.columns)
-        if (column.readers != null || text.contains(column.name))
-          column.name: _valueSql(column, text),
+        if (column.readers != null || text.contains(column.name)) column.name: _valueSql(column, text),
     });
   }
 
@@ -271,8 +262,7 @@ abstract base class _TableAccess<
   /// The model of a row, by the name of its columns, whose `row` column
   /// holds [rowExpression].
   @internal
-  T read(PostgresRow row) =>
-      table.read(row.toColumnMap()['row']! as Map<String, Object?>);
+  T read(PostgresRow row) => table.read(row.toColumnMap()['row']! as Map<String, Object?>);
 
   /// Writes ` (c1, c2) = (SELECT c1, c2 FROM jsonb_populate_record(...))`,
   /// which sets [columns] to their values in the JSON [json], each cast to
@@ -326,8 +316,7 @@ abstract base class _TableAccess<
   List<String> _changeStamps() => [
     if (table.schema.version case final column?)
       '${SqlIdentifier.quote(column)} = ${TableSession.alias}.${SqlIdentifier.quote(column)} + 1',
-    if (table.schema.changedAt case final column?)
-      '${SqlIdentifier.quote(column)} = now()',
+    if (table.schema.changedAt case final column?) '${SqlIdentifier.quote(column)} = now()',
   ];
 
   /// Writes ` FROM jsonb_populate_record(NULL::"table", $n::jsonb)`, the row
@@ -343,9 +332,7 @@ abstract base class _TableAccess<
   }) {
     statement
       ..write(
-        many
-            ? ' FROM jsonb_populate_recordset(NULL::'
-            : ' FROM jsonb_populate_record(NULL::',
+        many ? ' FROM jsonb_populate_recordset(NULL::' : ' FROM jsonb_populate_record(NULL::',
       )
       ..writeIdentifier(table.name)
       ..write(', ')

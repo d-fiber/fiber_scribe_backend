@@ -28,30 +28,31 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_client.dart';
-import 'package:scribe/src/capabilities/security/auth/account/admission.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_changes.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/role_mfa.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/role_passkeys.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/password/passwords.dart';
-import 'package:scribe/src/capabilities/security/auth/device/role_devices.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_emails.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_mail.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/notice_emails.dart';
-import 'package:scribe/src/capabilities/security/auth/message/sms/auth_sms.dart';
-import 'package:scribe/src/capabilities/security/auth/session/reauthentication.dart';
-import 'package:scribe/src/capabilities/security/auth/session/role_sessions.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_up/sign_up.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/security/auth/token/token_purpose.dart';
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/capabilities/shared/name_rule.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/scope/request_scope.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../types/errors/programming_error.dart';
+import '../../../types/scope/caller.dart';
+import '../../../types/scope/request_scope.dart';
+import '../../../types/values/identifier.dart';
+import '../../messages/smtp/smtp_client.dart';
+import '../../shared/declaration_seal.dart';
+import '../../shared/name_rule.dart';
+import 'account/admission.dart';
+import 'account/change/account_changes.dart';
+import 'credential/mfa/role_mfa.dart';
+import 'credential/passkey/role_passkeys.dart';
+import 'credential/password/passwords.dart';
+import 'device/role_devices.dart';
+import 'message/mail/auth_emails.dart';
+import 'message/mail/auth_mail.dart';
+import 'message/mail/auth_notice.dart';
+import 'message/mail/notice_emails.dart';
+import 'message/sms/auth_sms.dart';
+import 'session/reauthentication.dart';
+import 'session/role_sessions.dart';
+import 'sign_in/sign_in.dart';
+import 'sign_up/sign_up.dart';
+import 'tables/gen/database.dart';
+import 'token/token_purpose.dart';
 
 part 'auth_client_builder.dart';
 
@@ -110,8 +111,7 @@ final class AuthClient {
 
   /// The rows of the project for a new account, given to
   /// [AuthClientBuilder.onSignUp], or null when a sign-up writes none.
-  Future<void> Function(Account account, Map<String, Object?> fields)?
-  _onSignUp;
+  Future<void> Function(Account account, Map<String, Object?> fields)? _onSignUp;
 
   /// The condition of a session, given to [AuthClientBuilder.admits], or
   /// null when every account enters.
@@ -230,8 +230,7 @@ final class AuthClient {
   /// Whether a session may open for [account], as
   /// [AuthClientBuilder.admits] answers; [Admitted] without it.
   @internal
-  Future<Admission> admission(Account account) async =>
-      await _admits?.call(account) ?? const Admitted();
+  Future<Admission> admission(Account account) async => await _admits?.call(account) ?? const Admitted();
 
   /// Whether a device not trusted yet must confirm a code by email, true
   /// unless [AuthClientBuilder.trustNewDevices] was called.
@@ -263,14 +262,12 @@ final class AuthClient {
   ///
   /// Throws a [StateError] for a purpose that goes by SMS.
   @internal
-  SmtpClient<AuthMail> emailOf(TokenPurpose purpose) =>
-      _emails[purpose] ?? scribeEmailOf(purpose);
+  SmtpClient<AuthMail> emailOf(TokenPurpose purpose) => _emails[purpose] ?? scribeEmailOf(purpose);
 
   /// The template that writes the notice of [kind] for this role: the one
   /// given to [AuthClientBuilder.notices], or scribe's.
   @internal
-  SmtpClient<AuthNotice> noticeOf(AuthNoticeKind kind) =>
-      _notices[kind] ?? scribeNoticeOf(kind);
+  SmtpClient<AuthNotice> noticeOf(AuthNoticeKind kind) => _notices[kind] ?? scribeNoticeOf(kind);
 
   /// Whether every session of this role needs a second factor, as
   /// [AuthClientBuilder.requireMfa] asks.

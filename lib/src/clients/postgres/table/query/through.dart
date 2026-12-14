@@ -50,12 +50,7 @@ part of 'query.dart';
 ///     .get();
 /// final (customer, articles) = rows.first; // Customer, List<Article>
 /// ```
-final class Through<
-  PW extends Where<PW>,
-  P extends JsonModel,
-  J extends JsonModel,
-  T
->
+final class Through<PW extends Where<PW>, P extends JsonModel, J extends JsonModel, T>
     extends RelationLink<PW, P, List<T>> {
   /// The rows [_target] names from each join row [_joins] reads.
   const Through._(this._joins, this._target);

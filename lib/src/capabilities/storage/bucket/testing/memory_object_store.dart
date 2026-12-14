@@ -29,9 +29,9 @@
 
 import 'dart:typed_data';
 
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../types/values/clock.dart';
+import '../object_store.dart';
+import '../visibility.dart';
 
 /// An [ObjectStore] held in memory, for the tests of a project.
 ///
@@ -60,8 +60,7 @@ final class MemoryObjectStore implements ResumableObjectStore {
 
   /// The type the object at [key] in the bucket of [visibility] was
   /// written with, or null.
-  String? contentTypeOf(String key, Visibility visibility) =>
-      _objects[(visibility, key)]?.$2;
+  String? contentTypeOf(String key, Visibility visibility) => _objects[(visibility, key)]?.$2;
 
   /// The bytes a signed address of this store reads, or null once it has
   /// expired or when nothing is there.
@@ -78,12 +77,10 @@ final class MemoryObjectStore implements ResumableObjectStore {
     required Visibility visibility,
     required String contentType,
     required bool inline,
-  }) async =>
-      _objects[(visibility, key)] = (Uint8List.fromList(bytes), contentType);
+  }) async => _objects[(visibility, key)] = (Uint8List.fromList(bytes), contentType);
 
   @override
-  Future<Uint8List?> get(String key, Visibility visibility) async =>
-      _objects[(visibility, key)]?.$1;
+  Future<Uint8List?> get(String key, Visibility visibility) async => _objects[(visibility, key)]?.$1;
 
   @override
   Future<void> remove(Iterable<String> keys, Visibility visibility) async {
@@ -93,8 +90,7 @@ final class MemoryObjectStore implements ResumableObjectStore {
   }
 
   @override
-  Uri publicUrl(String key) =>
-      Uri(scheme: 'memory', host: 'public', path: '/$key');
+  Uri publicUrl(String key) => Uri(scheme: 'memory', host: 'public', path: '/$key');
 
   @override
   Future<Uri> signedUrl(String key, Duration validity) async => Uri(
@@ -150,8 +146,7 @@ final class MemoryObjectStore implements ResumableObjectStore {
   }
 
   @override
-  Future<void> abortResumable(String key, String handle) async =>
-      _uploads.remove(handle);
+  Future<void> abortResumable(String key, String handle) async => _uploads.remove(handle);
 
   @override
   Future<Uint8List?> getRange(

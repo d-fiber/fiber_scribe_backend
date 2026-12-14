@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_status.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_state.dart';
+import '../run/cron_status.dart';
+import 'cron_state.dart';
 
 /// What the store of the state holds about a cron, decoded: its last try, its
 /// last success, and whether it is paused.
@@ -59,8 +59,7 @@ final class StoredState {
     required bool paused,
   }) {
     final last = lastTry ?? const {};
-    DateTime? instant(Object? text) =>
-        text == null ? null : DateTime.parse(text as String);
+    DateTime? instant(Object? text) => text == null ? null : DateTime.parse(text as String);
     final durationMs = last['duration_ms'] as int?;
     final status = last['status'] as String?;
     return StoredState._(
@@ -70,9 +69,7 @@ final class StoredState {
       lastStatus: status == null ? null : CronStatus.values.byName(status),
       lastStartedAt: instant(last['started_at']),
       lastFinishedAt: instant(last['finished_at']),
-      lastDuration: durationMs == null
-          ? null
-          : Duration(milliseconds: durationMs),
+      lastDuration: durationMs == null ? null : Duration(milliseconds: durationMs),
       lastError: last['error'] as String?,
       lastSucceededAt: instant(lastSuccess),
     );

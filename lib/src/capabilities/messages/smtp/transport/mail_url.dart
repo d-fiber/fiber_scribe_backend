@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../../process/config/kit_address.dart';
+import '../../../../types/errors/programming_error.dart';
 
 export 'package:engine/kit.dart' show SmtpSecurity;
 
@@ -64,8 +64,7 @@ extension type MailUrl._(MailAddress _address) implements MailAddress {
   ///
   /// Throws a [ConfigurationError] naming `MAIL_URL` when it is not usable.
   /// The message never quotes the address, which holds a password.
-  factory MailUrl.parse(String raw) =>
-      MailUrl._(configuredAddress(() => readMailAddress(raw)));
+  factory MailUrl.parse(String raw) => MailUrl._(configuredAddress(() => readMailAddress(raw)));
 
   /// The user and password to authenticate with, or null to send without
   /// authenticating, when the address names no user.

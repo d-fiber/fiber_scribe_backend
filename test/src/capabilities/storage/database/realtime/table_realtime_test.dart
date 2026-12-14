@@ -51,37 +51,33 @@ const Caller _anyone = AuthenticatedCaller(id: 'ana', role: 'user');
 
 final DateTime _placedAt = DateTime.utc(2026, 10, 17, 9);
 
-Parcel _parcel({String id = _first, String status = 'new', String? notes}) =>
-    Parcel(
-      id: ParcelId(id),
-      status: status,
-      notes: notes,
-      placedAt: _placedAt,
-    );
+Parcel _parcel({String id = _first, String status = 'new', String? notes}) => Parcel(
+  id: ParcelId(id),
+  status: status,
+  notes: notes,
+  placedAt: _placedAt,
+);
 
-TableRealtime<Parcel, ParcelWhere> _byId() =>
-    TableRealtime<Parcel, ParcelWhere>(
-      'parcels',
-      table: 'parcels',
-      key: 'id',
-      primaryKey: const ['id'],
-      read: (filter) => parcelTable.where(filter).one(),
-      columns: ParcelWhere.new,
-      wholeTable: true,
-    );
+TableRealtime<Parcel, ParcelWhere> _byId() => TableRealtime<Parcel, ParcelWhere>(
+  'parcels',
+  table: 'parcels',
+  key: 'id',
+  primaryKey: const ['id'],
+  read: (filter) => parcelTable.where(filter).one(),
+  columns: ParcelWhere.new,
+  wholeTable: true,
+);
 
-TableRealtime<Parcel, ParcelWhere> _byStatus() =>
-    TableRealtime<Parcel, ParcelWhere>(
-      'parcels',
-      table: 'parcels',
-      key: 'status',
-      primaryKey: const ['id'],
-      read: (filter) => parcelTable.where(filter).one(),
-      columns: ParcelWhere.new,
-    );
+TableRealtime<Parcel, ParcelWhere> _byStatus() => TableRealtime<Parcel, ParcelWhere>(
+  'parcels',
+  table: 'parcels',
+  key: 'status',
+  primaryKey: const ['id'],
+  read: (filter) => parcelTable.where(filter).one(),
+  columns: ParcelWhere.new,
+);
 
-Map<String, Object?> _decoded(RealtimeEvent event) =>
-    jsonDecode(event.data) as Map<String, Object?>;
+Map<String, Object?> _decoded(RealtimeEvent event) => jsonDecode(event.data) as Map<String, Object?>;
 
 final class _Refusing implements RealtimeTransport {
   _Refusing(this._listener, {required this.refusals});
@@ -118,16 +114,13 @@ final class _Refusing implements RealtimeTransport {
   }) => throw UnimplementedError();
 
   @override
-  Future<void> markGap(String family, {required int keep}) =>
-      throw UnimplementedError();
+  Future<void> markGap(String family, {required int keep}) => throw UnimplementedError();
 
   @override
-  Future<void> publishPresence(String topicId, String payload) =>
-      throw UnimplementedError();
+  Future<void> publishPresence(String topicId, String payload) => throw UnimplementedError();
 
   @override
-  Future<Map<String, String>> presenceOn(String topicId) =>
-      throw UnimplementedError();
+  Future<Map<String, String>> presenceOn(String topicId) => throw UnimplementedError();
 
   @override
   Future<void> holdPresence(
@@ -137,8 +130,7 @@ final class _Refusing implements RealtimeTransport {
   }) => throw UnimplementedError();
 
   @override
-  Future<bool> dropPresence(String topicId, String ref) =>
-      throw UnimplementedError();
+  Future<bool> dropPresence(String topicId, String ref) => throw UnimplementedError();
 
   @override
   Future<void> close() async {}
@@ -265,9 +257,7 @@ void main() {
     test('skips and logs a value no topic key can hold', () async {
       final realtime = _byStatus();
       final sent = <RealtimeEvent>[];
-      final subscription = RealtimeBus.current
-          .listen([Topic('parcels')])
-          .listen(sent.add);
+      final subscription = RealtimeBus.current.listen([Topic('parcels')]).listen(sent.add);
       addTearDown(subscription.cancel);
       await realtime.announce(
         CreatedRow(
@@ -368,8 +358,7 @@ void main() {
       return realtime;
     }
 
-    Future<List<Row>> sql(String text) =>
-        DatabaseCapability.unscopedSql(_system, text);
+    Future<List<Row>> sql(String text) => DatabaseCapability.unscopedSql(_system, text);
 
     Future<int> outbox() async => (await sql(
       'SELECT count(*)::int AS n FROM __trigger_outbox__',
@@ -631,9 +620,7 @@ void main() {
         );
         await DatabaseCapability.migrate();
         final kept = <String>[];
-        final subscription = RealtimeBus.current
-            .listen([realtime.topic()])
-            .listen((event) => kept.add(event.id!));
+        final subscription = RealtimeBus.current.listen([realtime.topic()]).listen((event) => kept.add(event.id!));
         addTearDown(subscription.cancel);
         await realtime.announce(
           CreatedRow(id: 1, at: _placedAt, row: _parcel()),

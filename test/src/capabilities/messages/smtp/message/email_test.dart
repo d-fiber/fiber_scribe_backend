@@ -180,8 +180,7 @@ void main() {
     'refuses a subject on two lines, no recipient, too many, or no text',
     () {
       expect(
-        () =>
-            Email(to: [ada], subject: 'Hello\r\nBcc: eve@evil.test', text: 'x'),
+        () => Email(to: [ada], subject: 'Hello\r\nBcc: eve@evil.test', text: 'x'),
         throwsArgumentError,
       );
       expect(

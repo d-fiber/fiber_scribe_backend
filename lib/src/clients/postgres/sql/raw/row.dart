@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
+import 'column.dart';
 
 /// A row answered by `Postgres.unscopedSql`, read back column by column.
 ///

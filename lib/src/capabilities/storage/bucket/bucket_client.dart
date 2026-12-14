@@ -33,26 +33,27 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/capabilities/shared/declaration_seal.dart';
-import 'package:scribe/src/capabilities/storage/bucket/bucket_capability.dart';
-import 'package:scribe/src/capabilities/storage/bucket/content/blur_hash.dart';
-import 'package:scribe/src/capabilities/storage/bucket/content/file_metadata.dart';
-import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
-import 'package:scribe/src/capabilities/storage/bucket/declaration/key_template.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/object_index.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/upload_result.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/clients/cloud/signing/payload_hash.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/pagination/page.dart';
-import 'package:scribe/src/types/pagination/page_request.dart';
-import 'package:scribe/src/types/values/clock.dart';
-import 'package:scribe/src/types/values/size.dart';
+
+import '../../../clients/cloud/signing/payload_hash.dart';
+import '../../../clients/postgres/table/write/write_result.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/pagination/page.dart';
+import '../../../types/pagination/page_request.dart';
+import '../../../types/values/clock.dart';
+import '../../../types/values/size.dart';
+import '../../shared/declaration_seal.dart';
+import 'bucket_capability.dart';
+import 'content/blur_hash.dart';
+import 'content/file_metadata.dart';
+import 'content/file_type.dart';
+import 'declaration/key_template.dart';
+import 'index/gen/database.dart';
+import 'index/object_index.dart';
+import 'index/stored_object.dart';
+import 'object_store.dart';
+import 'upload_result.dart';
+import 'visibility.dart';
 
 /// The journal of `storage`, which names an upload in parts that could not
 /// be abandoned.
@@ -260,9 +261,7 @@ final class BucketClient {
         _ => upload(bytes, arguments, filename: filename, blurHash: blurHash),
       };
     }
-    final cleaner = _keepsMetadata || !carriesMetadata(type)
-        ? null
-        : kit.MetadataStream(limit: maxSize.bytes);
+    final cleaner = _keepsMetadata || !carriesMetadata(type) ? null : kit.MetadataStream(limit: maxSize.bytes);
     return _StreamedUpload(
       this,
       store,
@@ -505,8 +504,7 @@ final class BucketClient {
   );
 
   /// The refusal of a file whose bytes are not of the [type] its name says.
-  static UploadRejected _notOfType(FileType type) =>
-      UploadRejected('The content is not a ${type.name} file.');
+  static UploadRejected _notOfType(FileType type) => UploadRejected('The content is not a ${type.name} file.');
 
   /// The error of a declaration read without its template.
   StateError get _noTemplate => StateError(

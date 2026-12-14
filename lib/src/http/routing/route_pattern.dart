@@ -83,9 +83,7 @@ final class _RoutePattern {
       RegExp(expression.toString()),
       names,
       literal.toString(),
-      names.length == 1 && !textAfterParameter
-          ? _TrailingParameter.of(lastParameter!)
-          : null,
+      names.length == 1 && !textAfterParameter ? _TrailingParameter.of(lastParameter!) : null,
     );
   }
 
@@ -147,8 +145,7 @@ final class _RoutePattern {
     final match = _expression.firstMatch(path);
     if (match == null) return null;
     return {
-      for (var index = 0; index < names.length; index++)
-        names[index]: match[index + 1]!,
+      for (var index = 0; index < names.length; index++) names[index]: match[index + 1]!,
     };
   }
 

@@ -45,30 +45,18 @@
 /// ```
 library;
 
-export 'src/capabilities/messages/sms/testing/sms_outbox.dart'
-    show SentSms, SmsOutbox;
-export 'src/capabilities/messages/smtp/testing/mail_outbox.dart'
-    show MailOutbox, SentMail;
-export 'src/capabilities/messages/smtp/testing/memory_mailer.dart'
-    show MemoryMailer;
-export 'src/capabilities/messages/smtp/testing/memory_suppression_list.dart'
-    show MemorySuppressionList;
-export 'src/capabilities/primitives/queue/testing/broker_conformity.dart'
-    show brokerConformity;
-export 'src/capabilities/primitives/queue/testing/memory_broker.dart'
-    show MemoryBroker;
-export 'src/capabilities/primitives/queue/testing/pushed_jobs.dart'
-    show PushedJob, PushedJobs;
-export 'src/capabilities/storage/bucket/testing/memory_object_store.dart'
-    show MemoryObjectStore;
-export 'src/capabilities/storage/bucket/testing/object_store_conformity.dart'
-    show objectStoreConformity;
-export 'src/capabilities/storage/cache/testing/cache_store_conformity.dart'
-    show cacheStoreConformity;
-export 'src/capabilities/storage/cache/testing/memory_cache_store.dart'
-    show MemoryCacheStore;
-export 'src/http/rate_limit/drivers/memory_rate_limiter.dart'
-    show MemoryRateLimiter;
+export 'src/capabilities/messages/sms/testing/sms_outbox.dart' show SentSms, SmsOutbox;
+export 'src/capabilities/messages/smtp/testing/mail_outbox.dart' show MailOutbox, SentMail;
+export 'src/capabilities/messages/smtp/testing/memory_mailer.dart' show MemoryMailer;
+export 'src/capabilities/messages/smtp/testing/memory_suppression_list.dart' show MemorySuppressionList;
+export 'src/capabilities/primitives/queue/testing/broker_conformity.dart' show brokerConformity;
+export 'src/capabilities/primitives/queue/testing/memory_broker.dart' show MemoryBroker;
+export 'src/capabilities/primitives/queue/testing/pushed_jobs.dart' show PushedJob, PushedJobs;
+export 'src/capabilities/storage/bucket/testing/memory_object_store.dart' show MemoryObjectStore;
+export 'src/capabilities/storage/bucket/testing/object_store_conformity.dart' show objectStoreConformity;
+export 'src/capabilities/storage/cache/testing/cache_store_conformity.dart' show cacheStoreConformity;
+export 'src/capabilities/storage/cache/testing/memory_cache_store.dart' show MemoryCacheStore;
+export 'src/http/rate_limit/drivers/memory_rate_limiter.dart' show MemoryRateLimiter;
 export 'src/testing/context_double.dart' show TestRequestContext;
 export 'src/testing/database/test_database.dart' show TestDatabase;
 export 'src/testing/doubles/fixed_clock.dart' show FixedClock;

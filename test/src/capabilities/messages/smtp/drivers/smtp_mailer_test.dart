@@ -193,9 +193,7 @@ void main() {
   test('sends nothing to a server that does not offer STARTTLS', () async {
     final server = await FakeSmtpServer.start();
     addTearDown(server.close);
-    final url = server.url
-        .replaceFirst('smtp://', 'smtp://user:secret@')
-        .replaceFirst('?tls=none', '');
+    final url = server.url.replaceFirst('smtp://', 'smtp://user:secret@').replaceFirst('?tls=none', '');
     await expectLater(
       _mailer(url).send(_email('Downgrade')),
       throwsA(isA<MailUnavailable>()),
@@ -244,9 +242,7 @@ void main() {
     );
     final watch = Stopwatch()..start();
     await expectLater(
-      mailer
-          .send(_email('Silent'))
-          .timeout(const Duration(seconds: 10), onTimeout: () {}),
+      mailer.send(_email('Silent')).timeout(const Duration(seconds: 10), onTimeout: () {}),
       throwsA(isA<MailUnavailable>()),
     );
     expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
@@ -255,8 +251,7 @@ void main() {
   test('refuses a reply to STARTTLS followed by bytes in the clear', () async {
     final server = await FakeSmtpServer.start(
       answer: (line) => switch (line.toUpperCase()) {
-        final verb when verb.startsWith('EHLO') =>
-          '250-fake\r\n250 STARTTLS\r\n',
+        final verb when verb.startsWith('EHLO') => '250-fake\r\n250 STARTTLS\r\n',
         'STARTTLS' => '220 go ahead\r\n250-injected\r\n250 AUTH PLAIN\r\n',
         _ => null,
       },
@@ -285,8 +280,7 @@ void main() {
       addTearDown(server.close);
     }
 
-    String withPassword() =>
-        server.url.replaceFirst('smtp://', 'smtp://user:secret@');
+    String withPassword() => server.url.replaceFirst('smtp://', 'smtp://user:secret@');
 
     test('on the password is unavailable, and sends nothing', () async {
       await start('AUTH', '535 5.7.8 bad credentials\r\n');
@@ -377,9 +371,7 @@ void main() {
     test('is replaced when it fails before the message', () async {
       var senders = 0;
       final server = await FakeSmtpServer.start(
-        answer: (line) => line.startsWith('MAIL') && ++senders == 2
-            ? '421 4.4.2 idle for too long\r\n'
-            : null,
+        answer: (line) => line.startsWith('MAIL') && ++senders == 2 ? '421 4.4.2 idle for too long\r\n' : null,
       );
       addTearDown(server.close);
       final mailer = _mailer(server.url);
@@ -395,9 +387,7 @@ void main() {
     test('is not tried again once the message was sent', () async {
       var messages = 0;
       final server = await FakeSmtpServer.start(
-        answer: (line) => line == '.' && ++messages == 2
-            ? '451 4.3.0 try again later\r\n'
-            : null,
+        answer: (line) => line == '.' && ++messages == 2 ? '451 4.3.0 try again later\r\n' : null,
       );
       addTearDown(server.close);
       final mailer = _mailer(server.url);
@@ -458,9 +448,7 @@ void main() {
 
     test('is cut off once it sent more than was read', () async {
       final server = await FakeSmtpServer.start(
-        answer: (line) => line.startsWith('EHLO')
-            ? '250 fake\r\n${'250 more\r\n' * 300000}'
-            : null,
+        answer: (line) => line.startsWith('EHLO') ? '250 fake\r\n${'250 more\r\n' * 300000}' : null,
       );
       addTearDown(server.close);
       await expectLater(

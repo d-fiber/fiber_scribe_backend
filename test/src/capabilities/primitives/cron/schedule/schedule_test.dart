@@ -185,8 +185,7 @@ void main() {
     test('reads several hours and minutes', () {
       final quarters = Schedule.daily([
         for (var hour = 9; hour <= 18; hour++)
-          for (var minute = 0; minute < 60; minute += 15)
-            TimeOfDay(hour, minute),
+          for (var minute = 0; minute < 60; minute += 15) TimeOfDay(hour, minute),
       ]);
       expect(
         quarters.next(DateTime.utc(2026, 10, 1, 18, 46)),

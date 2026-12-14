@@ -140,8 +140,7 @@ abstract class Subscription extends Endpoint<void> {
   /// ```
   static Subscription typed<S extends Subscription, M>(
     S route,
-    FutureOr<Object?> Function(ReceiveContext<M> context) Function(S route)
-    receiveOf,
+    FutureOr<Object?> Function(ReceiveContext<M> context) Function(S route) receiveOf,
   ) {
     route._messages = _MessageType<M>();
     return route;

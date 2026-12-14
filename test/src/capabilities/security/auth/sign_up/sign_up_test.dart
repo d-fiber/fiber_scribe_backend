@@ -208,9 +208,7 @@ void main() {
     final accountId = await signedUpAccount(email);
     final link = sentMails().single.secret;
     final moved = freshEmail();
-    await accountTable
-        .where((o) => o.id.eq(accountId))
-        .update((o) => o.email(moved));
+    await accountTable.where((o) => o.id.eq(accountId)).update((o) => o.email(moved));
     expect(await AuthCapability.verifyEmail(link), isFalse);
     expect((await accountTable.find(accountId))?.emailVerifiedAt, isNull);
   });
@@ -218,8 +216,7 @@ void main() {
   test('sends three email proofs a quarter of an hour at most', () async {
     final accountId = await signedUpAccount(freshEmail());
     final sent = [
-      for (var request = 0; request < 3; request++)
-        await AuthCapability.requestEmailVerification(accountId),
+      for (var request = 0; request < 3; request++) await AuthCapability.requestEmailVerification(accountId),
     ];
     expect(sent, [true, true, false], reason: 'the sign-up sent the first');
     final links = [
@@ -253,9 +250,7 @@ void main() {
         final pending = await signUp(email, device);
         expect(pending, isA<ChallengeRequired>());
         expect(
-          await accountTable
-              .where((o) => o.role.eq('verified')..email.eq(email))
-              .one(),
+          await accountTable.where((o) => o.role.eq('verified')..email.eq(email)).one(),
           isNull,
           reason: 'nothing exists before the address is proven',
         );

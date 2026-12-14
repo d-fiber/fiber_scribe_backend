@@ -78,9 +78,7 @@ void main() {
       Future<List<int>> totals(Filter<OrderWhere> filter) => asCaller(
         account(alice),
         () async => [
-          for (final order
-              in await orderTable.where(filter).order((o) => o.total).get())
-            order.total,
+          for (final order in await orderTable.where(filter).order((o) => o.total).get()) order.total,
         ],
       );
       expect(
@@ -104,24 +102,18 @@ void main() {
       );
       expect(
         [
-          for (final (order, lines, large) in counted)
-            (order.total, lines, large),
+          for (final (order, lines, large) in counted) (order.total, lines, large),
         ],
         [(1, 1, 0), (2, 1, 1), (3, 0, 0)],
         reason: "bob's line on order 1 is not alice's to count",
       );
       final paidLines = await asCaller(
         account(alice),
-        () => orderLineTable
-            .where((l) => l.order.matches((o) => o.status.eq('paid')))
-            .get(),
+        () => orderLineTable.where((l) => l.order.matches((o) => o.status.eq('paid'))).get(),
       );
       expect([for (final line in paidLines) line.orderId], [b.id]);
       expect(
-        await orderTable
-            .unscoped(testSystem)
-            .where((o) => o.orderLines.some((l) => l.quantity.gt(50)))
-            .count(),
+        await orderTable.unscoped(testSystem).where((o) => o.orderLines.some((l) => l.quantity.gt(50))).count(),
         1,
         reason: 'past the owner filter, the line of bob counts',
       );
@@ -136,10 +128,7 @@ void main() {
       await asCaller(account(bob), () async {
         ok(await orderTable.insert(orderDraft(total: 3)));
       });
-      final grouped = orderTable
-          .unscoped(testSystem)
-          .all
-          .groupBy((o) => o.ownerId);
+      final grouped = orderTable.unscoped(testSystem).all.groupBy((o) => o.ownerId);
       Future<List<(CustomerId, int, int)>> read(
         GroupedQuery<Order, OrderWhere, OrderUpdate> groups,
       ) => groups.select(
@@ -248,16 +237,12 @@ void main() {
           final order = ok(await orderTable.insert(orderDraft(total: total)));
           if (note != null) {
             ok(
-              await orderTable
-                  .where((o) => o.id.eq(order.id))
-                  .update((o) => o.note(note)),
+              await orderTable.where((o) => o.id.eq(order.id)).update((o) => o.note(note)),
             );
           }
         }
         Future<List<int>> totals(Nulls nulls) async => [
-          for (final order
-              in await orderTable.all.order((o) => o.note, nulls: nulls).get())
-            order.total,
+          for (final order in await orderTable.all.order((o) => o.note, nulls: nulls).get()) order.total,
         ];
         expect(await totals(Nulls.first), [2, 3, 1]);
         expect(await totals(Nulls.last), [3, 1, 2]);
@@ -278,14 +263,10 @@ void main() {
         ok(await orderTable.insert(orderDraft(total: 2, status: 'paid')));
         final noted = ok(await orderTable.insert(orderDraft(total: 3)));
         ok(
-          await orderTable
-              .where((o) => o.id.eq(noted.id))
-              .update((o) => o.note('gift')),
+          await orderTable.where((o) => o.id.eq(noted.id)).update((o) => o.note('gift')),
         );
         Future<List<int>> totals(Filter<OrderWhere> filter) async => [
-          for (final order
-              in await orderTable.where(filter).order((o) => o.total).get())
-            order.total,
+          for (final order in await orderTable.where(filter).order((o) => o.total).get()) order.total,
         ];
         expect(await totals((o) => o.not((o) => o.status.eq('paid'))), [1, 3]);
         expect(
@@ -322,9 +303,7 @@ void main() {
         0,
       );
       expect(
-        await bookingTable
-            .where((o) => o.startsAt.eqColumn(o.startsAt))
-            .count(),
+        await bookingTable.where((o) => o.startsAt.eqColumn(o.startsAt)).count(),
         1,
       );
     });
@@ -354,10 +333,7 @@ void main() {
           reason: 'the favorite of bob is not for alice to see',
         );
         expect(
-          await customerTable
-              .unscoped(testSystem)
-              .where((o) => o.favorites.some())
-              .count(),
+          await customerTable.unscoped(testSystem).where((o) => o.favorites.some()).count(),
           1,
         );
       },
@@ -400,8 +376,7 @@ void main() {
         ];
         ok(
           await favoriteTable.insertAll([
-            for (final article in articles)
-              FavoriteDraft(articleId: article.id, label: article.title),
+            for (final article in articles) FavoriteDraft(articleId: article.id, label: article.title),
           ]),
         );
         final first = articles.first.id;
@@ -440,16 +415,13 @@ void main() {
           ),
           RefusalKind.conflict,
         );
-        final firstPage = await favoriteTable.all
-            .order((o) => o.label)
-            .pageAfter(CursorRequest(size: 2));
+        final firstPage = await favoriteTable.all.order((o) => o.label).pageAfter(CursorRequest(size: 2));
         final secondPage = await favoriteTable.all
             .order((o) => o.label)
             .pageAfter(CursorRequest(size: 2, after: firstPage.next));
         expect(
           [
-            for (final row in [...firstPage.items, ...secondPage.items])
-              row.label,
+            for (final row in [...firstPage.items, ...secondPage.items]) row.label,
           ],
           ['1', 'B', 'C'],
         );
@@ -469,8 +441,7 @@ void main() {
         ];
         ok(
           await favoriteTable.insertAll([
-            for (final article in articles)
-              FavoriteDraft(articleId: article.id, label: article.title),
+            for (final article in articles) FavoriteDraft(articleId: article.id, label: article.title),
           ]),
         );
         final rows = await customerTable
@@ -483,9 +454,7 @@ void main() {
       });
       final bobs = await asCaller(
         account(bob),
-        () => customerTable.all
-            .include((o) => o.favorites.through((f) => f.article))
-            .get(),
+        () => customerTable.all.include((o) => o.favorites.through((f) => f.article)).get(),
       );
       expect(
         [for (final (_, liked) in bobs) ...liked],

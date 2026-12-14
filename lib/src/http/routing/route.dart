@@ -86,8 +86,7 @@ final class _EndpointRoute extends _Route {
 /// handler, with its headers and no body ([_headOf]).
 final class _HeadRoute extends _EndpointRoute {
   /// The HEAD route of the GET route answering [pattern] with [handler].
-  _HeadRoute(_RoutePattern pattern, Function handler)
-    : super(HttpMethod.head, pattern, handler);
+  _HeadRoute(_RoutePattern pattern, Function handler) : super(HttpMethod.head, pattern, handler);
 
   @override
   Future<Response> invoke(
@@ -108,8 +107,7 @@ final class _HeadRoute extends _EndpointRoute {
 /// pattern of a mount below its prefix captures, is none of them.
 final class _MountRoute extends _Route {
   /// The mount of [handler] on [prefix] itself, without a trailing slash.
-  factory _MountRoute.exact(String prefix, Function handler) =>
-      _MountRoute._(_RoutePattern(prefix), handler);
+  factory _MountRoute.exact(String prefix, Function handler) => _MountRoute._(_RoutePattern(prefix), handler);
 
   /// The mount of [handler] on every path below [prefix], the rest of the
   /// path captured in the parameter [_restParam].
@@ -188,48 +186,46 @@ typedef _RouteCall =
 /// );
 /// await call(context, {'id': '7'}); // a response whose body is 7
 /// ```
-_RouteCall _routeCallOf(Function handler, List<String> names) =>
-    switch ((handler, names)) {
-      (final Handler route, _) => (context, params) => route(context),
-      (
-        final FutureOr<Response> Function(RequestContext, String) route,
-        [final a],
-      ) =>
-        (context, params) => route(context, params[a]!),
-      (
-        final FutureOr<Response> Function(RequestContext, String, String) route,
-        [final a, final b],
-      ) =>
-        (context, params) => route(context, params[a]!, params[b]!),
-      (
-        final FutureOr<Response> Function(
-          RequestContext,
-          String,
-          String,
-          String,
-        )
-        route,
-        [final a, final b, final c],
-      ) =>
-        (context, params) => route(context, params[a]!, params[b]!, params[c]!),
-      (
-        final FutureOr<Response> Function(
-          RequestContext,
-          String,
-          String,
-          String,
-          String,
-        )
-        route,
-        [final a, final b, final c, final d],
-      ) =>
-        (context, params) =>
-            route(context, params[a]!, params[b]!, params[c]!, params[d]!),
-      _ =>
-        (context, params) =>
-            Function.apply(handler, [
-                  context,
-                  for (final name in names) params[name]!,
-                ])
-                as FutureOr<Response>,
-    };
+_RouteCall _routeCallOf(Function handler, List<String> names) => switch ((handler, names)) {
+  (final Handler route, _) => (context, params) => route(context),
+  (
+    final FutureOr<Response> Function(RequestContext, String) route,
+    [final a],
+  ) =>
+    (context, params) => route(context, params[a]!),
+  (
+    final FutureOr<Response> Function(RequestContext, String, String) route,
+    [final a, final b],
+  ) =>
+    (context, params) => route(context, params[a]!, params[b]!),
+  (
+    final FutureOr<Response> Function(
+      RequestContext,
+      String,
+      String,
+      String,
+    )
+    route,
+    [final a, final b, final c],
+  ) =>
+    (context, params) => route(context, params[a]!, params[b]!, params[c]!),
+  (
+    final FutureOr<Response> Function(
+      RequestContext,
+      String,
+      String,
+      String,
+      String,
+    )
+    route,
+    [final a, final b, final c, final d],
+  ) =>
+    (context, params) => route(context, params[a]!, params[b]!, params[c]!, params[d]!),
+  _ =>
+    (context, params) =>
+        Function.apply(handler, [
+              context,
+              for (final name in names) params[name]!,
+            ])
+            as FutureOr<Response>,
+};

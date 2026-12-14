@@ -31,7 +31,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
+import 'file_type.dart';
 
 /// The bytes of [file], uploaded as [type], without the metadata a camera,
 /// a phone, a recorder or an editor wrote in it, or null when its
@@ -82,9 +82,7 @@ import 'package:scribe/src/capabilities/storage/bucket/content/file_type.dart';
 /// ```
 Future<Uint8List?> withoutMetadata(FileType type, Uint8List file) async {
   if (!carriesMetadata(type)) return file;
-  return file.length < offLoopStripBytes
-      ? stripMetadata(type, file)
-      : Isolate.run(() => stripMetadata(type, file));
+  return file.length < offLoopStripBytes ? stripMetadata(type, file) : Isolate.run(() => stripMetadata(type, file));
 }
 
 /// The size from which [withoutMetadata] strips on another isolate, 2 MiB.
@@ -98,8 +96,7 @@ const int offLoopStripBytes = 2 * 1024 * 1024;
 
 /// Whether [withoutMetadata] cleans files of [type]: every type but text
 /// and CSV, which hold no metadata, whatever their bytes.
-bool carriesMetadata(FileType type) =>
-    type != FileType.text && type != FileType.csv;
+bool carriesMetadata(FileType type) => type != FileType.text && type != FileType.csv;
 
 /// The work of [withoutMetadata], on the calling isolate, done by the kit
 /// of `scribe/core` (`stripFileMetadata`).
@@ -107,9 +104,8 @@ bool carriesMetadata(FileType type) =>
 /// The file is copied once into the kit and the cleaned file once out of
 /// it; a type that carries no metadata comes back as it came, without a
 /// copy.
-Uint8List? stripMetadata(FileType type, Uint8List file) =>
-    switch (kit.stripFileMetadata(type.name, file)) {
-      kit.UnchangedFile() => file,
-      kit.CleanedFile(:final bytes) => bytes,
-      kit.RefusedFile() => null,
-    };
+Uint8List? stripMetadata(FileType type, Uint8List file) => switch (kit.stripFileMetadata(type.name, file)) {
+  kit.UnchangedFile() => file,
+  kit.CleanedFile(:final bytes) => bytes,
+  kit.RefusedFile() => null,
+};

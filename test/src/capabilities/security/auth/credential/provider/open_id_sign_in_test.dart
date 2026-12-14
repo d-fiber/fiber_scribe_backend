@@ -61,20 +61,15 @@ void main() {
     await provider.close();
   });
 
-  String token(String subject, String nonce, {String? email}) =>
-      signEs256Token({
-        'iss': provider.realIssuer,
-        'aud': 'back-office',
-        'sub': subject,
-        'email': ?email,
-        'email_verified': email != null,
-        'nonce': nonce,
-        'exp':
-            DateTime.now()
-                .add(const Duration(minutes: 5))
-                .millisecondsSinceEpoch ~/
-            1000,
-      });
+  String token(String subject, String nonce, {String? email}) => signEs256Token({
+    'iss': provider.realIssuer,
+    'aud': 'back-office',
+    'sub': subject,
+    'email': ?email,
+    'email_verified': email != null,
+    'nonce': nonce,
+    'exp': DateTime.now().add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000,
+  });
 
   Future<SignInResult> signIn(
     AuthClient role,
@@ -103,9 +98,7 @@ void main() {
       ((again as SignedIn).created, again.session.accountId),
       (false, first.session.accountId),
     );
-    final credential = await credentialTable
-        .where((o) => o.accountId.eq(first.session.accountId))
-        .one();
+    final credential = await credentialTable.where((o) => o.accountId.eq(first.session.accountId)).one();
     expect(
       (credential?.provider, credential?.subject),
       ('openid:keycloak', subject),

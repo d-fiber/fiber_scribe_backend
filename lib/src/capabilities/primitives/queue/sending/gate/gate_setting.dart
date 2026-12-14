@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/sending/gate/job_gate.dart';
+import 'job_gate.dart';
 
 /// The gate a queue declared with `unique` or `debounce`, which each job
 /// pushed to it passes through.

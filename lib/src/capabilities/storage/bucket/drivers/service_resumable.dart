@@ -31,11 +31,12 @@ import 'dart:typed_data';
 
 import 'package:engine/services.dart' show ObjectStoreHandle;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/signing/payload_hash.dart';
-import 'package:scribe/src/types/values/clock.dart';
+
+import '../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../clients/cloud/signing/payload_hash.dart';
+import '../../../../types/values/clock.dart';
+import '../object_store.dart';
+import '../visibility.dart';
 
 /// The resumable uploads and the ranges of a store of
 /// `scribe/core/services`, which the drivers of S3 and Cloud Storage share,

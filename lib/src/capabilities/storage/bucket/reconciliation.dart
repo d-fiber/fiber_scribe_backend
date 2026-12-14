@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/bucket/index/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/object_index.dart';
-import 'package:scribe/src/capabilities/storage/bucket/index/stored_object.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
-import 'package:scribe/src/capabilities/storage/bucket/uploads/pending_uploads.dart';
-import 'package:scribe/src/capabilities/storage/bucket/visibility.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/values/clock.dart';
+import 'index/gen/database.dart';
+import 'index/object_index.dart';
+import 'index/stored_object.dart';
+import 'object_store.dart';
+import 'uploads/pending_uploads.dart';
+import 'visibility.dart';
 
 /// The journal of `bucket`, which counts what each step of a
 /// reconciliation found and what a removal of orphans removed.
@@ -140,17 +140,12 @@ Future<Reconciliation> reconcileSlice(
   final keys = {for (final object in listed) object.key};
   final orphans = [
     for (final object in listed)
-      if (indexed[object.key] != bucket &&
-          !object.modified.isAfter(cutoff) &&
-          !object.key.startsWith(stagingPrefix))
+      if (indexed[object.key] != bucket && !object.modified.isAfter(cutoff) && !object.key.startsWith(stagingPrefix))
         object.key,
   ];
   final missing = [
     for (final row in rows)
-      if (row.visibility == bucket &&
-          !keys.contains(row.key) &&
-          !row.updatedAt.isAfter(cutoff))
-        row.key,
+      if (row.visibility == bucket && !keys.contains(row.key) && !row.updatedAt.isAfter(cutoff)) row.key,
   ];
   if (orphans.isNotEmpty || missing.isNotEmpty) {
     _log.warning(
@@ -185,9 +180,7 @@ Future<List<String>> removeOrphanKeys(
   List<String> keys,
 ) async {
   if (keys.isEmpty) return const [];
-  final rows = await indexedObjectTable
-      .where((o) => o.key.isIn([for (final key in keys) ObjectKey(key)]))
-      .get();
+  final rows = await indexedObjectTable.where((o) => o.key.isIn([for (final key in keys) ObjectKey(key)])).get();
   final indexed = {
     for (final row in rows)
       if (row.visibility == bucket) row.key,

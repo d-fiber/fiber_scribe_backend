@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:engine/services.dart';
-import 'package:scribe/src/clients/postgres/connection/database_session.dart';
+import 'database_session.dart';
 
 /// Sets each of [settings] for the transaction of [session] only, in one
 /// statement.
@@ -49,8 +49,7 @@ Future<void> setLocal(
 ) async {
   if (settings.isEmpty) return;
   final calls = [
-    for (var i = 0; i < settings.length; i++)
-      'set_config(\$${2 * i + 1}, \$${2 * i + 2}, true)',
+    for (var i = 0; i < settings.length; i++) 'set_config(\$${2 * i + 1}, \$${2 * i + 2}, true)',
   ];
   await session.execute(
     'SELECT ${calls.join(', ')}',

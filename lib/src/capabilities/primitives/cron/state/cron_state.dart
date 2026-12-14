@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_status.dart';
+import '../run/cron_status.dart';
 
 /// What the fleet knows of a cron: when it fires next, how its last try went,
 /// when it last succeeded, and whether it is paused or late.

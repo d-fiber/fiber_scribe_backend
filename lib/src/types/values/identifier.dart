@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:engine/kit.dart' as kit;
-import 'package:scribe/src/types/values/clock.dart';
+import 'clock.dart';
 
 /// The source of the identifiers of every row the backend writes.
 ///
@@ -52,8 +52,7 @@ import 'package:scribe/src/types/values/clock.dart';
 /// ```
 abstract final class Identifier {
   /// A new identifier, stamped with the current instant of [Clock].
-  static String next() =>
-      kit.identifierNext(Clock.now().millisecondsSinceEpoch);
+  static String next() => kit.identifierNext(Clock.now().millisecondsSinceEpoch);
 
   /// Whether [value] is a UUID version 7 written in lower case.
   static bool isValid(String value) => kit.identifierTime(value) != null;
@@ -62,9 +61,7 @@ abstract final class Identifier {
   ///
   /// Throws a [FormatException] when [value] is not a valid identifier.
   static DateTime timeOf(String value) {
-    final millis =
-        kit.identifierTime(value) ??
-        (throw const FormatException('Not a version 7 identifier'));
+    final millis = kit.identifierTime(value) ?? (throw const FormatException('Not a version 7 identifier'));
     return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
   }
 }

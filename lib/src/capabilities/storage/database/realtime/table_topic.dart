@@ -30,8 +30,8 @@
 /// The topic of a table sent in realtime, with the condition its rows meet.
 library;
 
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
-import 'package:scribe/src/clients/postgres/table/field/field.dart';
+import '../../../../clients/postgres/table/field/field.dart';
+import '../../../shared/realtime/topic.dart';
 
 /// A topic of a table declared `..realtime()`, which may keep to the rows
 /// a condition of the table holds for.
@@ -58,14 +58,10 @@ import 'package:scribe/src/clients/postgres/table/field/field.dart';
 final class TableTopic<W extends Where<W>> extends Topic {
   /// The topic named [name], of the rows whose key is [key] when given,
   /// whose conditions are written on a fresh [W] from [columns].
-  TableTopic(super.name, super.key, {required W Function() columns})
-    : _columns = columns,
-      filter = null;
+  TableTopic(super.name, super.key, {required W Function() columns}) : _columns = columns, filter = null;
 
   /// The topic [of] narrowed by [filter].
-  TableTopic._narrowed(TableTopic<W> of, this.filter)
-    : _columns = of._columns,
-      super(of.name, of.key);
+  TableTopic._narrowed(TableTopic<W> of, this.filter) : _columns = of._columns, super(of.name, of.key);
 
   /// What gives a fresh [W] to write a condition on.
   final W Function() _columns;

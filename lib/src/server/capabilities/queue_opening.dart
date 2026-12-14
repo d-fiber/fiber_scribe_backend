@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_capability.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/primitives/queue/queue_capability.dart';
+import 'capability.dart';
 
 /// The queues, which open on the broker of `QUEUE_URL` when there is one
 /// to consume: a queue of the project, or the queue of the mail or of the

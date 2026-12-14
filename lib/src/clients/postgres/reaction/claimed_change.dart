@@ -104,9 +104,7 @@ final class _ClaimedChange {
   /// otherwise.
   Future<bool> run(Map<String, TableReactions<Object?>> declared) async {
     try {
-      final reactions =
-          declared[table] ??
-          (throw StateError('No reaction is declared on $table.'));
+      final reactions = declared[table] ?? (throw StateError('No reaction is declared on $table.'));
       await reactions.react(
         operation,
         id: id,
@@ -126,9 +124,7 @@ final class _ClaimedChange {
   /// the log for a [settled] change, which is gone.
   Future<void> _fail(Object error) async {
     final text = '$error';
-    final reason = text.length <= _errorLength
-        ? text
-        : text.substring(0, _errorLength);
+    final reason = text.length <= _errorLength ? text : text.substring(0, _errorLength);
     final fields = {
       'change': id,
       'table': table,

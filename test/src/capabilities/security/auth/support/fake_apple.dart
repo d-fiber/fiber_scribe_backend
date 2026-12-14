@@ -56,15 +56,13 @@ bool verifiesWithTestP256(List<int> message, List<int> signature) {
   if (signature.length != 64) return false;
   final curve = ECCurve_secp256r1();
   final point = curve.curve.decodePoint([
-    for (var i = 0; i < testP256Public.length; i += 2)
-      int.parse(testP256Public.substring(i, i + 2), radix: 16),
+    for (var i = 0; i < testP256Public.length; i += 2) int.parse(testP256Public.substring(i, i + 2), radix: 16),
   ]);
   BigInt read(List<int> bytes) => bytes.fold(
     BigInt.zero,
     (value, byte) => (value << 8) | BigInt.from(byte),
   );
-  final verifier = ECDSASigner(SHA256Digest())
-    ..init(false, PublicKeyParameter(ECPublicKey(point, curve)));
+  final verifier = ECDSASigner(SHA256Digest())..init(false, PublicKeyParameter(ECPublicKey(point, curve)));
   return verifier.verifySignature(
     Uint8List.fromList(message),
     ECSignature(read(signature.sublist(0, 32)), read(signature.sublist(32))),

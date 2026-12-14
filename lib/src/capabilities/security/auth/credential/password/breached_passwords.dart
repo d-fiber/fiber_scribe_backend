@@ -30,9 +30,9 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../../clients/cloud/http/cloud_client.dart';
+import '../../../../../clients/cloud/http/cloud_exception.dart';
+import '../../../../../process/logging/logger.dart';
 
 /// The journal of `auth`, which names a check of a leaked password that
 /// could not reach its service.

@@ -28,11 +28,12 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/cron/cron_client.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/running_lease.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/cron_state.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/stored_state.dart';
+
+import '../cron_client.dart';
+import '../run/cron_try.dart';
+import '../state/cron_state.dart';
+import '../state/stored_state.dart';
+import 'running_lease.dart';
 
 /// A cron as one instance schedules it: its next occurrence, the retry it owes,
 /// and the lease of the try it runs.
@@ -144,10 +145,7 @@ final class ScheduledCron {
     return stored.stateOf(
       name: cron.name,
       next: _next,
-      overdue:
-          !stored.paused &&
-          last != null &&
-          cron.startOf(cron.scheduled.next(last)).add(lateAfter).isBefore(now),
+      overdue: !stored.paused && last != null && cron.startOf(cron.scheduled.next(last)).add(lateAfter).isBefore(now),
     );
   }
 
@@ -176,6 +174,5 @@ final class PendingRetry {
 
   /// Whether the next occurrence has started by [now], which drops this retry:
   /// it would run beside that occurrence, which does the work anyway.
-  bool isOvertakenAt(DateTime now) =>
-      !attempt.cron.scheduled.next(attempt.occurrence).isAfter(now);
+  bool isOvertakenAt(DateTime now) => !attempt.cron.scheduled.next(attempt.occurrence).isAfter(now);
 }

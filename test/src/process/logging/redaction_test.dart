@@ -70,19 +70,15 @@ void main() {
       'GET /x?token=abc&page=2': 'GET /x?token=[redacted]&page=2',
       'Authorization: Bearer abc.def': 'Authorization: [redacted]',
       'authorization: bearer abc.def': 'authorization: [redacted]',
-      'sent with Bearer abc.def, refused':
-          'sent with Bearer [redacted], refused',
+      'sent with Bearer abc.def, refused': 'sent with Bearer [redacted], refused',
       'protocols scribe, bearer.abc.def': 'protocols scribe, bearer [redacted]',
-      'next=https://app.example/cb?token=abc&state=1':
-          'next=https://app.example/cb?token=[redacted]&state=1',
-      'bad body {"password":"hunter2","name":"ada"}':
-          'bad body {"password":[redacted],"name":"ada"}',
+      'next=https://app.example/cb?token=abc&state=1': 'next=https://app.example/cb?token=[redacted]&state=1',
+      'bad body {"password":"hunter2","name":"ada"}': 'bad body {"password":[redacted],"name":"ada"}',
       "{'token': 'a b c', 'page': 2}": "{'token': [redacted], 'page': 2}",
       '{password: hunter2, user: ada}': '{password: [redacted], user: ada}',
       'x-api-key: abc123': 'x-api-key: [redacted]',
       'password=a=b&page=2': 'password=[redacted]&page=2',
-      'StateError: the broker did not answer in time':
-          'StateError: the broker did not answer in time',
+      'StateError: the broker did not answer in time': 'StateError: the broker did not answer in time',
       'retry at 12:00, page=2': 'retry at 12:00, page=2',
       'see https://example.com/a@b': 'see https://example.com/a@b',
       '': '',

@@ -48,22 +48,19 @@ void main() {
     deviceKey: device,
   );
 
-  Future<PendingToken?> spend(PendingTokenId id, String code, String device) =>
-      tokens.spendCode(
-        id,
-        code,
-        role: 'user',
-        purposes: const {TokenPurpose.emailSignIn},
-        deviceKey: device,
-      );
+  Future<PendingToken?> spend(PendingTokenId id, String code, String device) => tokens.spendCode(
+    id,
+    code,
+    role: 'user',
+    purposes: const {TokenPurpose.emailSignIn},
+    deviceKey: device,
+  );
 
   String wrongFor(String code) => code == '000000' ? '111111' : '000000';
 
   test('refuses the right code once its five attempts are counted', () async {
     final (id, code) = await freshCode('device-a');
-    await pendingTokenTable
-        .where((o) => o.id.eq(id))
-        .update((o) => o.attempts(OneTimeTokens.maxAttempts));
+    await pendingTokenTable.where((o) => o.id.eq(id)).update((o) => o.attempts(OneTimeTokens.maxAttempts));
     expect(
       await spend(id, code, 'device-a'),
       isNull,

@@ -127,8 +127,7 @@ abstract final class Models {
   /// The reader of [T], from [_byType] or found among [_readers] and kept.
   ///
   /// Throws an [UnregisteredModelError] when no reader reads [T].
-  static _Reader<JsonModel> _readerOf<T>() =>
-      _readerOrNull<T>() ?? (throw UnregisteredModelError(T));
+  static _Reader<JsonModel> _readerOf<T>() => _readerOrNull<T>() ?? (throw UnregisteredModelError(T));
 
   /// The reader of [T], from [_byType] or found among [_readers] and kept,
   /// or null when none reads it.

@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/types/values/backoff.dart';
+import '../../../../types/values/backoff.dart';
 
 /// How a cron tries a failed occurrence again: how many times, and how long it
 /// waits before each try.

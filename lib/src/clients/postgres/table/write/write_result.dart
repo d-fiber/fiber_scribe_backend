@@ -29,7 +29,7 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/types/errors/refusal.dart';
+import '../../../../types/errors/refusal.dart';
 
 /// The outcome of a database write: what it wrote, or why it was refused.
 ///

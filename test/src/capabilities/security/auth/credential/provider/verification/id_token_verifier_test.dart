@@ -189,11 +189,10 @@ void main() {
   });
 
   test('reads a list of audiences, with its authorised party', () async {
-    Future<VerifiedIdentity?> verify(Object audience, {String? party}) =>
-        verifier.verify(
-          signTestToken({...claims(), 'aud': audience, 'azp': ?party}),
-          nonce: _nonce,
-        );
+    Future<VerifiedIdentity?> verify(Object audience, {String? party}) => verifier.verify(
+      signTestToken({...claims(), 'aud': audience, 'azp': ?party}),
+      nonce: _nonce,
+    );
     expect(await verify(['client-1']), isNotNull);
     expect(await verify(['client-1', 'other'], party: 'client-1'), isNotNull);
     expect(await verify(['client-1', 'other'], party: 'other'), isNull);
@@ -216,8 +215,7 @@ void main() {
 
   test('fetches the keys once for requests that need them together', () async {
     await Future.wait([
-      for (var request = 0; request < 5; request++)
-        verifier.verify(signTestToken(claims()), nonce: _nonce),
+      for (var request = 0; request < 5; request++) verifier.verify(signTestToken(claims()), nonce: _nonce),
     ]);
     expect(keys.fetches, 1);
   });

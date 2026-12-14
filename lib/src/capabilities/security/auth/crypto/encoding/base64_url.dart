@@ -31,11 +31,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 /// [bytes] in base64url without padding, as tokens carry them.
-String encodeBase64Url(List<int> bytes) =>
-    base64Url.encode(bytes).replaceAll('=', '');
+String encodeBase64Url(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
 /// The bytes a base64url text without padding stands for.
 ///
 /// Throws a [FormatException] when [text] is not base64url.
-Uint8List decodeBase64Url(String text) =>
-    base64Url.decode(text.padRight((text.length + 3) & ~3, '='));
+Uint8List decodeBase64Url(String text) => base64Url.decode(text.padRight((text.length + 3) & ~3, '='));

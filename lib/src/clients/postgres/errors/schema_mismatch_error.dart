@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../types/errors/programming_error.dart';
 
 /// Tables whose model and database disagree.
 ///

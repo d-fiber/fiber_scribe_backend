@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
+import '../../auth_capability.dart';
+import '../../tables/gen/database.dart';
 
 /// Hands [accountId] to the person who just proved its address for the
 /// first time, by a reset link or a sign-in code, and removes everything

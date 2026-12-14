@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/types/scope/caller.dart';
+import '../../../../types/scope/caller.dart';
+import '../auth_capability.dart';
+import '../auth_client.dart';
+import '../tables/gen/database.dart';
 
 /// The account and the session of [caller] when it is a session of an
 /// account of [role] that is still open, or null.
@@ -52,7 +52,5 @@ Future<(Account, SessionId)?> callerAccount(
   final session = SessionId(sessionId);
   if (!await AuthCapability.runtime.sessions.isAlive(session)) return null;
   final account = await accountTable.find(AccountId(caller.id));
-  return account == null || account.role != role.name
-      ? null
-      : (account, session);
+  return account == null || account.role != role.name ? null : (account, session);
 }

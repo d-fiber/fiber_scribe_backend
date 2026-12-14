@@ -29,11 +29,11 @@
 
 import 'dart:typed_data';
 
-import 'package:engine/kit.dart'
-    show RelyingParty, WebAuthnData, webAuthnAttestedData;
+import 'package:engine/kit.dart' show RelyingParty, WebAuthnData, webAuthnAttestedData;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/encoding/cose_key.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+
+import '../../../crypto/encoding/base64_url.dart';
+import '../encoding/cose_key.dart';
 
 /// The checks WebAuthn asks of a relying party, for one site: the client
 /// data a browser signs, and the data of the authenticator.
@@ -53,8 +53,7 @@ import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url
 final class WebAuthn {
   /// The checks for the relying party [rpId], whose pages are served from
   /// [origins].
-  WebAuthn({required this.rpId, required this.origins})
-    : _party = RelyingParty(rpId, origins: origins);
+  WebAuthn({required this.rpId, required this.origins}) : _party = RelyingParty(rpId, origins: origins);
 
   /// The most bytes of client data read.
   static const int maxClientData = 4096;
@@ -78,8 +77,7 @@ final class WebAuthn {
   /// The challenge of [clientData], in base64url, when its `type` is
   /// [type], its origin one of [origins], and it is not sent from another
   /// origin; null otherwise.
-  String? challengeOf(List<int> clientData, String type) =>
-      _party.challengeOf(clientData, type);
+  String? challengeOf(List<int> clientData, String type) => _party.challengeOf(clientData, type);
 
   /// The data of the authenticator [bytes] hold, when they are made for
   /// [rpId] and say that the user was present and verified; null
@@ -90,17 +88,16 @@ final class WebAuthn {
   /// factor at once. Data that carries a new credential is refused unless
   /// its identifier is 1 to [maxCredentialId] bytes and its key an ES256 or
   /// RS256 key [CoseKey.parse] reads.
-  AuthenticatorData? authenticatorData(List<int> bytes) =>
-      switch (_party.authenticatorData(bytes)) {
+  AuthenticatorData? authenticatorData(List<int> bytes) => switch (_party.authenticatorData(bytes)) {
+    null => null,
+    final data => AuthenticatorData._(
+      data,
+      switch (data.key) {
+        final key? => CoseKey.parse(key),
         null => null,
-        final data => AuthenticatorData._(
-          data,
-          switch (data.key) {
-            final key? => CoseKey.parse(key),
-            null => null,
-          },
-        ),
-      };
+      },
+    ),
+  };
 
   /// The authenticator data inside the attestation [attestationObject],
   /// whose statement is not checked, or null when it is not one.
@@ -108,8 +105,7 @@ final class WebAuthn {
   /// Registration asks for no attestation: which model of authenticator
   /// made a passkey is not a question this server answers, and checking
   /// the chains of every maker would trust their roots for nothing more.
-  Uint8List? attestedData(List<int> attestationObject) =>
-      webAuthnAttestedData(attestationObject);
+  Uint8List? attestedData(List<int> attestationObject) => webAuthnAttestedData(attestationObject);
 
   /// The flag of a passkey that may be backed up to the cloud of its
   /// maker.

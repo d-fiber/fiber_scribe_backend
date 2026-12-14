@@ -89,8 +89,7 @@ void main() {
   test('tells its observers each outcome, in order', () async {
     final heard = <String>[];
     List<DeliveryObserver> observers() => [
-      for (final name in ['one', 'two'])
-        (outcome) async => heard.add('$name ${outcome.runtimeType}'),
+      for (final name in ['one', 'two']) (outcome) async => heard.add('$name ${outcome.runtimeType}'),
     ];
     final email = h.hello.render('Ada', to: h.ada);
     await Delivery(

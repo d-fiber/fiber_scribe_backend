@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/reaction/change_backlog.dart';
-import 'package:scribe/src/clients/postgres/reaction/row_operation.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
+import '../database/database.dart';
+import '../sql/raw/column.dart';
+import '../sql/raw/row.dart';
+import 'change_backlog.dart';
+import 'row_operation.dart';
 
 /// The statements on `__trigger_outbox__`, the table where each change
 /// waits for its reaction.
@@ -105,13 +105,12 @@ abstract final class TriggerOutbox {
 
   /// Releases the change [id], whose reaction failed with [reason], until
   /// [delay] from now.
-  static Future<void> retryLater(int id, String reason, Duration delay) =>
-      Postgres.internalSql(
-        'UPDATE $table SET claimed_until = NULL, last_error = \$2, '
-        r"next_attempt_at = now() + $3 * interval '1 millisecond' "
-        r'WHERE id = $1',
-        [id, reason, delay.inMilliseconds],
-      );
+  static Future<void> retryLater(int id, String reason, Duration delay) => Postgres.internalSql(
+    'UPDATE $table SET claimed_until = NULL, last_error = \$2, '
+    r"next_attempt_at = now() + $3 * interval '1 millisecond' "
+    r'WHERE id = $1',
+    [id, reason, delay.inMilliseconds],
+  );
 
   /// Marks the change [id] failed with [reason], so that no delivery
   /// claims it until [retryFailed].

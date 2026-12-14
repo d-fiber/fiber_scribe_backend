@@ -50,20 +50,15 @@ void main() {
         );
       }
 
-      final wrapped = handler
-          .use(provider<int>((context) => 42))
-          .use(provider<String>((context) => 'answer'));
+      final wrapped = handler.use(provider<int>((context) => 42)).use(provider<String>((context) => 'answer'));
 
       expect((await send(wrapped, 'GET', '/')).body, 'answer 42');
     });
 
     test('a value provided again hides the earlier one below it', () async {
-      Response handler(RequestContext context) =>
-          Response(body: context.read<String>());
+      Response handler(RequestContext context) => Response(body: context.read<String>());
 
-      final wrapped = handler
-          .use(provider<String>((context) => 'inner'))
-          .use(provider<String>((context) => 'outer'));
+      final wrapped = handler.use(provider<String>((context) => 'inner')).use(provider<String>((context) => 'outer'));
 
       expect((await send(wrapped, 'GET', '/')).body, 'inner');
     });

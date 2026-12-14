@@ -29,14 +29,14 @@
 
 import 'package:engine/engine.dart' as engine;
 import 'package:meta/meta.dart';
-import 'package:scribe/src/http/alchemy/alchemy.dart';
-import 'package:scribe/src/http/health/health.dart';
-import 'package:scribe/src/http/messages/method.dart';
-import 'package:scribe/src/http/metrics/metrics_endpoint.dart';
-import 'package:scribe/src/http/routing/pipeline.dart';
-import 'package:scribe/src/http/runtime.dart';
-import 'package:scribe/src/server/scribe_server.dart';
-import 'package:scribe/src/server/server_boot.dart';
+import '../http/alchemy/alchemy.dart';
+import '../http/health/health.dart';
+import '../http/messages/method.dart';
+import '../http/metrics/metrics_endpoint.dart';
+import '../http/routing/pipeline.dart';
+import '../http/runtime.dart';
+import 'scribe_server.dart';
+import 'server_boot.dart';
 
 /// The table a [ScribeServer] serves on the engine: its routes, in the
 /// order the engine numbers them, and the dispatch that holds the handler
@@ -78,9 +78,7 @@ final class EngineTable {
   }) {
     Response notFound(RequestContext context) => Router.routeNotFound;
     final health = withHealth(notFound);
-    final alchemy = development
-        ? withAlchemy(notFound, api: alchemyApi, site: alchemySite)
-        : notFound;
+    final alchemy = development ? withAlchemy(notFound, api: alchemyApi, site: alchemySite) : notFound;
     final reserved = <(engine.EngineRoute, Handler)>[
       (_reserved(const ['GET'], livePath, bodiless: true), health),
       (_reserved(const ['GET'], readyPath, bodiless: true), health),

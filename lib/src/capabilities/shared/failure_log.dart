@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../process/logging/logger.dart';
 
 /// The line written for a call that threw at a place where the work must go
 /// on: a lock, a state, a renewal, an observer, an action on a message, a

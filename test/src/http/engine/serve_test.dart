@@ -48,8 +48,7 @@ final class _Output implements Stdout {
   void writeln([Object? object = '']) => written.writeln(object);
 
   @override
-  void writeAll(Iterable<Object?> objects, [String separator = '']) =>
-      written.writeAll(objects, separator);
+  void writeAll(Iterable<Object?> objects, [String separator = '']) => written.writeAll(objects, separator);
 
   @override
   void add(List<int> data) => written.write(utf8.decode(data));
@@ -283,9 +282,7 @@ void main() {
         );
         addTearDown(() => bare.close(force: true));
         final scoped = await serve(
-          const Pipeline()
-              .addMiddleware(requestScope())
-              .addHandler((context) => Response(body: 'route')),
+          const Pipeline().addMiddleware(requestScope()).addHandler((context) => Response(body: 'route')),
           InternetAddress.loopbackIPv4,
           0,
         );

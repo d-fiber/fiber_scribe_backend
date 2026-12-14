@@ -57,11 +57,10 @@ final class PhoneContact extends Contact {
   Set<TokenPurpose> get outdatedByChange => const {};
 
   @override
-  String? normalize(AuthClient role, String raw) =>
-      switch (normalizePhone(raw)) {
-        final phone? when role.acceptsPhone(phone) => phone,
-        _ => null,
-      };
+  String? normalize(AuthClient role, String raw) => switch (normalizePhone(raw)) {
+    final phone? when role.acceptsPhone(phone) => phone,
+    _ => null,
+  };
 
   @override
   Future<Account?> holder(String role, String address) =>
@@ -100,13 +99,10 @@ final class PhoneContact extends Contact {
     AccountId id,
     String address,
     DateTime now,
-  ) => accountTable
-      .where((o) => o.id.eq(id))
-      .update((o) => o.phone(address)..phoneVerifiedAt(now));
+  ) => accountTable.where((o) => o.id.eq(id)).update((o) => o.phone(address)..phoneVerifiedAt(now));
 
   @override
-  RateLimit callerLimit(AuthClient role) =>
-      AuthLimits.phoneCodeCaller(role.name);
+  RateLimit callerLimit(AuthClient role) => AuthLimits.phoneCodeCaller(role.name);
 
   @override
   List<(RateLimit, String)> limitsOf(AuthClient role, String address) => [

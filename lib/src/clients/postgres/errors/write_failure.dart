@@ -30,11 +30,12 @@
 import 'dart:async';
 
 import 'package:engine/services.dart';
-import 'package:scribe/src/clients/postgres/connection/transaction.dart';
-import 'package:scribe/src/clients/postgres/errors/sql_state.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/refusal.dart';
+
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/refusal.dart';
+import '../connection/transaction.dart';
+import '../table/write/write_result.dart';
+import 'sql_state.dart';
 
 /// The logger of the package, whose lines carry the scope `database`.
 const Logger _log = Logger('database');
@@ -170,10 +171,8 @@ abstract final class WriteFailure {
   /// The message of the conflict for [state], a sentence the client may
   /// read, which names no constraint and no column.
   static String _conflictMessage(SqlState state) => switch (state) {
-    SqlState.uniqueViolation =>
-      'a row with the same unique values already exists',
-    SqlState.foreignKeyViolation =>
-      'a row it refers to does not exist, or is still referred to',
+    SqlState.uniqueViolation => 'a row with the same unique values already exists',
+    SqlState.foreignKeyViolation => 'a row it refers to does not exist, or is still referred to',
     SqlState.notNullViolation => 'a required value is missing',
     SqlState.checkViolation => 'a value breaks a rule of the table',
     _ => 'the write breaks a rule of the table',

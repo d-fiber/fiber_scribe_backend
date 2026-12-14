@@ -27,9 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/types/values/identifier.dart';
 import 'package:test/test.dart';
+
+import '../../../../types/values/identifier.dart';
+import '../brokers/broker.dart';
 
 /// Registers the tests every [Broker] must pass, against the broker
 /// [create] builds.
@@ -78,13 +79,12 @@ void brokerConformity(
     });
     tearDown(() => broker.close());
 
-    Future<List<ReceivedMessage>> receive({int max = 10, Duration? hide}) =>
-        broker.receive(
-          queue,
-          max: max,
-          visibility: hide ?? visibility,
-          wait: wait,
-        );
+    Future<List<ReceivedMessage>> receive({int max = 10, Duration? hide}) => broker.receive(
+      queue,
+      max: max,
+      visibility: hide ?? visibility,
+      wait: wait,
+    );
 
     test('hands out what was published, never delivered before', () async {
       await broker.publish(queue, 'first');

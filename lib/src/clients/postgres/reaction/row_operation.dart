@@ -66,6 +66,5 @@ enum RowOperation {
 /// ```
 extension type const ReactionKey._(String text) {
   /// The key of the reactions to [operation] on [table].
-  ReactionKey(String table, RowOperation operation)
-    : text = '$table:${operation.sql}';
+  ReactionKey(String table, RowOperation operation) : text = '$table:${operation.sql}';
 }

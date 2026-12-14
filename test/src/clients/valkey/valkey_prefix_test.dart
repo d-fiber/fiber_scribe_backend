@@ -40,9 +40,7 @@ import 'package:scribe/src/http/rate_limit/drivers/valkey_rate_limiter.dart';
 import 'package:test/test.dart';
 import '../../support/clients.dart';
 
-String get _valkeyUrl =>
-    Platform.environment['VALKEY_TEST_URL'] ??
-    (throw StateError('VALKEY_TEST_URL is not set'));
+String get _valkeyUrl => Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set'));
 
 String _withPrefix(String prefix) {
   final url = Uri.parse(_valkeyUrl);
@@ -53,8 +51,7 @@ String _withPrefix(String prefix) {
 final class _Note extends JsonModel {
   const _Note(this.text);
 
-  factory _Note.fromJson(Map<String, Object?> json) =>
-      _Note(json['text']! as String);
+  factory _Note.fromJson(Map<String, Object?> json) => _Note(json['text']! as String);
 
   final String text;
 
@@ -66,9 +63,7 @@ Future<Set<String>> _keys(ValkeyClient client) async {
   final keys = <String>{};
   var cursor = '0';
   do {
-    final reply =
-        (await client.command(['SCAN', cursor, 'COUNT', 1000]))!
-            as List<Object?>;
+    final reply = (await client.command(['SCAN', cursor, 'COUNT', 1000]))! as List<Object?>;
     cursor = reply[0]! as String;
     keys.addAll((reply[1]! as List<Object?>).cast<String>());
   } while (cursor != '0');
@@ -97,8 +92,7 @@ void main() {
       Models.register<_Note>(_Note.fromJson);
       CacheCapability.open(prefix: Valkey.client.url.prefix);
       addTearDown(() => CacheStore.use(null));
-      final cache = CacheClientBuilder<_Note>(marker)
-        ..lifetime(const Duration(minutes: 1));
+      final cache = CacheClientBuilder<_Note>(marker)..lifetime(const Duration(minutes: 1));
       await cache.set('a', const _Note('a'));
       await cache.upsert('b', () async => const _Note('b'));
       await cache.getMany(['a', 'b', 'c']);

@@ -29,14 +29,14 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/column.dart';
-import 'package:scribe/src/clients/postgres/sql/raw/row.dart';
-import 'package:scribe/src/types/values/backoff.dart';
+import '../../../../../clients/postgres/database/database.dart';
+import '../../../../../clients/postgres/sql/raw/column.dart';
+import '../../../../../clients/postgres/sql/raw/row.dart';
+import '../../../../../types/values/backoff.dart';
+import '../../brokers/broker.dart';
+import '../../job/envelope.dart';
+import '../../loop/polling_loop.dart';
+import 'delayed_jobs.dart';
 
 /// The jobs waiting for their time in `__queue_delayed__`, so that they
 /// leave with the data.
@@ -226,9 +226,7 @@ final class PostgresDelayedJobs implements DelayedJobs {
       for (final row in failed)
         if (!buried.contains(row)) row,
     ]);
-    return due.length == DelayedJobs.turnSize
-        ? published.length + await promote()
-        : published.length;
+    return due.length == DelayedJobs.turnSize ? published.length + await promote() : published.length;
   }
 
   /// Deletes [rows] while they still carry the job they were leased with,
@@ -241,8 +239,7 @@ final class PostgresDelayedJobs implements DelayedJobs {
       'WHERE d.id = p.id AND d.job_id = p.job_id',
       [
         jsonEncode([
-          for (final row in rows)
-            {'id': row.get(_id), 'job_id': row.get(_jobId)},
+          for (final row in rows) {'id': row.get(_id), 'job_id': row.get(_jobId)},
         ]),
       ],
     );

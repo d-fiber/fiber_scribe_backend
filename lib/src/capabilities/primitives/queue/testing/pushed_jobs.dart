@@ -28,10 +28,11 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/job_id.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/queue_message.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../../types/models/json_model.dart';
+import '../job/job_id.dart';
+import '../job/queue_message.dart';
+import '../queue_client.dart';
 
 /// The jobs pushed while `QueueCapability.fake` is on, kept instead of sent.
 ///

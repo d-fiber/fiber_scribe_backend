@@ -28,13 +28,14 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/smtp/address/mail_address.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_attachment.dart';
-import 'package:scribe/src/capabilities/messages/smtp/message/mail_language.g.dart';
-import 'package:scribe/src/capabilities/messages/smtp/smtp_capability.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../../types/errors/programming_error.dart';
+import '../../../../types/models/json_model.dart';
+import '../../../../types/values/identifier.dart';
+import '../address/mail_address.dart';
+import '../smtp_capability.dart';
+import 'mail_attachment.dart';
+import 'mail_language.g.dart';
 
 /// An email to send: who to, what it says, in what forms, and what it carries.
 ///
@@ -118,9 +119,7 @@ final class Email extends JsonModel {
             'characters, without <, > or a space',
       );
     }
-    if (subject.isEmpty ||
-        subject.length > 200 ||
-        subject.contains(RegExp(r'[\r\n]'))) {
+    if (subject.isEmpty || subject.length > 200 || subject.contains(RegExp(r'[\r\n]'))) {
       throw ArgumentError.value(
         subject,
         'subject',
@@ -143,8 +142,7 @@ final class Email extends JsonModel {
   /// Throws a [BindingError] before `SmtpCapability.open`, an
   /// `UnknownSealKey` for a JSON sealed under a key the seal does not hold,
   /// and a [FormatException] for one that does not open otherwise.
-  factory Email.fromJson(Map<String, Object?> json) =>
-      Email._read(SmtpCapability.seal.openJson(json, _queue));
+  factory Email.fromJson(Map<String, Object?> json) => Email._read(SmtpCapability.seal.openJson(json, _queue));
 
   /// The email [json] holds in clear.
   factory Email._read(Map<String, Object?> json) => Email(
@@ -174,16 +172,14 @@ final class Email extends JsonModel {
       _ => null,
     },
     attachments: [
-      for (final attachment
-          in json['attachments'] as List<Object?>? ?? const [])
+      for (final attachment in json['attachments'] as List<Object?>? ?? const [])
         MailAttachment.fromJson(attachment! as Map<String, Object?>),
     ],
   );
 
   /// The addresses of the list [json] holds, none when it holds nothing.
   static List<MailAddress> _addresses(Object? json) => [
-    for (final address in json as List<Object?>? ?? const [])
-      MailAddress.parse(address! as String),
+    for (final address in json as List<Object?>? ?? const []) MailAddress.parse(address! as String),
   ];
 
   /// Whether [address] may go into the `List-Unsubscribe` header: `https`,
@@ -294,8 +290,7 @@ final class Email extends JsonModel {
 
   /// This email with [attachments], the same in every other way.
   @internal
-  Email withAttachments(List<MailAttachment> attachments) =>
-      _copy(attachments: attachments);
+  Email withAttachments(List<MailAttachment> attachments) => _copy(attachments: attachments);
 
   /// This email with [to], [cc], [bcc], [from] or [attachments] in place of
   /// its own, the same in every other way.
@@ -332,8 +327,7 @@ final class Email extends JsonModel {
   ///
   /// Throws a [BindingError] before `SmtpCapability.open`.
   @override
-  Map<String, Object?> toJson() =>
-      SmtpCapability.seal.sealJson(_plainJson(), _queue);
+  Map<String, Object?> toJson() => SmtpCapability.seal.sealJson(_plainJson(), _queue);
 
   /// This email in clear, as [Email._read] reads it.
   Map<String, Object?> _plainJson() => {

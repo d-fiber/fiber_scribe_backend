@@ -50,10 +50,7 @@ void main() {
     });
 
     test('returns the last response whatever its status', () async {
-      final handler = Cascade()
-          .add(_answer(404, 'a'))
-          .add(_answer(404, 'b'))
-          .handler;
+      final handler = Cascade().add(_answer(404, 'a')).add(_answer(404, 'b')).handler;
 
       final reply = await send(handler, 'GET', '/');
 
@@ -62,24 +59,17 @@ void main() {
     });
 
     test('statusCodes chooses which statuses fall through', () async {
-      final handler = Cascade(statusCodes: [500])
-          .add(_answer(500, 'a'))
-          .add(_answer(404, 'b'))
-          .add(_answer(200, 'c'))
-          .handler;
+      final handler = Cascade(
+        statusCodes: [500],
+      ).add(_answer(500, 'a')).add(_answer(404, 'b')).add(_answer(200, 'c')).handler;
 
       expect((await send(handler, 'GET', '/')).body, 'b');
     });
 
     test('shouldCascade chooses which responses fall through', () async {
-      final handler =
-          Cascade(
-                shouldCascade: (response) =>
-                    response.headers.containsKey('x-skip'),
-              )
-              .add((context) => Response(headers: {'x-skip': '1'}, body: 'a'))
-              .add(_answer(404, 'b'))
-              .handler;
+      final handler = Cascade(
+        shouldCascade: (response) => response.headers.containsKey('x-skip'),
+      ).add((context) => Response(headers: {'x-skip': '1'}, body: 'a')).add(_answer(404, 'b')).handler;
 
       expect((await send(handler, 'GET', '/')).body, 'b');
     });

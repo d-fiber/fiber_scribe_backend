@@ -28,15 +28,16 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/device/device_proof.dart';
-import 'package:scribe/src/capabilities/security/auth/session/session_opening.dart';
-import 'package:scribe/src/capabilities/security/auth/sign_in/sign_in_result.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/capabilities/storage/database/database_capability.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../../../storage/database/database_capability.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../device/device_proof.dart';
+import '../../session/session_opening.dart';
+import '../../sign_in/sign_in_result.dart';
+import '../../tables/gen/database.dart';
 
 /// The way into a new account that a sign-up writes with it: a password
 /// hash, or an identity at Google, Apple or an OpenID Connect provider.

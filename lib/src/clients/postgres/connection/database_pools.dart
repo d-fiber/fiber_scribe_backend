@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/connection/database_session.dart';
-import 'package:scribe/src/clients/postgres/connection/database_url.dart';
+import 'database_session.dart';
+import 'database_url.dart';
 
 /// The settings a transaction sets with `SET LOCAL`, as pairs of name and
 /// value.

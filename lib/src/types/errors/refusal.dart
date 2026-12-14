@@ -89,8 +89,7 @@ final class Refusal implements Exception {
 
   /// A refusal because the caller proved none of the callers the route
   /// allows, 401.
-  const Refusal.unauthenticated(String message)
-    : this._(RefusalKind.unauthenticated, message);
+  const Refusal.unauthenticated(String message) : this._(RefusalKind.unauthenticated, message);
 
   /// A refusal because what the request names does not exist, 404.
   const Refusal.missing(String message) : this._(RefusalKind.missing, message);
@@ -99,17 +98,14 @@ final class Refusal implements Exception {
   const Refusal.denied(String message) : this._(RefusalKind.denied, message);
 
   /// A refusal because the request clashes with the current state, 409.
-  const Refusal.conflict(String message)
-    : this._(RefusalKind.conflict, message);
+  const Refusal.conflict(String message) : this._(RefusalKind.conflict, message);
 
   /// A refusal because the request is wrong, 400, naming the [field] at
   /// fault when there is one.
-  const Refusal.invalid(String message, {String? field})
-    : this._(RefusalKind.invalid, message, field: field);
+  const Refusal.invalid(String message, {String? field}) : this._(RefusalKind.invalid, message, field: field);
 
   /// A refusal because the request carries too much, 413.
-  const Refusal.tooLarge(String message)
-    : this._(RefusalKind.tooLarge, message);
+  const Refusal.tooLarge(String message) : this._(RefusalKind.tooLarge, message);
 
   /// A refusal because the caller made more calls than the route allows,
   /// 429, telling it to come back after [retryAfter] when given.

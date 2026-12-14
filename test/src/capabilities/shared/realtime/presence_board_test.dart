@@ -58,8 +58,7 @@ final class _HeldBack implements RealtimeTransport {
   Future<void> get ready => _inner.ready;
 
   @override
-  Future<void> publish(String topicId, String payload) =>
-      _inner.publish(topicId, payload);
+  Future<void> publish(String topicId, String payload) => _inner.publish(topicId, payload);
 
   @override
   Future<String> publishKept(
@@ -77,20 +76,16 @@ final class _HeldBack implements RealtimeTransport {
   }) => _inner.keptAfter(family, after, limit: limit);
 
   @override
-  Future<void> markGap(String family, {required int keep}) =>
-      _inner.markGap(family, keep: keep);
+  Future<void> markGap(String family, {required int keep}) => _inner.markGap(family, keep: keep);
 
   @override
-  Future<void> publishPresence(String topicId, String payload) =>
-      _inner.publishPresence(topicId, payload);
+  Future<void> publishPresence(String topicId, String payload) => _inner.publishPresence(topicId, payload);
 
   @override
-  Future<Map<String, String>> presenceOn(String topicId) =>
-      _inner.presenceOn(topicId);
+  Future<Map<String, String>> presenceOn(String topicId) => _inner.presenceOn(topicId);
 
   @override
-  Future<bool> dropPresence(String topicId, String ref) =>
-      _inner.dropPresence(topicId, ref);
+  Future<bool> dropPresence(String topicId, String ref) => _inner.dropPresence(topicId, ref);
 
   @override
   Future<void> close() => _inner.close();
@@ -111,9 +106,7 @@ void main() {
   });
 
   test('removes a presence that lapsed and tells its departure once', () async {
-    final lapsed = DateTime.now()
-        .subtract(const Duration(minutes: 1))
-        .millisecondsSinceEpoch;
+    final lapsed = DateTime.now().subtract(const Duration(minutes: 1)).millisecondsSinceEpoch;
     await transport.holdPresence('room:1', {
       'ghost': '{"key":"bob","state":null,"until":$lapsed}',
     }, keep: const Duration(minutes: 1));

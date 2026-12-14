@@ -70,8 +70,7 @@ final class PgPoint {
   final double y;
 
   @override
-  bool operator ==(Object other) =>
-      other is PgPoint && other.x == x && other.y == y;
+  bool operator ==(Object other) => other is PgPoint && other.x == x && other.y == y;
 
   @override
   int get hashCode => Object.hash(x, y);
@@ -106,16 +105,14 @@ Object pgEncodeFloat(double value) => value.isNaN
     : value;
 
 /// The `DateTime` of a `timestamptz` value, in UTC.
-DateTime pgDecodeTimestamptz(Object? value) =>
-    DateTime.parse(value! as String).toUtc();
+DateTime pgDecodeTimestamptz(Object? value) => DateTime.parse(value! as String).toUtc();
 
 /// [value] as a `timestamptz` value, in UTC.
 String pgEncodeTimestamptz(DateTime value) => value.toUtc().toIso8601String();
 
 /// The `DateTime` of a `timestamp` value, which has no time zone and is
 /// taken as UTC.
-DateTime pgDecodeTimestamp(Object? value) =>
-    DateTime.parse('${value! as String}Z');
+DateTime pgDecodeTimestamp(Object? value) => DateTime.parse('${value! as String}Z');
 
 /// [value] as a `timestamp` value, its UTC time without a zone.
 String pgEncodeTimestamp(DateTime value) {
@@ -133,12 +130,10 @@ Decimal pgDecodeNumeric(Object? value) => Decimal.parse(value! as String);
 String pgEncodeNumeric(Decimal value) => value.toString();
 
 /// The `DateTime` at midnight UTC of a `date` value, `2026-10-01`.
-DateTime pgDecodeDate(Object? value) =>
-    DateTime.parse('${value! as String}T00:00:00Z');
+DateTime pgDecodeDate(Object? value) => DateTime.parse('${value! as String}T00:00:00Z');
 
 /// The day of [value] in UTC, as a `date` value.
-String pgEncodeDate(DateTime value) =>
-    value.toUtc().toIso8601String().substring(0, 10);
+String pgEncodeDate(DateTime value) => value.toUtc().toIso8601String().substring(0, 10);
 
 /// The `Duration` since midnight of a `time` value, `10:30:00.5`, moved to
 /// UTC when it carries an offset, `10:30:00+02`.
@@ -153,9 +148,7 @@ Duration pgDecodeTime(Object? value) {
     hours: int.parse(match.group(1)!),
     minutes: int.parse(match.group(2)!),
     seconds: int.parse(match.group(3)!),
-    microseconds: fraction == null
-        ? 0
-        : (double.parse('0$fraction') * Duration.microsecondsPerSecond).round(),
+    microseconds: fraction == null ? 0 : (double.parse('0$fraction') * Duration.microsecondsPerSecond).round(),
   );
   if (match.group(5) case final hours?) {
     final sign = hours.startsWith('-') ? -1 : 1;
@@ -238,8 +231,7 @@ Duration pgDecodeInterval(Object? value) {
 /// ```dart
 /// pgEncodeInterval(const Duration(minutes: 3)); // '180.0 seconds'
 /// ```
-String pgEncodeInterval(Duration value) =>
-    '${value.inMicroseconds / Duration.microsecondsPerSecond} seconds';
+String pgEncodeInterval(Duration value) => '${value.inMicroseconds / Duration.microsecondsPerSecond} seconds';
 
 /// The bytes of a `bytea` value, which `to_jsonb` writes as `\x` and
 /// hexadecimal.
@@ -249,8 +241,7 @@ Uint8List pgDecodeBytea(Object? value) {
     throw FormatException('Not a bytea', text);
   }
   return Uint8List.fromList([
-    for (var index = 2; index < text.length; index += 2)
-      int.parse(text.substring(index, index + 2), radix: 16),
+    for (var index = 2; index < text.length; index += 2) int.parse(text.substring(index, index + 2), radix: 16),
   ]);
 }
 

@@ -48,8 +48,7 @@ base mixin _RowInserts<
   /// A caller writing into an owned table owns the row: an owner column left
   /// empty is filled with the caller, and one naming someone else is a
   /// `denied` failure.
-  Future<WriteResult<T>> insert(D value) async =>
-      (await insertAll([value])).map((rows) => rows.single);
+  Future<WriteResult<T>> insert(D value) async => (await insertAll([value])).map((rows) => rows.single);
 
   /// Writes [values] as new rows in one statement, all or none.
   ///
@@ -76,8 +75,7 @@ base mixin _RowInserts<
   /// past the owner filter, is passed over as well, never replaced.
   Future<WriteResult<List<T>>> insertMissing(List<D> values) => _insert(
     values,
-    conflict: (statement, columns) =>
-        statement.write(' ON CONFLICT DO NOTHING'),
+    conflict: (statement, columns) => statement.write(' ON CONFLICT DO NOTHING'),
   );
 
   /// Writes every row of [values], [batchSize] at a time, all or none, and

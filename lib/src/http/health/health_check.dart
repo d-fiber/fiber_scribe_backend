@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/database/database.dart';
-import 'package:scribe/src/clients/valkey/valkey.dart';
+import '../../clients/postgres/database/database.dart';
+import '../../clients/valkey/valkey.dart';
 
 /// One service the readiness probe of a server checks, by a cheap call
 /// that answers only when the service does.

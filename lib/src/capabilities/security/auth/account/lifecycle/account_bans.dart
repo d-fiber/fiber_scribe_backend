@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/clients/postgres/table/write/write_result.dart';
-import 'package:scribe/src/types/values/clock.dart';
+import '../../../../../clients/postgres/table/write/write_result.dart';
+import '../../../../../types/values/clock.dart';
+import '../../auth_capability.dart';
+import '../../tables/gen/database.dart';
 
 /// Bans [accountId] for [reason], until [until] or for good, closes its
 /// sessions, and tells `AuthCapability.onBanned`; the work of

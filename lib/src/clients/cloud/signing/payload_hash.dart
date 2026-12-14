@@ -56,6 +56,4 @@ const int offLoopHashBytes = 1024 * 1024;
 /// // 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
 /// ```
 Future<String> sha256Hex(List<int> bytes) async =>
-    bytes.length < offLoopHashBytes
-    ? kit.sha256Hex(bytes)
-    : Isolate.run(() => kit.sha256Hex(bytes));
+    bytes.length < offLoopHashBytes ? kit.sha256Hex(bytes) : Isolate.run(() => kit.sha256Hex(bytes));

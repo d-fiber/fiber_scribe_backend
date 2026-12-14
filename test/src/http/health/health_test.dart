@@ -43,8 +43,7 @@ import '../../support/serving.dart';
 void main() {
   Response project(RequestContext context) => Response(body: 'project');
 
-  HealthCheck passing(List<String> calls) =>
-      HealthCheck('passing', () async => calls.add('passing'));
+  HealthCheck passing(List<String> calls) => HealthCheck('passing', () async => calls.add('passing'));
 
   final failing = HealthCheck(
     'database',
@@ -161,8 +160,7 @@ void main() {
     final handler = withHealth(project, checks: [slow]);
 
     final replies = await Future.wait([
-      for (var index = 0; index < 5; index++)
-        send(handler, 'GET', '/_health/ready'),
+      for (var index = 0; index < 5; index++) send(handler, 'GET', '/_health/ready'),
     ]);
     await send(handler, 'GET', '/_health/ready');
 

@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/http/rate_limit/drivers/rate_limit_driver.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limit.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
+import '../rate_decision.dart';
+import '../rate_limit.dart';
+import '../rate_limiter.dart';
+import 'rate_limit_driver.dart';
 
 /// A rate limiter that counts calls in memory and never refills, for tests.
 ///
@@ -58,9 +58,7 @@ final class MemoryRateLimiter implements RateLimitDriver {
     final key = '${limit.key}:$bucket';
     final count = (_counts[key] ?? 0) + 1;
     _counts[key] = count;
-    return count <= limit.limit
-        ? Allowed(limit.limit - count)
-        : Limited(limit.penalty);
+    return count <= limit.limit ? Allowed(limit.limit - count) : Limited(limit.penalty);
   }
 
   /// The decision the next [hit] of [bucket] under [limit] would meet,
@@ -73,9 +71,7 @@ final class MemoryRateLimiter implements RateLimitDriver {
   @override
   Future<RateDecision> peek(RateLimit limit, String bucket) async {
     final count = _counts['${limit.key}:$bucket'] ?? 0;
-    return count < limit.limit
-        ? Allowed(limit.limit - count)
-        : Limited(limit.penalty);
+    return count < limit.limit ? Allowed(limit.limit - count) : Limited(limit.penalty);
   }
 
   /// Gives back one call counted on [bucket] under [limit]; use as

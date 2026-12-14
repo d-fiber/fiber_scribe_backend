@@ -79,8 +79,7 @@ final class RelatedRows extends Condition {
     final inner = [
       ...conditions,
       ?table.readReach(statement.system),
-      if (table.schema.deletedAt case final column?)
-        NullCheck(column, isNull: true),
+      if (table.schema.deletedAt case final column?) NullCheck(column, isNull: true),
       if (!exists) NullCheck(target, isNull: false),
     ];
     statement

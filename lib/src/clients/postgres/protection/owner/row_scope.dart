@@ -28,8 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/clients/postgres/protection/owner/scope_setting.dart';
-import 'package:scribe/src/types/scope/caller.dart';
+
+import '../../../../types/scope/caller.dart';
+import 'scope_setting.dart';
 
 /// Whose rows a statement may reach, as the row-level security of Postgres
 /// reads it from the settings `fiber.owner` and `fiber.scope`.

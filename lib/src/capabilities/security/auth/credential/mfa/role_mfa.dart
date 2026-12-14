@@ -27,17 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/security/auth/account/caller_account.dart';
-import 'package:scribe/src/capabilities/security/auth/account/change/account_change.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_capability.dart';
-import 'package:scribe/src/capabilities/security/auth/auth_client.dart';
-import 'package:scribe/src/capabilities/security/auth/limits/auth_limits.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_notice.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
-import 'package:scribe/src/http/rate_limit/rate_decision.dart';
-import 'package:scribe/src/http/rate_limit/rate_limiter.dart';
-import 'package:scribe/src/types/scope/caller.dart';
-import 'package:scribe/src/types/values/identifier.dart';
+import '../../../../../http/rate_limit/rate_decision.dart';
+import '../../../../../http/rate_limit/rate_limiter.dart';
+import '../../../../../types/scope/caller.dart';
+import '../../../../../types/values/identifier.dart';
+import '../../account/caller_account.dart';
+import '../../account/change/account_change.dart';
+import '../../auth_capability.dart';
+import '../../auth_client.dart';
+import '../../limits/auth_limits.dart';
+import '../../message/mail/auth_notice.dart';
+import '../../tables/gen/database.dart';
 
 /// The authenticator app of the accounts of one role, which their owners
 /// add, confirm and remove from a session.
@@ -151,24 +151,20 @@ final class RoleMfa {
   /// account of another role, and for an identifier that is not one scribe
   /// writes.
   Future<bool> enabled(AccountId accountId) async =>
-      await _ofRole(accountId) &&
-      await AuthCapability.runtime.factors.enabled(accountId);
+      await _ofRole(accountId) && await AuthCapability.runtime.factors.enabled(accountId);
 
   /// How many recovery codes [accountId], of this role, has left; none for
   /// an account of another role, and for an identifier that is not one
   /// scribe writes.
   Future<int> recoveryCodesLeft(AccountId accountId) async =>
-      await _ofRole(accountId)
-      ? AuthCapability.runtime.factors.recoveryCodesLeft(accountId)
-      : 0;
+      await _ofRole(accountId) ? AuthCapability.runtime.factors.recoveryCodesLeft(accountId) : 0;
 
   /// Whether [accountId] names an account of this role.
   ///
   /// An [accountId] that is not an identifier scribe writes, such as a path
   /// segment a route passes as it came, names none, without a query.
   Future<bool> _ofRole(AccountId accountId) async =>
-      Identifier.isValid(accountId) &&
-      (await accountTable.find(accountId))?.role == role.name;
+      Identifier.isValid(accountId) && (await accountTable.find(accountId))?.role == role.name;
 
   /// The account of [caller] when its session is recent and it has a
   /// confirmed app, or no account and the refusal that says why not.

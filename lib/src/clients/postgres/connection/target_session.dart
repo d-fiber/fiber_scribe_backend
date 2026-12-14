@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/types/errors/programming_error.dart';
+import '../../../types/errors/programming_error.dart';
 
 /// The kind of server a connection accepts, the `target_session_attrs` of
 /// an address that names several hosts.
@@ -94,12 +94,11 @@ enum TargetSession {
   ///
   /// [preferStandby] accepts only a standby here: the connection tries
   /// every host for one before it takes [any].
-  bool accepts({required bool inRecovery, required bool readOnly}) =>
-      switch (this) {
-        any => true,
-        readWrite => !readOnly,
-        TargetSession.readOnly => readOnly,
-        primary => !inRecovery,
-        standby || preferStandby => inRecovery,
-      };
+  bool accepts({required bool inRecovery, required bool readOnly}) => switch (this) {
+    any => true,
+    readWrite => !readOnly,
+    TargetSession.readOnly => readOnly,
+    primary => !inRecovery,
+    standby || preferStandby => inRecovery,
+  };
 }

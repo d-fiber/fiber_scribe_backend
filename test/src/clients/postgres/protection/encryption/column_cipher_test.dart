@@ -32,8 +32,7 @@ import 'dart:convert';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
-String _key(int byte, [int length = 32]) =>
-    base64.encode(List.filled(length, byte));
+String _key(int byte, [int length = 32]) => base64.encode(List.filled(length, byte));
 
 void main() {
   setUp(() => ColumnKeys.use('k1:${_key(1)}'));

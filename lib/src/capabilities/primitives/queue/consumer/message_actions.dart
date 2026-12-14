@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/delayed_jobs.dart';
-import 'package:scribe/src/capabilities/shared/failure_log.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../process/logging/logger.dart';
+import '../../../shared/failure_log.dart';
+import '../brokers/broker.dart';
+import '../declaration/queue_name.dart';
+import '../job/envelope.dart';
+import '../sending/delayed/delayed_jobs.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.

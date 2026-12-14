@@ -59,8 +59,7 @@ final class _Chat extends Subscription {
   Future<Object?> receive(ReceiveContext<Object?> context) async {
     return switch (context.message) {
       {'say': final String text} => {'heard': text},
-      {'shout': final String text} =>
-        _shouts.publish({'shouted': text}).then((_) => null),
+      {'shout': final String text} => _shouts.publish({'shouted': text}).then((_) => null),
       {'quiet': true} => null,
       {'refuse': true} => throw const Refusal.conflict('Taken.'),
       {'throw': true} => throw const Refusal.invalid('Bad.', field: 'throw'),
@@ -82,9 +81,7 @@ final class _Counter extends Subscription {
   int receive(ReceiveContext<int> context) => context.message + 1;
 }
 
-String get _valkeyUrl =>
-    Platform.environment['VALKEY_TEST_URL'] ??
-    (throw StateError('VALKEY_TEST_URL is not set'));
+String get _valkeyUrl => Platform.environment['VALKEY_TEST_URL'] ?? (throw StateError('VALKEY_TEST_URL is not set'));
 
 final class _Slow extends Subscription {
   @override
@@ -155,8 +152,7 @@ Future<HttpServer> _serve(RealtimeBus hub) {
           .addMiddleware(refusedSocketOpenings())
           .addMiddleware(
             bearerAuthentication<String>(
-              authenticator: (context, token) async =>
-                  token == 'good' ? 'ada' : null,
+              authenticator: (context, token) async => token == 'good' ? 'ada' : null,
             ),
           )
           .addHandler((Router()..all('/chat', Endpoints([_Chat()]).call)).call),
@@ -278,12 +274,8 @@ void main() {
         addTearDown(hub.close);
         var todoEnded = false;
         var chatEnded = false;
-        hub
-            .listen([Topic('todo', '7')])
-            .listen((_) {}, onDone: () => todoEnded = true);
-        hub
-            .listen([Topic('chat')])
-            .listen((_) {}, onDone: () => chatEnded = true);
+        hub.listen([Topic('todo', '7')]).listen((_) {}, onDone: () => todoEnded = true);
+        hub.listen([Topic('chat')]).listen((_) {}, onDone: () => chatEnded = true);
         await pumpEventQueue();
 
         expect((hub.follows('todo'), hub.follows('to')), (true, false));
@@ -302,9 +294,7 @@ void main() {
         addTearDown(hub.close);
         RealtimeBus.keepFor('kept-memory', const Duration(minutes: 1));
         final ids = <String>[];
-        hub
-            .listen([Topic('kept-memory')])
-            .listen((event) => ids.add(event.id!));
+        hub.listen([Topic('kept-memory')]).listen((event) => ids.add(event.id!));
 
         for (var number = 1; number <= 3; number++) {
           await hub.publish(Topic('kept-memory'), number);
@@ -335,8 +325,7 @@ void main() {
       addTearDown(hub.close);
 
       expect(
-        () =>
-            hub.publish(Topic('todos'), 'x' * RealtimeCapability.maxEventBytes),
+        () => hub.publish(Topic('todos'), 'x' * RealtimeCapability.maxEventBytes),
         throwsArgumentError,
       );
     });
@@ -421,9 +410,7 @@ void main() {
             await Future<void>.delayed(
               Duration(milliseconds: event.data == '1' ? 50 : 0),
             );
-            return event.data == '2'
-                ? null
-                : RealtimeEvent(event.topicId, '"${event.data} for $caller"');
+            return event.data == '2' ? null : RealtimeEvent(event.topicId, '"${event.data} for $caller"');
           });
           addTearDown(
             () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
@@ -492,8 +479,7 @@ void main() {
             '/kept/live?since=kept-live:${id['id']}',
           );
           final replayed = [
-            for (var count = 0; count < 2; count++)
-              ((await _next(again))! as Map<String, Object?>)['data'],
+            for (var count = 0; count < 2; count++) ((await _next(again))! as Map<String, Object?>)['data'],
           ];
           await hub.publish(Topic('kept-live'), 4);
 
@@ -982,9 +968,7 @@ void main() {
       await Future.wait([neighbour.ready, stranger.ready]);
       final delivered = Completer<void>();
       final leaked = <RealtimeEvent>[];
-      neighbour
-          .listen([Topic('todo', '7')])
-          .listen((_) => delivered.complete());
+      neighbour.listen([Topic('todo', '7')]).listen((_) => delivered.complete());
       stranger.listen([Topic('todo', '7')]).listen(leaked.add);
 
       await publisher.publish(Topic('todo', '7'), {'secret': true});
@@ -1011,9 +995,7 @@ void main() {
       await Future.wait([colleague.ready, production.ready, unprefixed.ready]);
       final delivered = Completer<void>();
       final leaked = <RealtimeEvent>[];
-      colleague
-          .listen([Topic('todo', '8')])
-          .listen((_) => delivered.complete());
+      colleague.listen([Topic('todo', '8')]).listen((_) => delivered.complete());
       production.listen([Topic('todo', '8')]).listen(leaked.add);
       unprefixed.listen([Topic('todo', '8')]).listen(leaked.add);
 
@@ -1031,8 +1013,7 @@ void main() {
       hub.listen([Topic('todo', '9')]).listen((e) => received.add(e.frame));
       final admin = ValkeyClient(ValkeyUrl.parse(_valkeyUrl));
       addTearDown(admin.close);
-      final channel =
-          'scribe:realtime:${ValkeyUrl.parse(_valkeyUrl).database}:todo:9';
+      final channel = 'scribe:realtime:${ValkeyUrl.parse(_valkeyUrl).database}:todo:9';
 
       await admin.command(['PUBLISH', channel, '1,"type":"error"']);
       await admin.command(['PUBLISH', channel, '{"done":true}']);

@@ -54,8 +54,7 @@ final class OpaqueField<W extends Where<W>> extends _Column<W> {
 /// A column that has no comparison and accepts null.
 ///
 /// Its only conditions are `isNull` and `isNotNull`.
-final class NullableOpaqueField<W extends Where<W>> extends _Column<W>
-    with _NullChecks<W> {
+final class NullableOpaqueField<W extends Where<W>> extends _Column<W> with _NullChecks<W> {
   /// The column [name] of [where].
   NullableOpaqueField._(super.where, super.name);
 }
@@ -78,28 +77,23 @@ final class NullableOpaqueField<W extends Where<W>> extends _Column<W>
 /// ```
 base class BlindField<W extends Where<W>, V extends String> extends _Column<W> {
   /// The blind index column [name] of [where], whose values [blind] writes.
-  BlindField._(super.where, super.name, String Function(V value) blind)
-    : _blind = blind;
+  BlindField._(super.where, super.name, String Function(V value) blind) : _blind = blind;
 
   /// The blind index of a value, as the column holds it.
   final String Function(V value) _blind;
 
   /// The rows whose value equals [value].
-  W eq(V value) =>
-      _where._add(Comparison(name, ComparisonOperator.equal, _blind(value)));
+  W eq(V value) => _where._add(Comparison(name, ComparisonOperator.equal, _blind(value)));
 
   /// The rows whose value is one of [values].
   ///
   /// An empty list matches nothing. Throws an [ArgumentError] past
   /// [Field.maxInValues] values.
-  W isIn(Iterable<V> values) =>
-      _isOneOf([for (final value in values) _blind(value)]);
+  W isIn(Iterable<V> values) => _isOneOf([for (final value in values) _blind(value)]);
 }
 
 /// An encrypted column found through its blind index, that accepts null.
-final class NullableBlindField<W extends Where<W>, V extends String>
-    extends BlindField<W, V>
-    with _NullChecks<W> {
+final class NullableBlindField<W extends Where<W>, V extends String> extends BlindField<W, V> with _NullChecks<W> {
   /// The blind index column [name] of [where] that accepts null, whose
   /// values [blind] writes.
   NullableBlindField._(super.where, super.name, super.blind) : super._();

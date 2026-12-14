@@ -28,18 +28,19 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
-import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
-import 'package:scribe/src/capabilities/messages/sms/testing/sms_outbox.dart';
-import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/transport/sms_url.dart';
-import 'package:scribe/src/capabilities/primitives/queue/queue_client.dart';
-import 'package:scribe/src/capabilities/shared/job_seal.dart';
-import 'package:scribe/src/capabilities/storage/cache/cache_store.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
-import 'package:scribe/src/process/logging/logger.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
-import 'package:scribe/src/types/models/json_model.dart';
+
+import '../../../clients/cloud/http/cloud_exception.dart';
+import '../../../process/logging/logger.dart';
+import '../../../types/errors/programming_error.dart';
+import '../../../types/models/json_model.dart';
+import '../../primitives/queue/queue_client.dart';
+import '../../shared/job_seal.dart';
+import '../../storage/cache/cache_store.dart';
+import 'address/phone_number.dart';
+import 'message/sms_message.dart';
+import 'testing/sms_outbox.dart';
+import 'transport/sms_sender.dart';
+import 'transport/sms_url.dart';
 
 /// The journal of the SMS, whose lines carry the scope `sms` and never a
 /// text nor a whole number.
@@ -131,8 +132,7 @@ abstract final class SmsCapability {
   ///
   /// Throws a [BindingError] before [open].
   @internal
-  static JobSeal get seal =>
-      _state.seal ?? (throw BindingError('sms', 'SmsCapability.open'));
+  static JobSeal get seal => _state.seal ?? (throw BindingError('sms', 'SmsCapability.open'));
 
   /// Opens the provider [url] names, texting only the numbers that start
   /// with one of [allow] when given.
@@ -234,8 +234,7 @@ abstract final class SmsCapability {
   /// [open].
   @internal
   static Future<void> deliver(SmsMessage message) async {
-    final sender =
-        _state.sender ?? (throw BindingError('sms', 'SmsCapability.open'));
+    final sender = _state.sender ?? (throw BindingError('sms', 'SmsCapability.open'));
     final fields = {
       'id': message.id,
       'template': ?message.template,
@@ -252,8 +251,7 @@ abstract final class SmsCapability {
           .send(message)
           .timeout(
             _state.limit,
-            onTimeout: () =>
-                throw const CloudTimeout('the provider did not answer in time'),
+            onTimeout: () => throw const CloudTimeout('the provider did not answer in time'),
           );
       _log.info('sent', fields: fields);
     } on CloudRefusal catch (refusal) {

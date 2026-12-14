@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:scribe/src/capabilities/storage/database/database_capability.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
+import '../../capabilities/storage/database/database_capability.dart';
+import 'capability.dart';
 
 /// The database, which every server opens, and whose reactions start once
 /// it has migrated.

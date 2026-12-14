@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/brokers/broker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/declaration/queue_name.dart';
-import 'package:scribe/src/process/logging/logger.dart';
+import '../../../../../process/logging/logger.dart';
+import '../../brokers/broker.dart';
+import '../../declaration/queue_name.dart';
 
 /// The logger of the queue package, whose lines carry `queue` as their
 /// subject.
@@ -157,17 +157,14 @@ abstract interface class DelayedJobs {
     final published = <int>[];
     final failures = <String>[];
     for (var start = 0; start < due.length; start += publishConcurrency) {
-      final end = start + publishConcurrency < due.length
-          ? start + publishConcurrency
-          : due.length;
+      final end = start + publishConcurrency < due.length ? start + publishConcurrency : due.length;
       await Future.wait([
         for (var index = start; index < end; index++)
           broker
               .publish(due[index].$1, due[index].$2)
               .then(
                 (_) => published.add(index),
-                onError: (Object error) =>
-                    failures.add('${due[index].$1}: $error'),
+                onError: (Object error) => failures.add('${due[index].$1}: $error'),
               ),
       ]);
     }

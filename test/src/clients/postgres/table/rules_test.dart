@@ -156,8 +156,7 @@ void main() {
         final journal = LogRecorder();
         Logger.configure(sink: journal.call, format: LogFormat.json);
         addTearDown(() => Logger.configure(sink: LogRecorder().call));
-        final scope = RequestScope(requestId: 'req-counted')
-          ..identify(account(alice));
+        final scope = RequestScope(requestId: 'req-counted')..identify(account(alice));
         await RequestScope.run(scope, () async {
           await orderTable.all.count();
           await Postgres.unscopedSql(testSystem, 'SELECT pg_sleep(0.6)');

@@ -29,9 +29,10 @@
 
 import 'package:engine/kit.dart';
 import 'package:engine/services.dart';
-import 'package:scribe/src/clients/postgres/connection/target_session.dart';
-import 'package:scribe/src/process/config/kit_address.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+
+import '../../../process/config/kit_address.dart';
+import '../../../types/errors/programming_error.dart';
+import 'target_session.dart';
 
 /// The address of the database, read from `DATABASE_URL`.
 ///
@@ -166,14 +167,12 @@ final class DatabaseUrl {
         sharedBy: sharedBy,
       ),
     );
-    if (certificateAuthority != null &&
-        !isPostgresAuthority(certificateAuthority)) {
+    if (certificateAuthority != null && !isPostgresAuthority(certificateAuthority)) {
       throw ConfigurationError.invalid('DATABASE_CA_CERT', 'a PEM certificate');
     }
     return DatabaseUrl._(
       endpoints: List.unmodifiable([
-        for (final host in address.hosts)
-          (host: host.name, port: host.port, socket: host.socket),
+        for (final host in address.hosts) (host: host.name, port: host.port, socket: host.socket),
       ]),
       database: address.database,
       user: address.user ?? '',
@@ -194,8 +193,7 @@ final class DatabaseUrl {
       slowQuery: address.slowQuery,
       transactionPooler: address.transactionPooler,
       localSettings: List.unmodifiable([
-        for (final setting in address.localSettings)
-          (setting.name, setting.value),
+        for (final setting in address.localSettings) (setting.name, setting.value),
       ]),
       hosts: address.hostsLabel,
     );

@@ -190,8 +190,7 @@ final class _EngineBody {
     taken = true;
     return _exchange.body().transform(
       StreamTransformer<Uint8List, List<int>>.fromHandlers(
-        handleError: (error, stackTrace, sink) =>
-            sink.addError(_refusalOf(error), stackTrace),
+        handleError: (error, stackTrace, sink) => sink.addError(_refusalOf(error), stackTrace),
       ),
     );
   }
@@ -199,11 +198,11 @@ final class _EngineBody {
   /// The [Refusal] of [error], the failure the engine reported for a
   /// body, or [error] itself when it is another.
   static Object _refusalOf(Object error) => switch (error) {
-    engine.EngineBodyError(reason: engine.BodyErrorReason.tooLarge) =>
-      const Refusal.tooLarge('The body is larger than this route accepts.'),
+    engine.EngineBodyError(reason: engine.BodyErrorReason.tooLarge) => const Refusal.tooLarge(
+      'The body is larger than this route accepts.',
+    ),
     engine.EngineBodyError(reason: engine.BodyErrorReason.timedOut) => _late(),
-    engine.EngineBodyError() || engine.EngineClosedError() =>
-      const Refusal.invalid('The body did not arrive whole.'),
+    engine.EngineBodyError() || engine.EngineClosedError() => const Refusal.invalid('The body did not arrive whole.'),
     _ => error,
   };
 }
@@ -225,9 +224,7 @@ final class _EngineConnection implements HttpConnectionInfo {
     final colon = peer.lastIndexOf(':');
     final host = colon < 0 ? peer : peer.substring(0, colon);
     final port = colon < 0 ? null : int.tryParse(peer.substring(colon + 1));
-    final bare = host.startsWith('[') && host.endsWith(']')
-        ? host.substring(1, host.length - 1)
-        : host;
+    final bare = host.startsWith('[') && host.endsWith(']') ? host.substring(1, host.length - 1) : host;
     return _EngineConnection(
       InternetAddress.tryParse(bare) ?? InternetAddress.anyIPv4,
       port ?? 0,
@@ -276,11 +273,10 @@ final class _EngineConnection implements HttpConnectionInfo {
 /// final socket = engineRequestOf(context.request)?.acceptWebSocket();
 /// ```
 @internal
-engine.EngineRequest? engineRequestOf(Request request) =>
-    switch (request._source) {
-      _EngineSource(:final exchange) => exchange,
-      _ => null,
-    };
+engine.EngineRequest? engineRequestOf(Request request) => switch (request._source) {
+  _EngineSource(:final exchange) => exchange,
+  _ => null,
+};
 
 /// Writes [response] as the answer to [exchange], and completes once its
 /// body is written or the client is gone.
