@@ -31,8 +31,8 @@
 ///
 /// A service is an interface the routes read and a class marked
 /// `@Service()` that extends `ServiceImpl`. `scribe generate` reads those
-/// classes and writes `lib/gen/services.dart`, with `Services`, one typed
-/// getter per service, and `ScribeServices`, which starts and stops them.
+/// classes and writes `lib/gen/services.dart`, with `Services`, which starts
+/// and stops them and gives one typed getter per service.
 ///
 /// ```dart
 /// // lib/src/billing/invoice_service.dart
@@ -49,12 +49,12 @@
 /// }
 ///
 /// // main.dart
-/// await ScribeServices.initialize();
+/// await Services.initialize();
 /// Services.billing.invoice.issue(order);
 /// ```
 ///
 /// The observables (`Observable`, `ObservableBoolean`...) come with it, for
-/// the state a service shares, such as `ScribeServices.isInitialized`.
+/// the state a service shares, such as `Services.isInitialized`.
 library;
 
 export 'package:fiber_observable/fiber_observable.dart';

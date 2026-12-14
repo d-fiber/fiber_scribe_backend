@@ -32,7 +32,7 @@ import 'package:meta/meta_meta.dart';
 import 'service_impl.dart';
 
 /// Marks a class as a service of the project, created by
-/// `ScribeServices.initialize()` and read through a getter of the generated
+/// `Services.initialize()` and read through a getter of the generated
 /// `Services`.
 ///
 /// Use it on every class that holds state or work several routes share: a

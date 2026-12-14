@@ -43,7 +43,7 @@ import '../src/report/report_service.dart';
 /// Every service of this package, read through one getter each.
 ///
 /// A service is reached by the folder of its file: a service of `lib/src/billing/invoice_service.dart`
-/// is read with `Services.billing.invoice`. The getters are ready once `ScribeServices.initialize()`
+/// is read with `Services.billing.invoice`. The getters are ready once `Services.initialize()`
 /// completed. `scribe generate` writes this class from the classes marked `@Service()`.
 abstract final class Services {
   static final ServiceScope _scope = ServiceScope();
@@ -56,25 +56,25 @@ abstract final class Services {
   static final ServiceSlot<HttpClient> _httpHttpClient = _scope.slot();
   static final ServiceSlot<ReportService> _reportReport = _scope.slot();
 
-  /// Creates every service, so that each getter is ready to read.
+  /// Creates every service, so that each getter is ready to read, and completes once each `init()` completed.
   ///
-  /// `ScribeServices.initialize()` calls it. A test that only needs the services calls it alone, and
-  /// [Services.dispose] once it ends:
+  /// The server awaits it before it serves, and [close] once it stopped serving:
   ///
   /// ```dart
   /// await Services.initialize();
-  /// addTearDown(Services.dispose);
+  /// // serve
+  /// await Services.close();
   /// ```
   ///
   /// A service is created after the services it needs, and its `init()` completes before anything reads it; the
   /// services that do not need one another start together. A lazy service is created the first time its getter is
   /// read.
   ///
-  /// When a service throws, from its constructor or its `init()`, the services already started are released and the
-  /// error is thrown, so that a later call starts again. Calling it again while it runs completes with the first
-  /// call. Throws a `ServiceAlreadyRegisteredError` when a service is already there, created by an earlier call or
-  /// put by [register].
-  static Future<void> initialize() => _scope.initialize(_create);
+  /// Calling it again gives the future of the first call. When a service throws, from its constructor or its
+  /// `init()`, the services already started are released and the error is thrown, so that a later call starts again.
+  /// Throws a `ServiceAlreadyRegisteredError` when a fake of [register] is already in place of a service.
+  static Future<void> initialize() =>
+      ServicesStartup.initialize(createServices: () => _scope.initialize(_create), disposeServices: _scope.dispose);
 
   static Future<void> _create() async {
     _greeting.setLazy(() {
@@ -100,20 +100,21 @@ abstract final class Services {
   /// Releases every service, the last created first, so that a service can still use the services it needs in its
   /// `dispose()`. The fakes of [register] are released too, and the getters throw until [initialize] runs again.
   ///
-  /// When a service throws while it releases, the others are still released and the first error is thrown at the
-  /// end.
-  static Future<void> dispose() => _scope.dispose();
+  /// It waits for an [initialize] still running, and calling it again while it runs gives the future of the first
+  /// call. When a service throws while it releases, the others are still released and the first error is thrown at
+  /// the end.
+  static Future<void> close() => ServicesStartup.close(_scope.dispose);
 
-  /// Whether the services are created and ready to read, now and as it changes: `false` before [initialize]
-  /// completes, after a failed one, after [dispose], and when only fakes of [register] are there.
-  static Observable<bool> get isInitialized => _scope.isInitialized;
+  /// Whether the services are started and ready to read, now and as it changes: `false` before [initialize]
+  /// completes, after a failed one, after [close], and when only fakes of [register] are there.
+  static Observable<bool> get isInitialized => ServicesStartup.isInitialized;
 
   /// Puts [service] in place of the service read as [T], so that a test reads a fake through the same
-  /// getter as the server; [dispose], when given, runs on [Services.dispose].
+  /// getter as the server; [dispose], when given, runs on [Services.close].
   ///
   /// ```dart
   /// Services.register<InvoiceService>(service: FakeInvoiceService());
-  /// addTearDown(Services.dispose);
+  /// addTearDown(Services.close);
   /// ```
   ///
   /// Throws a [ServiceNotRegistrableError] when no service is read as [T], and a
@@ -211,29 +212,4 @@ final class ReportServices {
   ///
   /// Throws a `ServicesNotInitializedError` when read before `Services.initialize()`.
   ReportService get report => Services._reportReport.service;
-}
-
-/// Starts and stops the services of this package, around the server that reads them.
-///
-/// The server awaits [initialize] before it serves, and [close] once it stopped serving:
-///
-/// ```dart
-/// await ScribeServices.initialize();
-/// // serve
-/// await ScribeServices.close();
-/// ```
-abstract final class ScribeServices {
-  /// Creates every service, each after the services it needs, and completes once each `init()` completed.
-  ///
-  /// Calling it again gives the future of the first call. When it throws, what it started is released and a later
-  /// call tries again.
-  static Future<void> initialize() =>
-      ServicesStartup.initialize(createServices: Services.initialize, disposeServices: Services.dispose);
-
-  /// Whether the services are started, now and as it changes: `false` before [initialize] completes, after a failed
-  /// one and after [close].
-  static Observable<bool> get isInitialized => ServicesStartup.isInitialized;
-
-  /// Releases every service [initialize] created, the last created first. Does nothing before [initialize].
-  static Future<void> close() => ServicesStartup.close(Services.dispose);
 }

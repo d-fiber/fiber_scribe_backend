@@ -30,12 +30,12 @@
 import 'package:test/test.dart';
 
 /// Starts the services of a project for one test with [initialize], the
-/// generated `ScribeServices.initialize`, and stops them with [close],
-/// the generated `ScribeServices.close`, once the test ends.
+/// generated `Services.initialize`, and stops them with [close], the
+/// generated `Services.close`, once the test ends.
 ///
 /// ```dart
 /// test('an invoice carries the total of its order', () async {
-///   await startServicesForTest(initialize: ScribeServices.initialize, close: ScribeServices.close);
+///   await startServicesForTest(initialize: Services.initialize, close: Services.close);
 ///
 ///   final invoice = await Services.billing.invoice.issue(order);
 ///
@@ -45,7 +45,7 @@ import 'package:test/test.dart';
 ///
 /// A test that replaces a service with a fake does not start the services
 /// over it: it registers its fakes with `Services.register<T>()` and calls
-/// `Services.dispose` once it ends.
+/// `Services.close` once it ends.
 Future<void> startServicesForTest({
   required Future<void> Function() initialize,
   required Future<void> Function() close,

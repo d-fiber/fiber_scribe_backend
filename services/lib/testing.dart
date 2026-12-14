@@ -43,7 +43,7 @@
 /// void main() {
 ///   test('the routes read the fake payments', () async {
 ///     Services.register<PaymentService>(service: FakePaymentService());
-///     addTearDown(Services.dispose);
+///     addTearDown(Services.close);
 ///
 ///     expect(Services.billing.payment, isA<FakePaymentService>());
 ///   });

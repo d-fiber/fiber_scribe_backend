@@ -31,8 +31,8 @@ import 'package:fiber_observable/fiber_observable.dart';
 
 import '../scope/lifecycle_callbacks.dart';
 
-/// What the generated `ScribeServices` runs: the start of the services and
-/// their release.
+/// What the generated `Services.initialize()` and `Services.close()` run:
+/// the start of the services and their release.
 ///
 /// The start is one place so that what a project needs before its first
 /// service, and releases after its last one, starts here, around the
@@ -52,7 +52,8 @@ abstract final class ServicesStartup {
   /// as it changes; a failed [initialize] leaves it `false`.
   static final Observable<bool> isInitialized = _isInitialized.toObservable();
 
-  /// Runs [createServices], the generated `Services.initialize()`.
+  /// Runs [createServices], which creates the services of the generated
+  /// `Services`.
   ///
   /// Calling it again while it runs or once it ran gives the future of the
   /// first call. Called while a [close] runs, it starts once that [close]
@@ -78,16 +79,16 @@ abstract final class ServicesStartup {
     return _initializing = started;
   }
 
-  /// Releases the services with [disposeServices], the generated
-  /// `Services.dispose()`.
+  /// Releases the services with [disposeServices], which also releases the
+  /// fakes a test registered.
   ///
-  /// Does nothing before [initialize]. Calling it again while it runs gives
-  /// the future of the first call. It waits for an [initialize] still
-  /// running, and does nothing more when that one failed, since it released
-  /// what it started itself.
+  /// Before [initialize], it releases only those fakes. Calling it again
+  /// while it runs gives the future of the first call. It waits for an
+  /// [initialize] still running, and does nothing more when that one failed,
+  /// since it released what it started itself.
   static Future<void> close(DisposeServices disposeServices) {
     final initializing = _initializing;
-    if (initializing == null) return _closing ?? Future<void>.value();
+    if (initializing == null) return _closing ?? disposeServices();
     _initializing = null;
     late final Future<void> closing;
     closing = _closeAfter(initializing: initializing, disposeServices: disposeServices).whenComplete(() {

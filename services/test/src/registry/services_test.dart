@@ -45,9 +45,19 @@ final class _FakePayment implements PaymentService {
 
 void main() {
   setUp(Journal.reset);
-  tearDown(Services.dispose);
+  tearDown(Services.close);
 
   group('Services.initialize', () {
+    test('starts the services once however many times it is called', () async {
+      final first = Services.initialize();
+      final second = Services.initialize();
+
+      await first;
+
+      expect(identical(first, second), isTrue);
+      expect(Journal.entries.where((entry) => entry.endsWith('.init')), hasLength(4));
+    });
+
     test('starts the clock first by its order, then each service after the services it needs', () async {
       await Services.initialize();
 
@@ -91,12 +101,12 @@ void main() {
     });
   });
 
-  group('Services.dispose', () {
+  group('Services.close', () {
     test('releases the services the last created first, a lazy one never read left out', () async {
       await Services.initialize();
       Journal.entries.clear();
 
-      await Services.dispose();
+      await Services.close();
 
       expect(Journal.entries, ['greeting.dispose', 'payment.dispose', 'http.dispose', 'clock.dispose']);
       expect(Services.isInitialized.value, isFalse);
@@ -105,9 +115,27 @@ void main() {
     test('leaves every getter throwing until the next start', () async {
       await Services.initialize();
 
-      await Services.dispose();
+      await Services.close();
 
       expect(() => Services.billing.payment, throwsA(isA<ServicesNotInitializedError>()));
+    });
+
+    test('does nothing before a start', () async {
+      await Services.close();
+
+      expect(Journal.entries, isEmpty);
+      expect(Services.isInitialized.value, isFalse);
+    });
+
+    test('lets a later call start again once the services are closed', () async {
+      await Services.initialize();
+      await Services.close();
+      Journal.reset();
+
+      await Services.initialize();
+
+      expect(Services.isInitialized.value, isTrue);
+      expect(Journal.entries.first, 'clock.init');
     });
   });
 
@@ -120,7 +148,7 @@ void main() {
 
       expect(Services.billing.payment, same(fake));
       expect(Services.isInitialized.value, isFalse);
-      return Services.dispose().then((_) => expect(isReleased, isTrue));
+      return Services.close().then((_) => expect(isReleased, isTrue));
     });
 
     test('refuses the class of a service, which no getter returns', () {
@@ -147,51 +175,17 @@ void main() {
     });
   });
 
-  group('ScribeServices', () {
-    test('starts the services once however many times it is called, and stops them on close()', () async {
-      final first = ScribeServices.initialize();
-      final second = ScribeServices.initialize();
-
-      await first;
-      final isStarted = ScribeServices.isInitialized.value;
-      await ScribeServices.close();
-
-      expect(identical(first, second), isTrue);
-      expect(isStarted, isTrue);
-      expect(ScribeServices.isInitialized.value, isFalse);
-      expect(Journal.entries.where((entry) => entry.endsWith('.init')), hasLength(4));
-      expect(Journal.entries.last, 'clock.dispose');
-    });
-
-    test('lets a later call start again after a start that failed', () async {
-      Journal.failing = 'clock';
-
-      await expectLater(ScribeServices.initialize(), throwsA(isA<StateError>()));
-      Journal.reset();
-      await ScribeServices.initialize();
-
-      expect(ScribeServices.isInitialized.value, isTrue);
-      await ScribeServices.close();
-    });
-
-    test('does nothing on close() before a start', () async {
-      await ScribeServices.close();
-
-      expect(Journal.entries, isEmpty);
-    });
-  });
-
   group('startServicesForTest', () {
     group('within a test', () {
       test('starts the services', () async {
-        await startServicesForTest(initialize: ScribeServices.initialize, close: ScribeServices.close);
+        await startServicesForTest(initialize: Services.initialize, close: Services.close);
 
-        expect(ScribeServices.isInitialized.value, isTrue);
+        expect(Services.isInitialized.value, isTrue);
       });
     });
 
     test('stops them once that test ended', () {
-      expect(ScribeServices.isInitialized.value, isFalse);
+      expect(Services.isInitialized.value, isFalse);
       expect(Journal.entries, isEmpty);
     });
   });

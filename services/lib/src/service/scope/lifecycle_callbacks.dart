@@ -40,6 +40,6 @@ typedef ServiceInit = Future<void> Function();
 /// for `Services.initialize()`.
 typedef CreateServices = Future<void> Function();
 
-/// Releases every service that was created, the generated
-/// `Services.dispose()`.
+/// Releases every service that was created and every fake that was
+/// registered, the body `scribe generate` writes for `Services.close()`.
 typedef DisposeServices = Future<void> Function();

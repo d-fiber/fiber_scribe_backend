@@ -50,17 +50,15 @@ sealed class ServiceSetupError extends StateError {
   String toString() => '$name: $message';
 }
 
-/// A service was read before `ScribeServices.initialize()` created it, or
-/// after `ScribeServices.close()` released it.
+/// A service was read before `Services.initialize()` created it, or after
+/// `Services.close()` released it.
 final class ServicesNotInitializedError extends ServiceSetupError {
   /// The error of the service read as [type] while it is not there.
   ServicesNotInitializedError(Type type)
     : super(
         name: 'ServicesNotInitializedError',
         type: type,
-        message:
-            'No $type yet: await ScribeServices.initialize() before the server '
-            'starts, or Services.initialize() in a test, before reading a service.',
+        message: 'No $type yet: await Services.initialize() before reading a service.',
       );
 }
 
@@ -84,7 +82,7 @@ final class ServiceAlreadyRegisteredError extends ServiceSetupError {
     : super(
         name: 'ServiceAlreadyRegisteredError',
         type: type,
-        message: 'A $type is already there: call Services.dispose() before setting another one.',
+        message: 'A $type is already there: call Services.close() before setting another one.',
       );
 }
 
