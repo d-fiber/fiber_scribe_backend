@@ -36,12 +36,9 @@ import 'package:meta/meta.dart';
 
 import '../../../process/logging/logger.dart';
 import '../../../types/errors/programming_error.dart';
-import '../../../types/scope/caller.dart';
-import '../../../types/scope/request_scope.dart';
 import '../../../types/scope/system.dart';
 import '../connection/database_pools.dart';
 import '../connection/database_session.dart';
-import '../connection/database_url.dart';
 import '../connection/transaction.dart';
 import '../errors/schema_mismatch_error.dart';
 import '../errors/sql_state.dart';
@@ -59,6 +56,9 @@ import '../reaction/reactions.dart';
 import '../retention/expiry_purge.dart';
 import '../sql/raw/row.dart';
 import '../sql/sql_identifier.dart';
+import 'database_addresses.dart';
+import 'database_statements.dart';
+import 'open_pools.dart';
 
 /// The logger of the package, whose lines carry the scope `database`.
 const Logger _log = Logger('database');
@@ -94,60 +94,16 @@ const Logger _log = Logger('database');
 /// Postgres.start();
 /// ```
 abstract final class Postgres {
-  /// The pools of the open database, null before [open] and after [close].
-  static DatabasePools? _pools;
-
-  /// The time from which a statement writes a `slow query` warning when no
-  /// database is open to say otherwise.
-  static const Duration _defaultSlowQuery = Duration(milliseconds: 500);
-
-  /// The session queries run on: the transaction of the current zone,
-  /// whose statements run in its order and without settings, or the pool
-  /// outside any.
-  ///
-  /// Throws a [BindingError] before [open].
+  /// The session queries run on, the transaction of the current zone or the
+  /// pool, as [DatabaseStatements.session] says.
   @internal
-  static DatabaseSession get session => ZoneTransaction.current?.session ?? _requirePools().main;
+  static DatabaseSession get session => DatabaseStatements.session;
 
   /// Runs [statement], the SQL [sql] on [table] or raw when null, and
-  /// accounts for its time.
-  ///
-  /// The request it serves counts it in its tallies, `db_queries` and
-  /// `db_ms`, which its access line carries; a statement slower than
-  /// `slow_query_ms` writes a `slow query` warning, with the SQL, whose
-  /// values are parameters and never in the text.
+  /// accounts for its time, as [DatabaseStatements.measured] says.
   @internal
-  static Future<R> measured<R>(
-    String? table,
-    String sql,
-    Future<R> Function() statement,
-  ) async {
-    final watch = Stopwatch()..start();
-    try {
-      return await statement();
-    } finally {
-      final elapsed = watch.elapsed;
-      final scope = RequestScope.current;
-      scope?.tally('db_queries', 1);
-      scope?.tally('db_ms', elapsed.inMicroseconds / 1000);
-      if (elapsed >= (_pools?.slowQuery ?? _defaultSlowQuery)) {
-        _log.warning(
-          'slow query',
-          fields: {
-            'table': ?table,
-            'verb': _verb(sql),
-            'duration_ms': elapsed.inMicroseconds / 1000,
-            'sql': sql.length <= 512 ? sql : '${sql.substring(0, 512)}...',
-          },
-        );
-      }
-    }
-  }
-
-  /// The first word of [sql] in capitals, such as `SELECT`, or null when
-  /// [sql] holds no word; it names a statement in the journal without its
-  /// text.
-  static String? _verb(String sql) => RegExp(r'^\s*(\w+)').firstMatch(sql)?.group(1)?.toUpperCase();
+  static Future<R> measured<R>(String? table, String sql, Future<R> Function() statement) =>
+      DatabaseStatements.measured(table, sql, statement);
 
   /// Removes the rows past their `expires`, and the changes of the history
   /// past the `keep` of their `audited`, of every table registered with the
@@ -232,44 +188,14 @@ abstract final class Postgres {
   }
 
   /// Writes to the journal that [system] stepped past the owner filter, on
-  /// [table] or through raw SQL when null, with the verb of [sql].
-  ///
-  /// The line names the origin of the proof, the request it served and the
-  /// account behind it when there is one, so that what read or wrote past
-  /// the filter can be told afterwards.
+  /// [table] or through raw SQL when null, as
+  /// [DatabaseStatements.recordBypass] says.
   @internal
-  static void recordBypass(System system, String? table, String sql) {
-    final scope = RequestScope.current;
-    _log.info(
-      'owner filter bypassed',
-      fields: {
-        'origin': system.origin,
-        'table': ?table,
-        'verb': _verb(sql),
-        'request_id': ?scope?.requestId,
-        if (scope?.caller case AuthenticatedCaller(:final id)) 'account': id,
-      },
-    );
-  }
+  static void recordBypass(System system, String? table, String sql) =>
+      DatabaseStatements.recordBypass(system, table, sql);
 
-  /// Runs [sql] with [parameters] under the row-level security [scope].
-  ///
-  /// The scope is set for the transaction only, `set_config(..., true)`, so
-  /// that it never outlives the statement on a connection the pool hands to
-  /// the next request. Outside a transaction one is opened for the two, from
-  /// the replica when [fromReplica] and one is open: `BEGIN` and the scope
-  /// leave just before the statement and `COMMIT` just after it, all in one
-  /// round trip ([ZoneTransaction.once]).
-  /// Inside the transaction of the current zone, [sql] runs right after its
-  /// scope is set, never after the scope of a statement started at the same
-  /// time, and the scope is sent only when the statement before ran under
-  /// another one ([ZoneTransaction.statement]).
-  ///
-  /// [trusted] is false for raw SQL, which may change the settings itself,
-  /// so that the next statement sets its scope again, and whose columns
-  /// may be of any type, so that it is described before it runs
-  /// (`PostgresPoolHandle.execute`). [types] gives the type of a parameter
-  /// by its number, the type Postgres infers past it.
+  /// Runs [sql] with [parameters] under the row-level security [scope], as
+  /// [DatabaseStatements.execute] says.
   @internal
   static Future<PostgresAnswer> execute(
     String sql,
@@ -278,82 +204,24 @@ abstract final class Postgres {
     List<int> types = const [],
     bool fromReplica = false,
     bool trusted = true,
-  }) {
-    final transaction = ZoneTransaction.current;
-    if (transaction != null) {
-      return transaction.statement(
-        scope.settings,
-        (session) => session.execute(
-          sql,
-          parameters: parameters,
-          types: types,
-          describe: !trusted,
-        ),
-        trusted: trusted,
-      );
-    }
-    final read = _requirePools().forRead(fromReplica: fromReplica);
-    return ZoneTransaction.once(
-          read.pool,
-          [...read.settings, ...scope.settings],
-          (session) => session.execute(
-            sql,
-            parameters: parameters,
-            types: types,
-            describe: !trusted,
-          ),
-        ) ??
-        ZoneTransaction.open(
-          read.pool,
-          () => execute(
-            sql,
-            parameters,
-            scope: scope,
-            types: types,
-            trusted: trusted,
-          ),
-          settings: read.settings,
-        );
-  }
+  }) => DatabaseStatements.execute(
+    sql,
+    parameters,
+    scope: scope,
+    types: types,
+    fromReplica: fromReplica,
+    trusted: trusted,
+  );
 
-  /// Runs [sql] with [parameters] on a table that belongs to no one, from
-  /// the replica when [fromReplica] and one is open outside a transaction.
-  ///
-  /// Outside a transaction it is one round trip. Behind a pooler in
-  /// transaction mode, it runs in a transaction of its own that sets the
-  /// settings of the connection first. Inside the transaction of the
-  /// current zone it runs in the order of its statements, under the
-  /// settings already in force, which it does not read. [types] gives the
-  /// type of a parameter by its number, as [execute] says.
+  /// Runs [sql] with [parameters] on a table that belongs to no one, as
+  /// [DatabaseStatements.plain] says.
   @internal
   static Future<PostgresAnswer> plain(
     String sql,
     List<Object?> parameters, {
     List<int> types = const [],
     bool fromReplica = false,
-  }) {
-    final transaction = ZoneTransaction.current;
-    if (transaction != null) {
-      return transaction.statement(
-        null,
-        (session) => session.execute(sql, parameters: parameters, types: types),
-      );
-    }
-    final read = _requirePools().forRead(fromReplica: fromReplica);
-    if (read.settings.isEmpty) {
-      return read.pool.execute(sql, parameters: parameters, types: types);
-    }
-    return ZoneTransaction.once(
-          read.pool,
-          read.settings,
-          (session) => session.execute(sql, parameters: parameters, types: types),
-        ) ??
-        ZoneTransaction.open(
-          read.pool,
-          () => plain(sql, parameters, types: types),
-          settings: read.settings,
-        );
-  }
+  }) => DatabaseStatements.plain(sql, parameters, types: types, fromReplica: fromReplica);
 
   /// Starts delivering the reactions to the changes of the tables, which
   /// [migrate] has installed by then.
@@ -409,61 +277,34 @@ abstract final class Postgres {
   }) async {
     ColumnKeys.use(encryptionKeys);
     SearchKey.use(searchKey);
-    final address = DatabaseUrl.parse(
+    final addresses = DatabaseAddresses.parse(
       url,
       certificateAuthority: certificateAuthority,
+      readUrl: readUrl,
+      directUrl: directUrl,
       sharedBy: sharedBy,
     );
-    DatabaseUrl? direct;
-    if (address.transactionPooler) {
-      if (directUrl == null || directUrl.isEmpty) {
-        throw ConfigurationError.missing('DATABASE_DIRECT_URL');
-      }
-      direct = DatabaseUrl.parse(
-        directUrl,
-        certificateAuthority: certificateAuthority,
-        variable: 'DATABASE_DIRECT_URL',
-        application: 'backend-direct',
-        sharedBy: sharedBy,
-      );
-      if (direct.transactionPooler) {
-        throw ConfigurationError.invalid(
-          'DATABASE_DIRECT_URL',
-          'an address of Postgres itself, not of a pooler',
-        );
-      }
-    }
-    final replicaAddress = readUrl == null || readUrl.isEmpty
-        ? null
-        : DatabaseUrl.parse(
-            readUrl,
-            certificateAuthority: certificateAuthority,
-            variable: 'DATABASE_READ_URL',
-            application: 'backend-replica',
-            sharedBy: sharedBy,
-          );
     final pools = await DatabasePools.open(
-      address,
-      direct: direct,
-      replica: replicaAddress,
+      addresses.main,
+      direct: addresses.direct,
+      replica: addresses.replica,
     );
     await close();
-    _pools = pools;
+    OpenPools.current = pools;
     _log.info(
       'opened',
       fields: {
-        'host': address.hosts,
-        'database': address.database,
-        'pool': address.maxConnections,
+        'host': addresses.main.hosts,
+        'database': addresses.main.database,
+        'pool': addresses.main.maxConnections,
       },
     );
   }
 
-  /// The session a read runs on: the replica when [fromReplica] is true,
-  /// one is open and no transaction runs, [session] otherwise.
+  /// The session a read runs on, as [DatabaseStatements.readSession] says.
   @internal
   static DatabaseSession readSession({required bool fromReplica}) =>
-      fromReplica && ZoneTransaction.current == null ? _requirePools().forRead(fromReplica: true).pool : session;
+      DatabaseStatements.readSession(fromReplica: fromReplica);
 
   /// Creates the tables of scribe, those of the driver itself, `database`
   /// and `trigger`, then those of each capability that registered its own,
@@ -474,7 +315,7 @@ abstract final class Postgres {
   /// Throws a [SchemaMismatchError] when a table differs from its model, so
   /// that the server does not start on a database its models cannot use.
   static Future<void> migrate() async {
-    await Migrator(_requirePools().sessionPool).run(
+    await Migrator(OpenPools.require().sessionPool).run(
       own: ['database', 'trigger', ...Migrations.own],
       migrations: Migrations.registered,
     );
@@ -529,7 +370,7 @@ abstract final class Postgres {
   /// the text of the next migration.
   static Future<List<String>> differences(List<TableSchema> schemas) async => [
     for (final difference in await differencesOf(
-      _requirePools().sessionPool,
+      OpenPools.require().sessionPool,
       schemas,
     ))
       '$difference',
@@ -572,9 +413,9 @@ abstract final class Postgres {
     final current = ZoneTransaction.current;
     if (current != null) return current.nested(body);
     return ZoneTransaction.open(
-      _requirePools().main,
+      OpenPools.require().main,
       body,
-      settings: _requirePools().mainSettings,
+      settings: OpenPools.require().mainSettings,
     );
   }
 
@@ -613,9 +454,9 @@ abstract final class Postgres {
     for (var attempt = 1; ; attempt++) {
       try {
         return await ZoneTransaction.open(
-          _requirePools().main,
+          OpenPools.require().main,
           body,
-          settings: _requirePools().mainSettings,
+          settings: OpenPools.require().mainSettings,
           serializable: true,
         );
       } on PostgresServerError catch (error) {
@@ -705,48 +546,18 @@ abstract final class Postgres {
         trusted: false,
       ),
     );
-    if (_verb(sql) != 'SELECT') Reactions.written(null);
-    return _rows(result);
+    if (DatabaseStatements.verbOf(sql) != 'SELECT') Reactions.written(null);
+    return DatabaseStatements.rowsOf(result);
   }
 
   /// Runs [sql], with `$1`-style [parameters], on the tables of the server
   /// that have no row-level security, without journaling a bypass, and
-  /// answers its rows.
-  ///
-  /// The engine runs its own statements on the tables of the server, such
-  /// as the outbox of the reactions, every half second on every instance:
-  /// journaling each as [unscopedSql] does would bury the bypasses of the
-  /// project, which are the lines the journal is there to show. Only a
-  /// statement on a table of the server that serves no caller and has no
-  /// row-level security goes here, since it runs through [plain], without
-  /// a scope: outside a transaction in one round trip, inside one without
-  /// sending settings. A statement on a table of the project goes through
-  /// [unscopedSql], with the proof of who asked. Values always go in
-  /// [parameters], never in [sql].
-  ///
-  /// ```dart
-  /// await Postgres.internalSql(
-  ///   r'DELETE FROM __trigger_outbox__ WHERE id = ANY($1::bigint[])',
-  ///   [ids],
-  /// );
-  /// ```
+  /// answers its rows, as [DatabaseStatements.internalSql] says.
   @internal
   static Future<List<Row>> internalSql(
     String sql, [
     List<Object?> parameters = const [],
-  ]) async {
-    final result = await measured(
-      null,
-      sql,
-      () => plain(sql, parameters),
-    );
-    return _rows(result);
-  }
-
-  /// The rows of [answer], keyed by column name.
-  static List<Row> _rows(PostgresAnswer answer) => [
-    for (final row in answer) Row(row.toColumnMap()),
-  ];
+  ]) => DatabaseStatements.internalSql(sql, parameters);
 
   /// Closes the pool, the replica and the direct pool, letting queries in
   /// flight finish.
@@ -756,18 +567,8 @@ abstract final class Postgres {
   /// is open.
   static Future<void> close() async {
     await Reactions.stop();
-    final pools = _pools;
-    _pools = null;
+    final pools = OpenPools.current;
+    OpenPools.current = null;
     await pools?.close();
   }
-
-  /// The pools of the open database.
-  ///
-  /// Throws a [BindingError] before [open], naming `Postgres.open`.
-  static DatabasePools _requirePools() =>
-      _pools ??
-      (throw BindingError.byServer(
-        'the database',
-        testing: 'call DatabaseCapability.open',
-      ));
 }

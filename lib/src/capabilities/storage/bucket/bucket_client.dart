@@ -27,35 +27,29 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:engine/kit.dart' as kit;
 
 import '../../../clients/cloud/signing/payload_hash.dart';
 import '../../../clients/postgres/table/write/write_result.dart';
-import '../../../process/logging/logger.dart';
 import '../../../types/errors/programming_error.dart';
 import '../../../types/pagination/page.dart';
 import '../../../types/pagination/page_request.dart';
-import '../../../types/values/clock.dart';
 import '../../../types/values/size.dart';
 import '../../shared/declaration_seal.dart';
 import 'bucket_capability.dart';
-import 'content/blur_hash.dart';
 import 'content/file_metadata.dart';
 import 'content/file_type.dart';
 import 'declaration/key_template.dart';
-import 'index/gen/database.dart';
 import 'index/object_index.dart';
 import 'index/stored_object.dart';
 import 'object_store.dart';
+import 'object_writes.dart';
+import 'streamed_upload.dart';
+import 'upload_refusals.dart';
 import 'upload_result.dart';
 import 'visibility.dart';
-
-/// The journal of `storage`, which names an upload in parts that could not
-/// be abandoned.
-const Logger _log = Logger('bucket');
 
 /// One kind of file the project stores: where each one goes, what it may
 /// be, how large, and who reads it.
@@ -184,15 +178,23 @@ final class BucketClient {
     final path = _keyOf(arguments);
     if (bytes.length > maxSize.bytes) return TooLarge(maxSize);
     final type = FileType.forName(filename, types);
-    if (type == null) return _notAccepted;
-    if (_refusalOf(type, blurHash) case final refusal?) return refusal;
-    if (!type.matches(bytes)) return _notOfType(type);
+    if (type == null) return UploadRefusals.notAccepted;
+    if (UploadRefusals.ofPreview(type, blurHash) case final refusal?) return refusal;
+    if (!type.matches(bytes)) return UploadRefusals.notOfType(type);
     final kept = _keepsMetadata ? bytes : await withoutMetadata(type, bytes);
-    if (kept == null) return _metadataUnreadable;
+    if (kept == null) return UploadRefusals.metadataUnreadable;
     final previous = await findObject(path);
     final checksum = await sha256Hex(kept);
-    await _write(path, kept, checksum, type);
-    return _index(path, previous, type, kept.length, checksum, blurHash);
+    await writeObject(path, kept, checksum: checksum, type: type, visibility: visibility);
+    return indexObjectWritten(
+      path,
+      previous: previous,
+      type: type,
+      size: kept.length,
+      checksum: checksum,
+      blurHash: blurHash,
+      visibility: visibility,
+    );
   }
 
   /// Writes the file that [body] streams, named [filename] by the sender,
@@ -247,26 +249,27 @@ final class BucketClient {
     final path = _keyOf(arguments);
     if (length != null && length > maxSize.bytes) return TooLarge(maxSize);
     final type = FileType.forName(filename, types);
-    if (type == null) return _notAccepted;
-    if (_refusalOf(type, blurHash) case final refusal?) return refusal;
+    if (type == null) return UploadRefusals.notAccepted;
+    if (UploadRefusals.ofPreview(type, blurHash) case final refusal?) return refusal;
     final store = BucketCapability.store;
     final readsWhole = type == FileType.text || type == FileType.csv;
     if (store is! CheckedObjectStore || readsWhole) {
       final bytes = await _readWhole(body);
       return switch (bytes) {
         null => TooLarge(maxSize),
-        _ when length != null && bytes.length != length => _notAsAnnounced,
+        _ when length != null && bytes.length != length => UploadRefusals.notAsAnnounced,
         _ => upload(bytes, arguments, filename: filename, blurHash: blurHash),
       };
     }
     final cleaner = _keepsMetadata || !carriesMetadata(type) ? null : kit.MetadataStream(limit: maxSize.bytes);
-    return _StreamedUpload(
-      this,
+    return StreamedUpload(
       store,
       path,
-      type,
-      length,
-      cleaner,
+      type: type,
+      visibility: visibility,
+      maxSize: maxSize,
+      length: length,
+      cleaner: cleaner,
     ).run(body, blurHash);
   }
 
@@ -399,45 +402,6 @@ final class BucketClient {
     return template.prefix(arguments);
   }
 
-  /// Writes [bytes] of [type] at [path] in the bucket of this declaration,
-  /// handing [checksum], their SHA-256, to a store that signs it rather
-  /// than hash them again.
-  Future<void> _write(
-    ObjectKey path,
-    Uint8List bytes,
-    String checksum,
-    FileType type,
-  ) => switch (BucketCapability.store) {
-    final CheckedObjectStore store => store.putHashed(
-      path,
-      bytes,
-      sha256: checksum,
-      visibility: visibility,
-      contentType: type.contentType,
-      inline: type.isShownInline,
-    ),
-    final store => store.put(
-      path,
-      bytes,
-      visibility: visibility,
-      contentType: type.contentType,
-      inline: type.isShownInline,
-    ),
-  };
-
-  /// Refuses a [blurHash] on a [type] that is not an image, or one that is
-  /// not a blurhash; null when there is none or it is valid.
-  static UploadRejected? _refusalOf(FileType type, String? blurHash) {
-    if (blurHash == null) return null;
-    if (type.family != FileFamily.image) {
-      return const UploadRejected('Only an image carries a preview.');
-    }
-    if (!isValidBlurHash(blurHash)) {
-      return const UploadRejected('The preview is not a blurhash.');
-    }
-    return null;
-  }
-
   /// The bytes [body] streams, or null once they pass [maxSize], when the
   /// stream is left unread.
   Future<Uint8List?> _readWhole(Stream<List<int>> body) async {
@@ -448,61 +412,6 @@ final class BucketClient {
     }
     return buffer.takeBytes();
   }
-
-  /// Writes the index row of the object at [path], of [type], [size] bytes
-  /// and [checksum], then removes the object [previous] left in the other
-  /// bucket, and answers the object stored.
-  ///
-  /// Throws a [StateError] when the index refuses the row: the bytes stay.
-  Future<UploadResult> _index(
-    ObjectKey path,
-    IndexedObject? previous,
-    FileType type,
-    int size,
-    String checksum,
-    String? blurHash,
-  ) async {
-    final draft = IndexedObjectDraft(
-      key: path,
-      visibility: visibility,
-      contentType: type.contentType,
-      byteSize: size,
-      checksum: checksum,
-      blurHash: blurHash,
-      updatedAt: Clock.now(),
-    );
-    final object = switch (await indexObject(draft)) {
-      Written(:final value) => value,
-      Rejected(:final refusal) => throw StateError(
-        'The index refused $path: ${refusal.message}',
-      ),
-    };
-    if (previous != null && previous.visibility != visibility) {
-      await BucketCapability.store.remove([path], previous.visibility);
-    }
-    return Stored(BucketCapability.addressed(object));
-  }
-
-  /// The refusal of a file whose extension no accepted type claims.
-  static const UploadRejected _notAccepted = UploadRejected(
-    'This type of file is not accepted here.',
-  );
-
-  /// The refusal of a stream that ends shorter or longer than announced.
-  static const UploadRejected _notAsAnnounced = UploadRejected(
-    'The content is not as long as announced.',
-  );
-
-  /// The refusal of a file whose metadata cannot be found for sure, such as
-  /// an HEIC whose items do not read, or a video whose GPS track lies before
-  /// the `moov` that places it, already sent on when it streams; the file is
-  /// refused rather than kept with what it may hold.
-  static const UploadRejected _metadataUnreadable = UploadRejected(
-    'The metadata of this file cannot be removed, so it is not kept.',
-  );
-
-  /// The refusal of a file whose bytes are not of the [type] its name says.
-  static UploadRejected _notOfType(FileType type) => UploadRejected('The content is not a ${type.name} file.');
 
   /// The error of a declaration read without its template.
   StateError get _noTemplate => StateError(
@@ -610,208 +519,5 @@ final class BucketClientBuilder extends BucketClient {
     BucketCapability.claim(parsed.segments.first, template);
     _template = parsed;
     _visibility = visibility;
-  }
-}
-
-/// One run of [BucketClient.uploadStream] on a store that writes in parts:
-/// the bytes cut into parts as they arrive, the last full part held back
-/// until more arrive, and the hash of the whole computed on the way.
-///
-/// Holding a part back is what lets the last part be the one that
-/// completes the upload, and a file no larger than one part be written in
-/// one call, without knowing the size in advance. The upload in parts opens
-/// once a second part fills, or once the stream ends after a full first
-/// part.
-final class _StreamedUpload {
-  /// A run that writes at [_path] of [_client], through [_store], a file of
-  /// [_type] announced as [_length] bytes, or of a size not announced when
-  /// it is null, its metadata removed by [_cleaner] unless it is null.
-  _StreamedUpload(
-    this._client,
-    this._store,
-    this._path,
-    this._type,
-    this._length,
-    this._cleaner,
-  );
-
-  /// The declaration the file is uploaded through.
-  final BucketClient _client;
-
-  /// The store that writes the parts.
-  final CheckedObjectStore _store;
-
-  /// The key of the object.
-  final ObjectKey _path;
-
-  /// The type the name of the file gave.
-  final FileType _type;
-
-  /// The size the sender announced, or null.
-  final int? _length;
-
-  /// The removal of the metadata of the file as it streams, or null when
-  /// the declaration keeps them or the type holds none.
-  final kit.MetadataStream? _cleaner;
-
-  /// The bytes of the part being filled.
-  final BytesBuilder _pending = BytesBuilder();
-
-  /// The last full part, sent once more bytes arrive, or null before the
-  /// first part is full.
-  Uint8List? _held;
-
-  /// The upload in parts, once a second part started.
-  PartUpload? _upload;
-
-  /// How many bytes arrived so far.
-  int _received = 0;
-
-  /// How many bytes of the cleaned file were written so far, its size once
-  /// the stream ends.
-  int _stored = 0;
-
-  /// Reads [body] to its end, writes it with [blurHash] as its preview,
-  /// and answers what the upload ended as.
-  ///
-  /// Every early return and every error abandons the upload in parts, so
-  /// that only a completed one leaves an object.
-  Future<UploadResult> run(Stream<List<int>> body, String? blurHash) async {
-    final whole = kit.Sha256Stream();
-    final limit = _client.maxSize;
-    var written = false;
-    try {
-      await for (final chunk in body) {
-        _received += chunk.length;
-        if (_received > limit.bytes) return TooLarge(limit);
-        if (_length case final length? when _received > length) {
-          return BucketClient._notAsAnnounced;
-        }
-        final part = _cleaner?.feed(chunk);
-        if (_refusalOf(part) case final refusal?) return refusal;
-        if (!await _keep(_bytesOf(part, chunk), whole)) {
-          return BucketClient._notOfType(_type);
-        }
-      }
-      if (_length case final length? when _received != length) {
-        return BucketClient._notAsAnnounced;
-      }
-      if (_cleaner case final cleaner?) {
-        final part = cleaner.finish();
-        if (_refusalOf(part) case final refusal?) return refusal;
-        if (!await _keep(_bytesOf(part, const []), whole)) {
-          return BucketClient._notOfType(_type);
-        }
-      }
-      final checksum = whole.finish();
-      final last = _pending.takeBytes();
-      final previous = await findObject(_path);
-      switch (_held) {
-        case null when !_type.matches(last):
-          return BucketClient._notOfType(_type);
-        case null:
-          await _client._write(_path, last, checksum, _type);
-        case final held:
-          final upload = _upload ??= await _open();
-          if (last.isEmpty) {
-            await upload.complete(held, sha256: await sha256Hex(held));
-          } else {
-            await upload.send(held, sha256: await sha256Hex(held));
-            await upload.complete(last, sha256: await sha256Hex(last));
-          }
-      }
-      written = true;
-      return await _client._index(
-        _path,
-        previous,
-        _type,
-        _stored,
-        checksum,
-        blurHash,
-      );
-    } finally {
-      whole.close();
-      _cleaner?.close();
-      if (!written) await _abandon();
-    }
-  }
-
-  /// The refusal of the upload when the cleaner refused the file with
-  /// [part]: [TooLarge] for a block larger than [BucketClient.maxSize], and
-  /// the refusal of a file whose metadata cannot be removed otherwise; null
-  /// when it was not refused.
-  UploadResult? _refusalOf(kit.MetadataPart? part) => switch (part) {
-    kit.RefusedPart(refusal: kit.MetadataRefusal.tooLarge) => TooLarge(
-      _client.maxSize,
-    ),
-    kit.RefusedPart() => BucketClient._metadataUnreadable,
-    _ => null,
-  };
-
-  /// The bytes of the cleaned file [part] gave, or [chunk] itself when the
-  /// file is not cleaned.
-  List<int> _bytesOf(kit.MetadataPart? part, List<int> chunk) => switch (part) {
-    kit.CleanedPart(:final bytes) => bytes,
-    _ => chunk,
-  };
-
-  /// Adds [bytes], the next bytes of the cleaned file, to the hash [whole]
-  /// and to the parts; false when the first part is not of the type.
-  Future<bool> _keep(List<int> bytes, kit.Sha256Stream whole) {
-    _stored += bytes.length;
-    whole.add(bytes);
-    return _take(bytes);
-  }
-
-  /// Adds [chunk] to the parts, sending the part held back each time a
-  /// new one fills, and answers false when the first part does not carry
-  /// the signature of [_type].
-  Future<bool> _take(List<int> chunk) async {
-    var offset = 0;
-    while (offset < chunk.length) {
-      final take = min(
-        uploadPartBytes - _pending.length,
-        chunk.length - offset,
-      );
-      _pending.add(
-        take == chunk.length ? chunk : chunk.sublist(offset, offset + take),
-      );
-      offset += take;
-      if (_pending.length < uploadPartBytes) continue;
-      final part = _pending.takeBytes();
-      switch (_held) {
-        case null when !_type.matches(part):
-          return false;
-        case null:
-          break;
-        case final held:
-          final upload = _upload ??= await _open();
-          await upload.send(held, sha256: await sha256Hex(held));
-      }
-      _held = part;
-    }
-    return true;
-  }
-
-  /// Opens the upload in parts in the bucket of the declaration.
-  Future<PartUpload> _open() => _store.openUpload(
-    _path,
-    visibility: _client.visibility,
-    contentType: _type.contentType,
-    inline: _type.isShownInline,
-  );
-
-  /// Abandons the upload in parts, when one was opened; a failure to
-  /// abandon is logged rather than thrown over the reason the upload
-  /// stopped, and the provider drops the parts once they expire.
-  Future<void> _abandon() async {
-    try {
-      await _upload?.abort();
-    } on Object catch (error) {
-      _log.warning(
-        'upload not abandoned',
-        fields: {'key': _path, 'error': '${error.runtimeType}'},
-      );
-    }
   }
 }
