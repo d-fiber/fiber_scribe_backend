@@ -27,8 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
 import 'dart:io';
+
+import 'package:engine/kit.dart' show logLine;
 
 import '../../types/errors/programming_error.dart';
 import '../../types/scope/request_scope.dart';
@@ -64,48 +65,20 @@ enum LogLevel {
   static LogLevel? named(String name) => values.asNameMap()[name.toLowerCase()];
 }
 
-/// How a log line is written.
-///
-/// Each format renders the entry the logger built, so the logger never
-/// asks which format it writes.
-///
-/// ```dart
-/// LogFormat.text.render({'severity': 'INFO', 'scope': 'auth', 'message': 'hi'});
-/// // INFO [auth] hi
-/// ```
+/// How a log line is written: one JSON object per line for Cloud Logging,
+/// or a line for a terminal. `engine_kit` writes both
+/// (`engine_kit::process::logging::line`), so the fields, their order,
+/// the masking of secrets and the form of an instant or a duration are the
+/// same whatever writes the line.
 enum LogFormat {
-  /// One JSON object per line, read as a structured entry by the platforms.
-  json(_renderJson),
+  /// One JSON object per line, as Cloud Logging reads it.
+  json,
 
-  /// `[scope] message key=value`, readable in a terminal during development.
-  text(_renderText);
-
-  /// A format that writes an entry with [_render].
-  const LogFormat(this._render);
-
-  /// How this format writes an entry.
-  final String Function(Map<String, Object?> entry) _render;
+  /// `SEVERITY [scope] message key=value`, for a terminal.
+  text;
 
   /// The format named [name], in any case, or `null` when none is.
   static LogFormat? named(String name) => values.asNameMap()[name.toLowerCase()];
-
-  /// [entry] written as one line in this format.
-  String render(Map<String, Object?> entry) => _render(entry);
-}
-
-/// [entry] as one line of JSON, a value JSON cannot hold written as its
-/// text.
-String _renderJson(Map<String, Object?> entry) => jsonEncode(entry, toEncodable: (value) => '$value');
-
-/// [entry] as `SEVERITY [scope] message key=value`, for a terminal.
-String _renderText(Map<String, Object?> entry) {
-  const leading = {'severity', 'time', 'scope', 'message'};
-  final rest = entry.entries
-      .where((field) => !leading.contains(field.key))
-      .map((field) => '${field.key}=${field.value}')
-      .join(' ');
-  final line = '${entry['severity']} [${entry['scope']}] ${entry['message']}';
-  return rest.isEmpty ? line : '$line $rest';
 }
 
 /// Where finished log lines go.
@@ -234,12 +207,12 @@ final class Logger {
   ///
   /// The line's own keys (`severity`, `time`, `scope`, `message`,
   /// `request_id`, `trace_id`, `span_id`, `error`, `stack_trace`) always
-  /// hold what the logger wrote: a field that takes one of these names is written as
-  /// `field_<name>`. Fields are masked by [Redaction.redact], and the text of
-  /// [error] by [Redaction.redactText], since an error often quotes the URL
-  /// or the header it failed on. An error, a trace or a field value whose
-  /// `toString` throws is written as its type, by [Redaction.textOf], so a
-  /// line never throws whatever the caller hands it.
+  /// hold what the logger wrote: a field that takes one of these names is
+  /// written as `field_<name>`. The kit masks the fields and the text of
+  /// [error], since an error often quotes the URL or the header it failed
+  /// on, and writes an instant or a duration in one format. An error, a
+  /// trace or a field value whose `toString` throws is written as its type,
+  /// so a line never throws whatever the caller hands it.
   ///
   /// ```dart
   /// log.log(LogLevel.info, 'retried', fields: {'request_id': 'x'});
@@ -253,50 +226,21 @@ final class Logger {
     StackTrace? stackTrace,
   }) {
     if (!isEnabled(level)) return;
-    final entry = <String, Object?>{
-      'severity': level.severity,
-      'time': Clock.now().toIso8601String(),
-      'scope': scope,
-      'message': message,
-      if (RequestScope.current case final scope?) 'request_id': scope.requestId,
-      if (TraceContext.current case final trace?) ...{
-        'trace_id': trace.traceId,
-        'span_id': trace.spanId,
-      },
-    };
-    for (final MapEntry(:key, :value) in Redaction.redact(fields).entries) {
-      entry[_fieldKey(key, entry)] = value;
-    }
-    if (error != null) {
-      entry['error'] = Redaction.redactText(Redaction.textOf(error));
-    }
-    if (stackTrace != null) entry['stack_trace'] = Redaction.textOf(stackTrace);
-    _sink(_format.render(entry));
-  }
-
-  /// The keys a line writes itself, which no field may take.
-  static const Set<String> _reserved = {
-    'severity',
-    'time',
-    'scope',
-    'message',
-    'request_id',
-    'trace_id',
-    'span_id',
-    'error',
-    'stack_trace',
-  };
-
-  /// The key a field named [key] is written under in [entry].
-  ///
-  /// A field that takes a [_reserved] name, or a name already in [entry], is
-  /// written as `field_<key>`, so that a caller cannot forge the request
-  /// identifier or the level of a line, and keeps its value all the same.
-  static String _fieldKey(String key, Map<String, Object?> entry) {
-    var written = key;
-    while (_reserved.contains(written) || entry.containsKey(written)) {
-      written = 'field_$written';
-    }
-    return written;
+    final trace = TraceContext.current;
+    _sink(
+      logLine(
+        json: _format == LogFormat.json,
+        severity: level.severity,
+        time: Clock.now(),
+        scope: scope,
+        message: message,
+        requestId: RequestScope.current?.requestId,
+        traceId: trace?.traceId,
+        spanId: trace?.spanId,
+        fields: fields,
+        error: error == null ? null : Redaction.textOf(error),
+        stackTrace: stackTrace == null ? null : Redaction.textOf(stackTrace),
+      ),
+    );
   }
 }

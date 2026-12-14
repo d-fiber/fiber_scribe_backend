@@ -126,15 +126,23 @@ final class Failure extends Result<Never> {
   /// Why the request is refused.
   final Refusal refusal;
 
+  /// The answer `engine_kit` writes for [refusal]: the status of its kind,
+  /// its JSON body, and its `Retry-After` in whole seconds rounded up.
   @override
   Response toResponse() {
-    final wait = refusal.retryAfter;
-    return Response.json(
-      statusCode: refusal.kind.statusCode,
+    final answer = refusalAnswer(
+      refusal.kind.name,
+      refusal.message,
+      field: refusal.field,
+      retryAfter: refusal.retryAfter,
+    );
+    return Response.bytes(
+      statusCode: answer.status,
       headers: {
-        if (wait != null) HttpHeaders.retryAfterHeader: '${(wait.inMilliseconds / 1000).ceil()}',
+        HttpHeaders.contentTypeHeader: ContentType.json.value,
+        if (answer.retryAfter case final wait?) HttpHeaders.retryAfterHeader: wait,
       },
-      body: refusal.toJson(),
+      body: utf8.encode(answer.body),
     );
   }
 }

@@ -30,7 +30,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:engine/kit.dart' show TableSchema;
+import 'package:engine/kit.dart' show TableSchema, sqlVerb;
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
 
@@ -520,9 +520,11 @@ abstract final class Postgres {
   /// applied, neither the one of the tables nor the row-level security of
   /// Postgres, so it takes the [system] proof that the code serves no
   /// account, and the query must restrict the rows itself. Values always go
-  /// in [parameters], never in [sql]. A statement that is not a `SELECT`
-  /// wakes the delivery of the reactions once it commits, since it may
-  /// have changed a table they watch.
+  /// in [parameters], never in [sql]. A statement that may write wakes the
+  /// delivery of the reactions once it commits, since it may have changed a
+  /// table they watch: anything but a read that calls no function that
+  /// could write, as `engine_kit` lexes it, so `SELECT f_purge()` wakes
+  /// them too.
   ///
   /// Its columns may be of any type, an enum or a composite a migration
   /// created, so the statement is described before it runs, one round trip
@@ -546,7 +548,7 @@ abstract final class Postgres {
         trusted: false,
       ),
     );
-    if (DatabaseStatements.verbOf(sql) != 'SELECT') Reactions.written(null);
+    if (!sqlVerb(sql).isReadOnly) Reactions.written(null);
     return DatabaseStatements.rowsOf(result);
   }
 

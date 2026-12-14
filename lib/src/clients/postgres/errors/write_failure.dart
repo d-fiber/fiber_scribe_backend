@@ -29,13 +29,13 @@
 
 import 'dart:async';
 
+import 'package:engine/kit.dart' show sqlStateVerdict;
 import 'package:engine/services.dart';
 
 import '../../../process/logging/logger.dart';
 import '../../../types/errors/refusal.dart';
 import '../connection/transaction.dart';
 import '../table/write/write_result.dart';
-import 'sql_state.dart';
 
 /// The logger of the package, whose lines carry the scope `database`.
 const Logger _log = Logger('database');
@@ -106,48 +106,20 @@ abstract final class WriteFailure {
     try {
       return Written(await ZoneTransaction.guarded(write, refuses: _refuses));
     } on PostgresServerError catch (error) {
-      final state = SqlState.of(error);
-      if (state.isIntegrityViolation) {
+      final verdict = sqlStateVerdict(error.code);
+      if (verdict.isUnavailable) return _unavailable(table, error);
+      if (!verdict.isRefused) rethrow;
+      if (verdict.warning case final warning?) {
         _log.warning(
-          'write refused by a constraint',
+          warning,
           fields: {
             'table': table,
             'code': error.code,
-            'constraint': error.constraintName,
+            'constraint': ?error.constraintName,
           },
         );
-        return Rejected(Refusal.conflict(_conflictMessage(state)));
       }
-      if (state == SqlState.numericOutOfRange) {
-        return const Rejected(
-          Refusal.invalid('a value falls outside the range of its column'),
-        );
-      }
-      if (state == SqlState.cardinalityViolation) {
-        return const Rejected(
-          Refusal.invalid('the same row is written twice in one write'),
-        );
-      }
-      if (state.isDataException) {
-        _log.warning(
-          'write refused for a value its column cannot read',
-          fields: {'table': table, 'code': error.code},
-        );
-        return const Rejected(
-          Refusal.invalid('a value cannot be read in the type of its column'),
-        );
-      }
-      if (state == SqlState.queryCanceled) return _unavailable(table, error);
-      if (state == SqlState.insufficientPrivilege) {
-        _log.warning(
-          'write refused by row-level security',
-          fields: {'table': table},
-        );
-        return const Rejected(
-          Refusal.denied('the row belongs to a group the caller is not in'),
-        );
-      }
-      rethrow;
+      return Rejected(Refusal.ofKind(verdict.kind!, verdict.message!));
     } on Refusal catch (refusal) {
       return Rejected(refusal);
     } on PostgresUnavailable catch (error) {
@@ -160,26 +132,8 @@ abstract final class WriteFailure {
   /// Whether [capture] answers [error] as a refusal, rather than throwing
   /// it on: a constraint, a value its column cannot read, a row written
   /// twice, or row-level security.
-  static bool _refuses(PostgresServerError error) {
-    final state = SqlState.of(error);
-    return state.isIntegrityViolation ||
-        state.isDataException ||
-        state == SqlState.cardinalityViolation ||
-        state == SqlState.insufficientPrivilege;
-  }
+  static bool _refuses(PostgresServerError error) => sqlStateVerdict(error.code).isRefused;
 
-  /// The message of the conflict for [state], a sentence the client may
-  /// read, which names no constraint and no column.
-  static String _conflictMessage(SqlState state) => switch (state) {
-    SqlState.uniqueViolation => 'a row with the same unique values already exists',
-    SqlState.foreignKeyViolation => 'a row it refers to does not exist, or is still referred to',
-    SqlState.notNullViolation => 'a required value is missing',
-    SqlState.checkViolation => 'a value breaks a rule of the table',
-    _ => 'the write breaks a rule of the table',
-  };
-
-  /// The refusal of a write that did not reach Postgres, logged as an error
-  /// with [table] and the text of [error].
   static Rejected<T> _unavailable<T>(String table, Object error) {
     _log.error(
       'database did not answer a write',

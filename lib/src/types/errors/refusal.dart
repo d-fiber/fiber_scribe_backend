@@ -30,6 +30,11 @@
 /// The refusals a route answers with when it cannot do what it was asked.
 library;
 
+import 'dart:convert';
+
+import 'package:engine/kit.dart' show refusalAnswer;
+import 'package:meta/meta.dart';
+
 /// What kind of refusal a [Refusal] is, and the status it answers with.
 ///
 /// The kinds are few on purpose: a client needs to know whether to fix
@@ -87,6 +92,12 @@ final class Refusal implements Exception {
   /// The refusal of [kind] saying [message], about [field] when given.
   const Refusal._(this.kind, this.message, {this.field, this.retryAfter});
 
+  /// The refusal of the kind named [kind], as `engine_kit` names it, with
+  /// [message]; for a refusal the kit decides, such as the one a SQLSTATE
+  /// stands for.
+  @internal
+  Refusal.ofKind(String kind, String message) : this._(RefusalKind.values.byName(kind), message);
+
   /// A refusal because the caller proved none of the callers the route
   /// allows, 401.
   const Refusal.unauthenticated(String message) : this._(RefusalKind.unauthenticated, message);
@@ -138,14 +149,9 @@ final class Refusal implements Exception {
   /// ```
   final Duration? retryAfter;
 
-  /// This refusal as the body of its response.
-  Map<String, Object?> toJson() => {
-    'error': {
-      'kind': kind.name,
-      'message': message,
-      if (field != null) 'field': field,
-    },
-  };
+  /// This refusal as the body of its response, as `engine_kit` writes it.
+  Map<String, Object?> toJson() =>
+      jsonDecode(refusalAnswer(kind.name, message, field: field).body) as Map<String, Object?>;
 
   @override
   String toString() => 'Refusal.${kind.name}: $message';

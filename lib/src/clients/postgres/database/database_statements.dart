@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:engine/kit.dart' show sqlVerb;
 import 'package:engine/services.dart';
 import 'package:meta/meta.dart';
 
@@ -102,10 +103,10 @@ abstract final class DatabaseStatements {
     }
   }
 
-  /// The first word of [sql] in capitals, such as `SELECT`, or null when
-  /// [sql] holds no word; it names a statement in the journal without its
-  /// text.
-  static String? verbOf(String sql) => RegExp(r'^\s*(\w+)').firstMatch(sql)?.group(1)?.toUpperCase();
+  /// The verb of [sql] in capitals, such as `SELECT`, past its comments and
+  /// common table expressions, or null when [sql] holds no word; it names
+  /// a statement in the journal without its text. `engine_kit` lexes it.
+  static String? verbOf(String sql) => sqlVerb(sql).verb;
 
   /// Writes to the journal that [system] stepped past the owner filter, on
   /// [table] or through raw SQL when null, with the verb of [sql].

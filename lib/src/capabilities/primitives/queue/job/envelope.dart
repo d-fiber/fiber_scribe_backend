@@ -29,6 +29,7 @@
 
 import 'dart:convert';
 
+import 'package:engine/kit.dart' show envelopeBody, envelopeOf, envelopeStart;
 import 'package:meta/meta.dart';
 
 /// What travels on the broker: the job, its identifier, and its attempt.
@@ -55,19 +56,13 @@ final class Envelope {
   /// An envelope [id] carrying [data] at [attempt].
   const Envelope({required this.id, required this.data, required this.attempt});
 
-  /// The envelope written in [body].
+  /// The envelope written in [body], as `engine_kit` reads it: a string
+  /// `id`, a whole `attempt` above zero and a `data`, null included.
   ///
   /// Throws a [FormatException] when [body] is not one.
   factory Envelope.decode(String body) {
-    final json = jsonDecode(body);
-    if (json case {
-      'id': final String id,
-      'attempt': final int attempt,
-      'data': final Object? data,
-    } when attempt > 0) {
-      return Envelope(id: id, data: data, attempt: attempt);
-    }
-    throw const FormatException('not a queue envelope');
+    final read = envelopeOf(body) ?? (throw const FormatException('not a queue envelope'));
+    return Envelope(id: read.id, data: jsonDecode(read.data), attempt: read.attempt);
   }
 
   /// The identifier given at push time, kept across retries.
@@ -79,25 +74,21 @@ final class Envelope {
   /// The attempt the next delivery of this envelope is, starting at one.
   final int attempt;
 
-  /// This envelope as the text the broker carries, with U+FFFE and U+FFFF
+  /// This envelope as the text the broker carries, as `engine_kit` writes
+  /// it: `{"id":...,"attempt":...,"data":...}`, with U+FFFE and U+FFFF
   /// written as JSON escapes.
   ///
-  /// SQS refuses a message holding either of the two noncharacters, and
-  /// `jsonEncode` writes them as they are: a job carrying one, which any
-  /// text a user typed can, would be refused at every publish, and stay in
-  /// the outbox or the delayed jobs for good. Escaped, the text reads back
-  /// the same, on every broker. Lone surrogates need nothing, since
-  /// `jsonEncode` already escapes them.
+  /// SQS refuses a message holding either of the two noncharacters: a job
+  /// carrying one, which any text a user typed can, would be refused at
+  /// every publish, and stay in the outbox or the delayed jobs for good.
+  /// Escaped, the text reads back the same, on every broker. A lone
+  /// surrogate in [data] is escaped by `jsonEncode` before the kit sees it.
   ///
   /// ```dart
   /// Envelope(id: '01a0', data: '\uFFFF', attempt: 1).encode();
-  /// // {"id":"01a0","attempt":1,"data":"￿"}
+  /// // {"id":"01a0","attempt":1,"data":"\uffff"}
   /// ```
-  String encode() => jsonEncode({
-    'id': id,
-    'attempt': attempt,
-    'data': data,
-  }).replaceAllMapped(_noncharacters, _escaped);
+  String encode() => envelopeBody(id, attempt, jsonEncode(data));
 
   /// The text every body [encode] writes for the job [id] starts with.
   ///
@@ -109,13 +100,7 @@ final class Envelope {
   /// ```dart
   /// Envelope.startOf('01a0'); // {"id":"01a0",
   /// ```
-  static String startOf(String id) => '{"id":${jsonEncode(id).replaceAllMapped(_noncharacters, _escaped)},';
-
-  /// The two noncharacters SQS refuses in a message, U+FFFE and U+FFFF.
-  static final RegExp _noncharacters = RegExp('[\uFFFE\uFFFF]');
-
-  /// The JSON escape of the noncharacter [match] found.
-  static String _escaped(Match match) => '\\u${match[0]!.codeUnitAt(0).toRadixString(16)}';
+  static String startOf(String id) => envelopeStart(id);
 
   /// This envelope at [attempt], for a retry.
   Envelope at(int attempt) => Envelope(id: id, data: data, attempt: attempt);

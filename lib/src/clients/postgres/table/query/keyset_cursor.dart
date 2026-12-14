@@ -29,8 +29,9 @@
 
 part of 'query.dart';
 
-/// The cursor of [row], the values of [columns] it holds, as a list in
-/// JSON encoded in URL-safe base64.
+/// The cursor of [row], the values of [columns] it holds, in the
+/// canonical form of `engine_kit`: URL-safe base64 of a JSON list, a
+/// whole float written as an integer.
 ///
 /// The cursor is not signed: [_decodeCursor] reads it back as
 /// parameters, so a forged one only moves within the rows the caller
@@ -38,9 +39,7 @@ part of 'query.dart';
 String _encodeCursor(
   Map<String, Object?> row,
   List<(String, bool)> columns,
-) => base64Url.encode(
-  utf8.encode(jsonEncode([for (final (name, _) in columns) row[name]])),
-);
+) => keysetCursor([for (final (name, _) in columns) row[name]]);
 
 /// The refusal of a cursor that this query did not give.
 const Refusal _forgedCursor = Refusal.invalid(
@@ -57,17 +56,4 @@ const Refusal _forgedCursor = Refusal.invalid(
 List<Object?> _decodeCursor(
   String cursor,
   List<(String, bool)> columns,
-) {
-  try {
-    final values = jsonDecode(utf8.decode(base64Url.decode(cursor)));
-    if (values is! List || values.length != columns.length) throw _forgedCursor;
-    if (values.any(
-      (value) => value == null || value is Map || value is List,
-    )) {
-      throw _forgedCursor;
-    }
-    return values;
-  } on FormatException {
-    throw _forgedCursor;
-  }
-}
+) => keysetValues(cursor, columns.length) ?? (throw _forgedCursor);
