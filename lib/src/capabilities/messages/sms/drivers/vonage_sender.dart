@@ -27,12 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/services.dart' show SmsDriverHandle;
 import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
 import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// The SMS of Vonage, sent through its SMS API.
 ///
@@ -56,57 +55,34 @@ final class VonageSender implements SmsSender {
     required this.from,
     Uri? base,
     CloudClient? client,
-  }) : _authorization = 'Basic ${base64.encode(utf8.encode('$key:$secret'))}',
-       _base = base ?? Uri.https('rest.nexmo.com'),
-       _client = client ?? CloudClient(timeout: providerTimeout);
+  }) : _client = client ?? CloudClient(timeout: providerTimeout) {
+    _driver = SmsDriverHandle.vonage(
+      _client.engine,
+      base: base ?? Uri.https('rest.nexmo.com'),
+      key: key,
+      secret: secret,
+      from: from,
+    );
+  }
 
   /// The number or the name the messages come from.
   final String from;
 
-  /// The HTTP Basic header of the credentials.
-  final String _authorization;
-
-  /// The address of the API.
-  final Uri _base;
-
-  /// The client that sends each call.
+  /// The client each call goes through.
   final CloudClient _client;
 
-  /// The statuses of a message that the same call may pass later.
-  static const Set<String> _temporary = {'1', '5'};
+  /// The driver in Rust that writes, sends and reads each call.
+  late final SmsDriverHandle _driver;
 
   @override
-  Future<void> send(SmsMessage message) async {
-    final response = await _client.send(
-      'POST',
-      _base.replace(path: '/sms/json'),
-      headers: {
-        'authorization': _authorization,
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body: utf8.encode(
-        Uri(
-          queryParameters: {
-            'from': from,
-            'to': message.to.substring(1),
-            'text': message.text,
-            if (message.text.runes.any((rune) => rune > 0x7f))
-              'type': 'unicode',
-          },
-        ).query,
-      ),
-    );
-    response.ensureSuccess('Vonage');
-    final status = switch (response.json) {
-      {'messages': [{'status': final String status}, ...]} => status,
-      _ => null,
-    };
-    if (status == '0') return;
-    if (_temporary.contains(status)) {
-      throw CloudUnavailable('Vonage answered the status $status');
-    }
-    throw CloudRefusal(response.status, 'Vonage answered the status $status');
-  }
+  Future<void> send(SmsMessage message) => cloudCall(
+    () => _driver.send(
+      to: message.to,
+      text: message.text,
+      now: Clock.now(),
+      trace: traceHeaders(const {}),
+    ),
+  );
 
   @override
   void close() => _client.close();

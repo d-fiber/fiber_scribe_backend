@@ -27,13 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
+import 'package:engine/services.dart' show SmsDriverHandle;
 import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
 import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
 import 'package:scribe/src/types/values/clock.dart';
 
 /// The SMS of OVHcloud, sent as a job of its SMS service.
@@ -70,11 +67,17 @@ final class OvhSender implements SmsSender {
     required this.sender,
     Uri? base,
     CloudClient? client,
-  }) : _applicationKey = applicationKey,
-       _applicationSecret = applicationSecret,
-       _consumerKey = consumerKey,
-       _base = base ?? Uri.https('eu.api.ovh.com'),
-       _client = client ?? CloudClient(timeout: providerTimeout);
+  }) : _client = client ?? CloudClient(timeout: providerTimeout) {
+    _driver = SmsDriverHandle.ovh(
+      _client.engine,
+      base: base ?? Uri.https('eu.api.ovh.com'),
+      applicationKey: applicationKey,
+      applicationSecret: applicationSecret,
+      consumerKey: consumerKey,
+      service: service,
+      sender: sender,
+    );
+  }
 
   /// The SMS service of the account, such as `sms-ab12345-1`.
   final String service;
@@ -82,93 +85,21 @@ final class OvhSender implements SmsSender {
   /// The sender registered on the account that the messages come from.
   final String sender;
 
-  /// The key of the application, sent with each call.
-  final String _applicationKey;
-
-  /// The secret of the application, which signs and never travels.
-  final String _applicationSecret;
-
-  /// The key of the consumer, limited to what it was granted.
-  final String _consumerKey;
-
-  /// The address of the API.
-  final Uri _base;
-
-  /// The client that sends each call.
+  /// The client each call goes through.
   final CloudClient _client;
 
-  /// The longest the read of the clock of OVHcloud waits, four seconds,
-  /// so that it and the message fit together within `SmsCapability.limit`.
-  static const Duration _clockTimeout = Duration(seconds: 4);
-
-  /// How far the clock of OVHcloud is ahead of this one, in seconds, once
-  /// read.
-  int? _offset;
+  /// The driver in Rust that writes, sends and reads each call.
+  late final SmsDriverHandle _driver;
 
   @override
-  Future<void> send(SmsMessage message) async {
-    final uri = _base.replace(path: '/1.0/sms/$service/jobs');
-    final body = jsonEncode({
-      'message': message.text,
-      'receivers': [message.to],
-      'sender': sender,
-      'noStopClause': true,
-      'priority': 'high',
-      'charset': 'UTF-8',
-    });
-    final timestamp =
-        '${Clock.now().millisecondsSinceEpoch ~/ 1000 + await _serverOffset()}';
-    final signature = sha1.convert(
-      utf8.encode(
-        [
-          _applicationSecret,
-          _consumerKey,
-          'POST',
-          '$uri',
-          body,
-          timestamp,
-        ].join('+'),
-      ),
-    );
-    final response = await _client.send(
-      'POST',
-      uri,
-      headers: {
-        'x-ovh-application': _applicationKey,
-        'x-ovh-consumer': _consumerKey,
-        'x-ovh-timestamp': timestamp,
-        'x-ovh-signature': '\$1\$$signature',
-        'content-type': 'application/json',
-      },
-      body: utf8.encode(body),
-    );
-    response.ensureSuccess('OVHcloud');
-    if (response.json case {'invalidReceivers': [_, ...]}) {
-      throw CloudRefusal(response.status, 'OVHcloud refused the number');
-    }
-  }
-
-  /// The offset of the clock of OVHcloud, read at the first message and
-  /// kept; a failed read keeps nothing, so the next message reads it
-  /// again.
-  Future<int> _serverOffset() async => _offset ??= await _readOffset();
-
-  /// The seconds between the time `/1.0/auth/time` answers and this clock.
-  ///
-  /// Throws a [CloudUnavailable] when it cannot be read.
-  Future<int> _readOffset() async {
-    final response = await _client.send(
-      'GET',
-      _base.replace(path: '/1.0/auth/time'),
-      timeout: _clockTimeout,
-    );
-    response.ensureSuccess('OVHcloud time');
-    final server = int.tryParse(utf8.decode(response.bytes).trim());
-    if (server == null) {
-      throw const CloudUnavailable('OVHcloud answered no time');
-    }
-    return server - Clock.now().millisecondsSinceEpoch ~/ 1000;
-  }
+  Future<void> send(SmsMessage message) => cloudCall(
+    () => _driver.send(
+      to: message.to,
+      text: message.text,
+      now: Clock.now(),
+      trace: traceHeaders(const {}),
+    ),
+  );
 
   @override
   void close() => _client.close();

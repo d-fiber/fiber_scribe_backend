@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/services.dart' show SmsDriverHandle;
 import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
 import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// The SMS of Brevo, sent through its transactional SMS endpoint.
 ///
@@ -51,44 +51,34 @@ final class BrevoSender implements SmsSender {
     required this.sender,
     Uri? base,
     CloudClient? client,
-  }) : _key = key,
-       _base = base ?? Uri.https('api.brevo.com'),
-       _client = client ?? CloudClient(timeout: providerTimeout);
+  }) : _client = client ?? CloudClient(timeout: providerTimeout) {
+    _driver = SmsDriverHandle.brevo(
+      _client.engine,
+      base: base ?? Uri.https('api.brevo.com'),
+      key: key,
+      sender: sender,
+    );
+  }
 
   /// The name the messages come from, 11 letters or digits at most, or a
   /// number of 15 digits at most.
   final String sender;
 
-  /// The key of the account.
-  final String _key;
-
-  /// The address of the API.
-  final Uri _base;
-
-  /// The client that sends each call.
+  /// The client each call goes through.
   final CloudClient _client;
 
+  /// The driver in Rust that writes, sends and reads each call.
+  late final SmsDriverHandle _driver;
+
   @override
-  Future<void> send(SmsMessage message) async {
-    final response = await _client.send(
-      'POST',
-      _base.replace(path: '/v3/transactionalSMS/send'),
-      headers: {
-        'api-key': _key,
-        'accept': 'application/json',
-        'content-type': 'application/json',
-      },
-      body: utf8.encode(
-        jsonEncode({
-          'sender': sender,
-          'recipient': message.to.substring(1),
-          'content': message.text,
-          'type': 'transactional',
-        }),
-      ),
-    );
-    response.ensureSuccess('Brevo');
-  }
+  Future<void> send(SmsMessage message) => cloudCall(
+    () => _driver.send(
+      to: message.to,
+      text: message.text,
+      now: Clock.now(),
+      trace: traceHeaders(const {}),
+    ),
+  );
 
   @override
   void close() => _client.close();

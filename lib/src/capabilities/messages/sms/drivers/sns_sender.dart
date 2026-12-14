@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/services.dart' show SmsDriverHandle;
 import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
 import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
 import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
-import 'package:scribe/src/clients/cloud/http/cloud_exception.dart';
+import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// The SMS of Amazon SNS, sent by publishing to a phone number.
 ///
@@ -58,7 +58,13 @@ final class SnsSender implements SmsSender {
     this.senderId,
     this.origination,
     Uri? base,
-  }) : _base = base ?? Uri.https('sns.$region.amazonaws.com', '/');
+  }) : _driver = SmsDriverHandle.sns(
+         _api.engine,
+         base: base ?? Uri.https('sns.$region.amazonaws.com', '/'),
+         timeout: providerTimeout,
+         senderId: senderId,
+         origination: origination,
+       );
 
   /// The alphanumeric name shown as the sender where the country allows
   /// it, 3 to 11 letters, digits or dashes, or null.
@@ -70,44 +76,18 @@ final class SnsSender implements SmsSender {
   /// SNS in its region, every call signed.
   final AwsApi _api;
 
-  /// The address of the API.
-  final Uri _base;
+  /// The driver in Rust that writes, sends and reads each call.
+  final SmsDriverHandle _driver;
 
   @override
-  Future<void> send(SmsMessage message) async {
-    final attributes = [
-      ('AWS.SNS.SMS.SMSType', 'Transactional'),
-      if (senderId case final id?) ('AWS.SNS.SMS.SenderID', id),
-      if (origination case final number?)
-        ('AWS.MM.SMS.OriginationNumber', number),
-    ];
-    final response = await _api.send(
-      'POST',
-      _base,
-      timeout: providerTimeout,
-      headers: {'content-type': 'application/x-www-form-urlencoded'},
-      body: utf8.encode(
-        Uri(
-          queryParameters: {
-            'Action': 'Publish',
-            'Version': '2010-03-31',
-            'PhoneNumber': message.to,
-            'Message': message.text,
-            for (final (index, (name, value)) in attributes.indexed) ...{
-              'MessageAttributes.entry.${index + 1}.Name': name,
-              'MessageAttributes.entry.${index + 1}.Value.DataType': 'String',
-              'MessageAttributes.entry.${index + 1}.Value.StringValue': value,
-            },
-          },
-        ).query,
-      ),
-    );
-    if (response.status == 400 &&
-        utf8.decode(response.bytes, allowMalformed: true).contains('Throttl')) {
-      throw const CloudUnavailable('SNS throttled the message');
-    }
-    response.ensureSuccess('SNS');
-  }
+  Future<void> send(SmsMessage message) => cloudCall(
+    () => _driver.send(
+      to: message.to,
+      text: message.text,
+      now: Clock.now(),
+      trace: traceHeaders(const {}),
+    ),
+  );
 
   @override
   void close() => _api.close();

@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
+import 'package:engine/services.dart' show SmsDriverHandle;
 import 'package:scribe/src/capabilities/messages/sms/message/sms_message.dart';
 import 'package:scribe/src/capabilities/messages/sms/transport/sms_sender.dart';
 import 'package:scribe/src/clients/cloud/http/cloud_client.dart';
+import 'package:scribe/src/types/values/clock.dart';
 
 /// The SMS of Twilio, sent through its Messages resource.
 ///
@@ -65,12 +65,16 @@ final class TwilioSender implements SmsSender {
     this.messagingService,
     Uri? base,
     CloudClient? client,
-  }) : _authorization = 'Basic ${base64.encode(utf8.encode('$user:$secret'))}',
-       _base = base ?? Uri.https('api.twilio.com'),
-       _client = client ?? CloudClient(timeout: providerTimeout) {
-    if ((from == null) == (messagingService == null)) {
-      throw ArgumentError('Give exactly one of from and messagingService.');
-    }
+  }) : _client = client ?? CloudClient(timeout: providerTimeout) {
+    _driver = SmsDriverHandle.twilio(
+      _client.engine,
+      base: base ?? Uri.https('api.twilio.com'),
+      account: account,
+      user: user,
+      secret: secret,
+      from: from,
+      messagingService: messagingService,
+    );
   }
 
   /// The identifier of the account, `AC` and 32 hexadecimal digits.
@@ -82,39 +86,21 @@ final class TwilioSender implements SmsSender {
   /// The messaging service that chooses the number, or null with [from].
   final String? messagingService;
 
-  /// The HTTP Basic header of the credentials.
-  final String _authorization;
-
-  /// The address of the API, Twilio's unless a test points elsewhere.
-  final Uri _base;
-
-  /// The client that sends each call.
+  /// The client each call goes through.
   final CloudClient _client;
 
+  /// The driver in Rust that writes, sends and reads each call.
+  late final SmsDriverHandle _driver;
+
   @override
-  Future<void> send(SmsMessage message) async {
-    final response = await _client.send(
-      'POST',
-      _base.replace(path: '/2010-04-01/Accounts/$account/Messages.json'),
-      headers: {
-        'authorization': _authorization,
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body: utf8.encode(
-        Uri(
-          queryParameters: {
-            'To': message.to,
-            'Body': message.text,
-            if (messagingService case final service?)
-              'MessagingServiceSid': service
-            else
-              'From': ?from,
-          },
-        ).query,
-      ),
-    );
-    response.ensureSuccess('Twilio');
-  }
+  Future<void> send(SmsMessage message) => cloudCall(
+    () => _driver.send(
+      to: message.to,
+      text: message.text,
+      now: Clock.now(),
+      trace: traceHeaders(const {}),
+    ),
+  );
 
   @override
   void close() => _client.close();
