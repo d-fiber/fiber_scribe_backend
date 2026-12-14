@@ -32,8 +32,8 @@
 /// A request and a response hold what they carry in representations of
 /// scribe's own, private, so a project writes its routes against scribe
 /// alone: the engine of `scribe/core/` serves them, and only the boundary
-/// with it (`server/serve.dart`, `server/engine_bridge.dart`,
-/// `server/engine_serve.dart`) touches it. The parts share those private
+/// with it (`engine/serve.dart`, `engine/engine_bridge.dart`,
+/// `engine/engine_serve.dart`) touches it. The parts share those private
 /// fields, which is why they form a single library: a router rewrites the
 /// path of a request, a cascade reads the status of a response, and
 /// neither is something a route should do.
@@ -134,9 +134,9 @@ part 'routing/route.dart';
 part 'routing/route_pattern.dart';
 part 'routing/route_table.dart';
 part 'routing/router.dart';
-part 'server/engine_bridge.dart';
-part 'server/engine_serve.dart';
-part 'server/serve.dart';
+part 'engine/engine_bridge.dart';
+part 'engine/engine_serve.dart';
+part 'engine/serve.dart';
 
 /// The parameters of a request no router matched, shared so reading them
 /// allocates nothing.

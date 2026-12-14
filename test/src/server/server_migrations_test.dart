@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:scribe/scribe.dart';
-import 'package:scribe/src/http/server/server_migrations.dart';
+import 'package:scribe/src/server/server_migrations.dart';
 import 'package:test/test.dart';
 
 void main() {

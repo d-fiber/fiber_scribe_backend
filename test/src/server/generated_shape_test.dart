@@ -30,7 +30,7 @@
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
-import '../../support/serving.dart';
+import '../support/serving.dart';
 
 Middleware _header(String name) {
   return (handler) => (context) async {

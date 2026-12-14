@@ -34,11 +34,11 @@ import 'dart:io';
 import 'package:scribe/scribe.dart';
 import 'package:test/test.dart';
 
-import '../../capabilities/messages/smtp/support/mail_environment.dart'
+import '../capabilities/messages/smtp/support/mail_environment.dart'
     show smtpTestUrl;
-import '../../capabilities/storage/bucket/support/environment.dart'
+import '../capabilities/storage/bucket/support/environment.dart'
     show createS3Buckets, s3TestUrl;
-import '../../support/clients.dart';
+import '../support/clients.dart';
 
 String _required(String name) =>
     Platform.environment[name] ?? (throw StateError('$name is not set'));

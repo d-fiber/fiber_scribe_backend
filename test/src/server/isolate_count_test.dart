@@ -30,7 +30,7 @@
 import 'dart:io';
 
 import 'package:scribe/scribe.dart';
-import 'package:scribe/src/http/server/isolate_count.dart';
+import 'package:scribe/src/server/isolate_count.dart';
 import 'package:test/test.dart';
 
 void main() {
