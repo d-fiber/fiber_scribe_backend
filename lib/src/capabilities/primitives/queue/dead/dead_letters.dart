@@ -55,7 +55,7 @@ const Logger _log = Logger('queue');
 /// The three brokers cannot all list a queue without receiving it, so
 /// reading is receiving, the same way on each.
 ///
-/// Read it from the queue, in a `Service` route or a one-off command.
+/// Read it from the queue, in an `Internal` route or a one-off command.
 ///
 /// ```dart
 /// for (final dead in await welcomeEmails.deadLetters.take()) {

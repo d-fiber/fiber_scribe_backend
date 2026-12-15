@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+- `Internal` replaces the route `Service`: the `POST` only the services of the project call,
+  with the secret of `INTERNAL_SECRET`. `Service` is now only the annotation of
+  `fiber_scribe_services`.
+
 ## 1.0.0
 
 - The routes of a scribe project: one class per method (`Get`, `Post`, `Put`, `Patch`,

@@ -52,7 +52,7 @@ final class _Anyone extends Get<void> {
   Result call(RequestContext<void> context) => const Ok(null);
 }
 
-final class _Job extends Service<Map<String, Object?>> {
+final class _Job extends Internal<Map<String, Object?>> {
   @override
   Result call(RequestContext<Map<String, Object?>> context) => Ok({
     'got': context.body,
@@ -171,7 +171,7 @@ void main() {
     });
   });
 
-  group('Service', () {
+  group('Internal', () {
     test('answers a POST that carries the internal secret', () async {
       final reply = await _job('POST', secret: 's3cret');
 
