@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DART_VERSION: 3.12.2
+  DART_VERSION: 3.13.7
 
 jobs:
   check:
@@ -56,15 +56,20 @@ jobs:
 
       - name: Reach the engine in d-fiber/fiber_scribe
         env:
-          FIBER_SCRIBE_TOKEN: ${{ secrets.FIBER_SCRIBE_TOKEN }}
+          FIBER_SCRIBE_SSH_KEY: ${{ secrets.FIBER_SCRIBE_SSH_KEY }}
         run: |
           set -eu
-          if [ -z "$FIBER_SCRIBE_TOKEN" ]; then
-            echo "The secret FIBER_SCRIBE_TOKEN, a token that reads d-fiber/fiber_scribe, is missing" >&2
+          if [ -z "$FIBER_SCRIBE_SSH_KEY" ]; then
+            echo "The secret FIBER_SCRIBE_SSH_KEY, a deploy key that reads d-fiber/fiber_scribe, is missing" >&2
             exit 1
           fi
-          git config --global \
-            "url.https://x-access-token:${FIBER_SCRIBE_TOKEN}@github.com/d-fiber/fiber_scribe.git.insteadOf" \
+          eval "$(ssh-agent -s)"
+          ssh-add - <<< "$FIBER_SCRIBE_SSH_KEY"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          mkdir -p ~/.ssh
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          git config --global url."git@github.com:d-fiber/fiber_scribe.git".insteadOf \
             https://github.com/d-fiber/fiber_scribe.git
 
       - name: Resolve the package
