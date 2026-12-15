@@ -29,13 +29,16 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:fiber_scribe_backend/types.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('every kind of refusal is the one the contract of the engine gives a route', () {
-    final manifest = jsonDecode(File('../../core/contract/ops.json').readAsStringSync()) as Map<String, Object?>;
+    final engine = Isolate.resolvePackageUriSync(Uri.parse('package:engine/engine.dart'))!;
+    final ops = File.fromUri(engine.resolve('../contract/ops.json'));
+    final manifest = jsonDecode(ops.readAsStringSync()) as Map<String, Object?>;
     final contract = [
       for (final refusal in (manifest['refusals']! as List<Object?>).cast<Map<String, Object?>>())
         if (refusal['forRoutes'] == true) '${refusal['kind']} ${refusal['status']}',
