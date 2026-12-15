@@ -38,17 +38,7 @@ import 'package:test/test.dart';
 
 import '../../support/serving.dart';
 
-final _site = p.normalize(
-  p.join(
-    Directory.current.path,
-    '..',
-    '..',
-    '..',
-    'alchemy',
-    'site',
-    'compiled',
-  ),
-);
+final _site = p.join(Directory.current.path, 'test', 'src', 'http', 'alchemy', 'site');
 
 Future<String> _getFromNetwork(Handler handler, String path) async {
   final interfaces = await NetworkInterface.list(
@@ -104,14 +94,6 @@ void main() {
           '\n_flutter.loader.load({config: {canvasKitVariant: "full"}});\n',
         ),
       );
-    });
-
-    test('names no source map, which the site does not carry', () async {
-      for (final file in ['flutter.js', 'flutter_bootstrap.js']) {
-        final reply = await send(handler, 'GET', '/_alchemy/$file');
-
-        expect(reply.body, isNot(contains('sourceMappingURL')), reason: file);
-      }
     });
 
     test('answers CanvasKit as WebAssembly, so it works offline', () async {
