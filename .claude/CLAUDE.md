@@ -30,8 +30,9 @@ tools/                 les générateurs des langues et des fuseaux horaires
 | `d-fiber/fiber_scribe_cli`, `d-fiber/fiber_scribe_alchemy` | privés | la commande `scribe`, alchemy |
 
 Le dépôt est public mais le paquet est propriétaire, sous la licence de `LICENSE`. Il prend
-`engine` par git, à un commit de `d-fiber/fiber_scribe` (`path: engine`) : le résoudre
-demande l'accès à ce dépôt privé. Les capacités restent ici pour l'instant ; leur passage
+`engine` par git, à un tag `engine-v<version>` de `d-fiber/fiber_scribe` (`path: engine`),
+qui porte ses bibliothèques compilées : le résoudre demande l'accès à ce dépôt privé, mais
+pas Rust. Les capacités restent ici pour l'instant ; leur passage
 dans `fiber_scribe_services` est une étape suivante.
 
 ## Les notes

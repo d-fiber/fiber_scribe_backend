@@ -56,9 +56,9 @@ Pub/Sub. They read their addresses from `DATABASE_TEST_URL`, `VALKEY_TEST_URL`,
 
 ## Working on the engine at the same time
 
-The package takes `engine` by git, at a commit of `d-fiber/fiber_scribe`. To try a change
-of the engine before it is delivered, point it at a local checkout with a
-`pubspec_overrides.yaml`, which git ignores:
+The package takes `engine` by git, at a tag `engine-v<version>` of `d-fiber/fiber_scribe`,
+which carries its compiled libraries. To try a change of the engine before it is delivered,
+point it at a local checkout with a `pubspec_overrides.yaml`, which git ignores:
 
 ```yaml
 dependency_overrides:
