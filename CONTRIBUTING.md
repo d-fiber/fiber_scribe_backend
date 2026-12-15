@@ -1,10 +1,7 @@
 # Contributing
 
-The rules for writing, testing and committing live in the repository, under `.claude/`:
-`.claude/CLAUDE.md` says what this repository declares (its commands, its branches, its
-commit tags), and `.claude/rules/global.md` lists the seven steps every change goes
-through, from research to push. Read both before a first change. This file is the short
-version.
+This file says how a change reaches `main`: its branch, its commits, its license header,
+the checks it passes and the comments it carries.
 
 A vulnerability is not reported here: `SECURITY.md` says how to report it privately.
 
@@ -24,8 +21,7 @@ is
 
 in English, in the imperative, without a final period, under 72 characters with the
 tag. The tags are `DEV`, `BUGFIX`, `REFACTO`, `DOC`, `TEST`, `CI`, `PERF`, `SECURITY`,
-`BREAKING`, `RELEASE`, `REVERT` and `CHORE`; `.claude/CLAUDE.md` says what each one is
-for. A message names a tool or an assistant nowhere, and carries no `Co-Authored-By`.
+`BREAKING`, `RELEASE`, `REVERT` and `CHORE`. A message names a tool or an assistant nowhere, and carries no `Co-Authored-By`.
 
 The `gen/` folders under `lib/src/` and `test/src/` are written by `scribe generate` and
 committed; they are never edited by hand.
@@ -69,8 +65,6 @@ dependency_overrides:
 ## Comments and documentation
 
 Every declaration carries a `///` comment that says why to use it, what it does and how
-to call it, in prose; a test file carries none. The rules are in
-`.claude/rules/commun/comments.md`, then `.claude/rules/dart/comments.md`. The public
+to call it, in prose; a test file carries none. The public
 guide is the [documentation site of scribe](https://docs.page/d-fiber/backend), in `docs/`
-of `d-fiber/backend`; a change that alters what a project sees updates it there. A
-decision goes into the notes of `.claude/backend/`, in the same commit as the code.
+of `d-fiber/backend`; a change that alters what a project sees updates it there.
