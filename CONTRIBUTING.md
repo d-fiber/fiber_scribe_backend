@@ -48,12 +48,30 @@ bash .github/commits/check.sh origin/main..HEAD
 Part of the tests reach Postgres, Valkey, an SMTP server, S3, Cloud Storage, SQS and
 Pub/Sub. They read their addresses from `DATABASE_TEST_URL`, `VALKEY_TEST_URL`,
 `SMTP_TEST_URL`, `MAILPIT_TEST_URL`, `S3_TEST_URL`, `GCS_TEST_URL`, `SQS_TEST_URL` and
-`PUBSUB_TEST_URL`; the workflow `ci.yml` starts each service and sets them.
+`PUBSUB_TEST_URL`; the workflow `ci.yml` starts each service and sets them. The
+`CONTRIBUTING.md` of `fiber_scribe_services` gives the `dev/compose.yaml` that starts them
+on a machine, and the variables that point at it.
+
+## Working on the services at the same time
+
+The package takes `fiber_scribe_services` by git, at a tag `v<version>`. A change of a
+capability is made there; to try it here before it is released, point the package at a
+local clone with a `pubspec_overrides.yaml`, which git ignores:
+
+```yaml
+dependency_overrides:
+  fiber_scribe_services:
+    path: /path/to/fiber_scribe_services
+```
+
+The server reads what it needs of the capabilities through
+`package:fiber_scribe_services/backend.dart`, never through `src/`.
 
 ## Working on the engine at the same time
 
 The package takes `engine` by git, at a tag `engine-v<version>` of `d-fiber/fiber_scribe`,
-which carries its compiled libraries. To try a change of the engine before it is delivered,
+which carries its compiled libraries; the workflow reads it with a deploy key, from the
+secret `FIBER_SCRIBE_SSH_KEY`. To try a change of the engine before it is delivered,
 point it at a local checkout with a `pubspec_overrides.yaml`, which git ignores:
 
 ```yaml

@@ -105,7 +105,7 @@ part of '../../runtime.dart';
 ///
 /// ```dart
 /// // `scribe.xml` declares the family `chat`, of `ChatMessage`
-/// // routes/chat/[room].dart
+/// // backend/lib/chat/[room].dart
 /// class ChatLive extends Subscription {
 ///   @override
 ///   List<Topic> send(SendContext context) =>

@@ -29,7 +29,7 @@
 
 part of '../runtime.dart';
 
-/// One method of one route: a class of a `routes/` file that answers the
+/// One method of one route: a class of a `backend/lib/` file that answers the
 /// requests of that method.
 ///
 /// A route file declares one class per method it answers, each extending
@@ -53,7 +53,7 @@ part of '../runtime.dart';
 /// with a value, [Failure] with a [Refusal], or a whole [Response].
 ///
 /// ```dart
-/// // routes/todos/[id]/index.dart
+/// // backend/lib/todos/[id]/index.dart
 /// class TodoGet extends Get<void> {
 ///   @override
 ///   Future<Result> call(RequestContext<void> context) async {
@@ -63,7 +63,7 @@ part of '../runtime.dart';
 ///   }
 /// }
 ///
-/// // routes/users/index.dart, with User a JsonModel of lib/
+/// // backend/lib/users/index.dart, with User a JsonModel of services/lib/models/
 /// class UserAdd extends Post<User> {
 ///   @override
 ///   Future<Result> call(RequestContext<User> context) async {
@@ -192,7 +192,7 @@ abstract class Endpoint<T> {
   /// the class, followed by `#2`, `#3` and so on for each other class of
   /// the same name, in the order their limits are first built.
   ///
-  /// Two files of `routes/` may each declare a `Live`, and a key made of
+  /// Two files of `backend/lib/` may each declare a `Live`, and a key made of
   /// the name alone would make them share one count, so a caller could
   /// spend the limit of one route on the other. The library of a class
   /// cannot be read at run time in a compiled server, and an endpoint does

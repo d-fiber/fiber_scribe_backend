@@ -31,10 +31,8 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
-import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/state/postgres_state_store.dart';
-import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/state/state_store.dart';
-import 'package:fiber_scribe_backend/src/capabilities/storage/cache/drivers/valkey_cache_store.dart';
-import 'package:fiber_scribe_backend/src/clients/postgres/database/database.dart';
+import 'package:fiber_scribe_services/backend.dart';
+import 'package:fiber_scribe_services/registry.dart' show ProjectCapabilities, ServicesStartup;
 
 final class _Ping extends JsonModel {
   const _Ping();
@@ -164,10 +162,22 @@ final class _App extends ScribeServer {
   final String? migrationOwner;
 
   @override
-  void registerModels() => Models.register<_Ping>(_Ping.fromJson);
+  Future<void> initializeServices({required int isolates}) => ServicesStartup.initialize(
+    createServices: () async {},
+    disposeServices: () async {},
+    isolates: isolates,
+    capabilities: ProjectCapabilities(
+      queues: [if (declaresQueue) _ping],
+      roles: [if (declaresRole) _member],
+      registerModels: registerModels,
+      registerMigrations: _registerMigrations,
+    ),
+  );
 
   @override
-  void registerMigrations() {
+  void registerModels() => Models.register<_Ping>(_Ping.fromJson);
+
+  void _registerMigrations() {
     final owner = migrationOwner;
     if (owner == null) return;
     _ownersBeforeProject = [...Migrations.own, ...Migrations.registered.keys];
@@ -175,12 +185,6 @@ final class _App extends ScribeServer {
       Migration('create_runs', 'CREATE TABLE "$owner" AS SELECT 1 AS run'),
     ]);
   }
-
-  @override
-  List<QueueClient<JsonModel>> get queues => [if (declaresQueue) _ping];
-
-  @override
-  List<AuthClient> get roles => [if (declaresRole) _member];
 
   @override
   List<ScribeRoute> scribeRoutes() => [

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// What a route of `routes/` receives and answers, and what composes routes
+/// What a route of `backend/lib/` receives and answers, and what composes routes
 /// into a server: the request and the response, the context, the classes
 /// of a route (`Get`, `Post`, ... `Subscription`) and their `Result`, the
 /// router, the middleware, the authentication, the WebSockets, the
@@ -46,17 +46,12 @@ library;
 
 export 'src/http/auth/authentication.dart'
     show Applies, basicAuthentication, bearerAuthentication, cookieAuthentication;
-export 'src/http/auth/same_secret.dart' show sameSecret;
 export 'src/http/endpoints/allowed_caller.dart' show AllowedCaller;
 export 'src/http/endpoints/webhook/webhook_signature.dart' show WebhookSignature;
 export 'src/http/messages/forms.dart' show FormData, UploadedFile;
 export 'src/http/messages/method.dart' show HttpMethod;
 export 'src/http/middleware/provider.dart' show provider;
 export 'src/http/middleware/request_scope_middleware.dart' show requestScope;
-export 'src/http/rate_limit/rate_bucket.dart' show RateBucket;
-export 'src/http/rate_limit/rate_decision.dart' show Allowed, Limited, RateDecision;
-export 'src/http/rate_limit/rate_limit.dart' show RateLimit;
-export 'src/http/rate_limit/rate_limiter.dart' show RateLimiter, RateLimiterPort, RateRefundPort;
 export 'src/http/routing/pipeline.dart' show Handler, HandlerUse, Middleware, Pipeline;
 export 'src/http/runtime.dart'
     show

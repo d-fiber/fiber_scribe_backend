@@ -35,13 +35,12 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fiber_scribe_services/backend.dart';
+import 'package:fiber_scribe_services/registry.dart' show ServicesStartup;
 import 'package:meta/meta.dart';
-import '../capabilities/primitives/cron/cron_capability.dart';
-import '../capabilities/shared/realtime/realtime_bus.dart';
+
 import '../http/runtime.dart';
 import '../http/web_socket/upgrade.dart';
-import '../process/metrics/metrics.dart';
-import 'capabilities/server_capabilities.dart';
 
 /// Waits for SIGTERM or SIGINT, then shuts [server] down without cutting
 /// what is in flight, and completes once it is down.
@@ -147,13 +146,12 @@ Future<void> shutDown(
   await closeServices();
 }
 
-/// Closes the services of this isolate, in the reverse order of
-/// [serverCapabilities], so each closes once its last users have: the loop
-/// of the crons, the consumers of the queues once the jobs they run end,
-/// then `auth`, whose clients fetch the keys of Google and Apple, the
-/// storage, the SMS and the mail, which those jobs may still use, then the
-/// database and Valkey, each only when it was open, and last the port of
-/// the metrics hub, which would otherwise keep the isolate alive.
+/// Releases the services of this isolate, then closes its capabilities in
+/// the reverse order they opened, so each closes once its last users have:
+/// the loop of the crons, the consumers of the queues once the jobs they run
+/// end, then `auth`, the storage, the SMS and the mail, which those jobs may
+/// still use, then the database and Valkey, and last the port of the metrics
+/// hub, which would otherwise keep the isolate alive.
 ///
 /// [shutDown] calls it once the server is down; an isolate of a production
 /// server that opened its services but could not listen calls it alone.
@@ -163,8 +161,6 @@ Future<void> shutDown(
 /// ```
 @internal
 Future<void> closeServices() async {
-  for (final capability in serverCapabilities().reversed) {
-    await capability.close();
-  }
+  await ServicesStartup.closeCurrent();
   Metrics.appended = null;
 }

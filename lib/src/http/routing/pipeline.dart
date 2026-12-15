@@ -36,7 +36,7 @@ import '../runtime.dart';
 
 /// A function that answers the request of a [RequestContext].
 ///
-/// Every route of `routes/` and every [RouteTable] is one, so they compose
+/// Every route of `backend/lib/` and every [RouteTable] is one, so they compose
 /// freely.
 ///
 /// ```dart
@@ -47,7 +47,7 @@ typedef Handler = FutureOr<Response> Function(RequestContext context);
 /// A function that wraps a [Handler] in another, to act before the request
 /// reaches it or after it answered.
 ///
-/// A `_middleware.dart` file of `routes/` declares one named `middleware`,
+/// A `_middleware.dart` file of `backend/lib/` declares one named `middleware`,
 /// which wraps every route of its folder and below.
 ///
 /// ```dart

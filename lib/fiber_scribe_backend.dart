@@ -50,7 +50,7 @@
 /// `RouteSocket` to the route.
 ///
 /// ```dart
-/// // routes/hello/[name].dart
+/// // backend/lib/hello/[name].dart
 /// import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 ///
 /// class HelloGet extends Get<void> {
@@ -62,7 +62,6 @@
 /// ```
 library;
 
-export 'capabilities.dart';
+export 'package:fiber_scribe_services/fiber_scribe_services.dart';
+
 export 'http.dart';
-export 'process.dart';
-export 'types.dart';

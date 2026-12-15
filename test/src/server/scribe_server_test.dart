@@ -34,9 +34,9 @@ import 'dart:io';
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:test/test.dart';
 
-import '../capabilities/messages/smtp/support/mail_environment.dart' show smtpTestUrl;
-import '../capabilities/storage/bucket/support/environment.dart' show createS3Buckets, s3TestUrl;
+import '../support/bucket_environment.dart' show createS3Buckets, s3TestUrl;
 import '../support/clients.dart';
+import '../support/mail_environment.dart' show smtpTestUrl;
 
 String _required(String name) => Platform.environment[name] ?? (throw StateError('$name is not set'));
 

@@ -45,7 +45,7 @@ import '../web_socket/upgrade.dart';
 /// that took this path would answer only once deployed, and differently
 /// from what its developer saw. The server keeps it in the table of the
 /// engine in both modes, ahead of every route of the project, so a route
-/// with a parameter at the root, such as `routes/[id].dart`, never answers
+/// with a parameter at the root, such as `backend/lib/[id].dart`, never answers
 /// it, and it answers 404 in production; `scribe build` refuses a route
 /// file whose path is this one or below it.
 const alchemyPath = '/_alchemy';

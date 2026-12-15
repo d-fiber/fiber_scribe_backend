@@ -44,7 +44,7 @@ part of '../runtime.dart';
 /// senders each sign their own way.
 ///
 /// ```dart
-/// // routes/todos/purge.dart, called by a job with the internal secret
+/// // backend/lib/todos/purge.dart, called by a job with the internal secret
 /// class TodoPurge extends Internal<void> {
 ///   @override
 ///   Future<Result> call(RequestContext<void> context) async {

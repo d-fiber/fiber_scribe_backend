@@ -31,23 +31,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:engine/engine.dart' as engine;
+import 'package:fiber_scribe_services/backend.dart';
 import 'package:meta/meta.dart';
 
-import '../capabilities/security/auth/auth_capability.dart';
-import '../capabilities/storage/database/database_capability.dart';
+import '../http/auth/account_authentication.dart';
 import '../http/middleware/request_scope_middleware.dart';
 import '../http/routing/pipeline.dart';
 import '../http/runtime.dart';
-import '../process/config/environment.dart';
-import '../process/config/sealed_environment.dart';
-import '../process/logging/logger.dart';
-import '../process/metrics/metrics.dart';
-import '../types/errors/programming_error.dart';
-import 'capabilities/capability.dart';
-import 'capabilities/server_capabilities.dart';
 import 'engine_table.dart';
 import 'scribe_server.dart';
-import 'server_migrations.dart';
 
 /// What a [ScribeServer] does once [ScribeServer.run] is called: it sets
 /// the environment, opens the services of an isolate, and starts, reloads
@@ -73,19 +65,14 @@ final class ServerBoot {
   /// The server of the project, whose members say what it declares.
   final ScribeServer server;
 
-  /// Opens every service of this isolate in the order
-  /// [ScribeServer.run] describes, migrates the database, and starts the
-  /// reactions, the consumers and the crons, for a server of [isolates]
-  /// isolates listening on [address] and [port].
+  /// Opens the capabilities and starts the services of this isolate, then
+  /// runs `init`, for a server of [isolates] isolates listening on [address]
+  /// and [port].
   ///
   /// The log is configured first, in each isolate, since its level and
-  /// format are static state of the isolate. The capabilities then open in
-  /// the order of [serviceCapabilities], each when the project uses it; the
-  /// models are registered, the tables of what opened and the migrations of
-  /// the project are registered through [ServerMigrations], `init` runs,
-  /// then the [workerCapabilities] open on the queues and the crons the
-  /// project and the capabilities gathered. Once the database has migrated,
-  /// every capability that opened starts, in the same order.
+  /// format are static state of the isolate. [ScribeServer.initializeServices]
+  /// then opens the capabilities the environment configures, migrates the
+  /// database and creates the services, and `init` runs once they are ready.
   Future<void> open(
     Environment environment,
     InternetAddress address,
@@ -93,34 +80,8 @@ final class ServerBoot {
     required int isolates,
   }) async {
     Logger.configureFrom(environment);
-    final opening = CapabilityOpening(
-      environment,
-      isolates: isolates,
-      queues: server.queues,
-      crons: server.crons,
-    );
-    final opened = <Capability>[];
-    for (final capability in serviceCapabilities(roles: server.roles)) {
-      if (await capability.open(opening)) opened.add(capability);
-    }
-    server.registerModels();
-    bool isOpen(String name) => opened.any((each) => each.name == name);
-    ServerMigrations(
-      mail: isOpen('mail'),
-      bucket: isOpen('bucket'),
-      auth: isOpen('auth'),
-      app: server.registerMigrations,
-      queue: opening.queues.isNotEmpty,
-      cron: opening.crons.isNotEmpty,
-    ).register();
+    await server.initializeServices(isolates: isolates);
     await server.init(address, port);
-    for (final capability in workerCapabilities()) {
-      if (await capability.open(opening)) opened.add(capability);
-    }
-    await DatabaseCapability.migrate();
-    for (final capability in opened) {
-      capability.start();
-    }
   }
 
   /// Sets [Environment.current] to [ScribeServer.fileVariables] under the
@@ -169,7 +130,7 @@ final class ServerBoot {
   /// where the owner filter of the tables reads it;
   /// [refusedSocketOpenings], which turns a WebSocket upgrade any
   /// middleware below refused into the close code of its refusal; then,
-  /// with a role, the authentication of `auth`, before the global
+  /// once `auth` is open, [accountAuthentication], before the global
   /// middleware of the project.
   ///
   /// CORS, the security headers and the deadline of a route are the
@@ -179,7 +140,7 @@ final class ServerBoot {
   /// handlers as the engine has routes.
   Pipeline protection() {
     final scope = const Pipeline().addMiddleware(requestScope()).addMiddleware(refusedSocketOpenings());
-    return server.roles.isEmpty ? scope : scope.addMiddleware(AuthCapability.authentication());
+    return AuthCapability.isOpen ? scope.addMiddleware(accountAuthentication()) : scope;
   }
 
   /// Starts serving on [address] and [port], in development, which serves

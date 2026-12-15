@@ -29,11 +29,11 @@
 
 part of '../runtime.dart';
 
-/// One route of a project: the path a file of `routes/` answers, the
+/// One route of a project: the path a file of `backend/lib/` answers, the
 /// classes of that file, and the middleware of the folders above it.
 ///
 /// The server of a project serves a flat list of these, which `scribe dev`
-/// and `scribe build` write from `routes/` (`buildRoutes()` in the
+/// and `scribe build` write from `backend/lib/` (`buildRoutes()` in the
 /// generated `routes.dart`): one route per file, two for the `index.dart`
 /// of a folder, which answers its path with and without the slash at its
 /// end. The list has the shape the engine routes by, a pattern per route
@@ -43,11 +43,11 @@ part of '../runtime.dart';
 ///
 /// [pattern] is the whole path, its parameters written `<name>` as the
 /// engine reads them ([routePatternNames]). [folder] is the part of it the
-/// folder of the file answers, `/` for `routes/` itself: a route reads
+/// folder of the file answers, `/` for `backend/lib/` itself: a route reads
 /// [Request.url] after it and the parameters of the folder in
 /// [RequestContext.mountedParams], its own in [Request.params], as it did
 /// when each folder was a mounted router. [middleware] wraps the route,
-/// the outermost first: those of `routes/_middleware.dart` and of every
+/// the outermost first: those of `backend/lib/_middleware.dart` and of every
 /// folder down to the file's own. They run once per request, and only for
 /// the route that answers it, so a path no route serves never reaches
 /// them.
@@ -91,7 +91,7 @@ final class ScribeRoute {
   final String pattern;
 
   /// The part of [pattern] the folder of the route answers, `/` for
-  /// `routes/` itself, such as `/users/<id>`.
+  /// `backend/lib/` itself, such as `/users/<id>`.
   final String folder;
 
   /// The middleware that wraps [endpoints], the outermost first.
