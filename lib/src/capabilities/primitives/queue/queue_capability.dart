@@ -178,7 +178,7 @@ abstract final class QueueCapability {
   static Broker get broker => _runtime?.broker ?? (throw BindingError('queue', 'QueueCapability.open'));
 
   /// How many messages wait in each queue, `null` where the broker cannot
-  /// tell, for a `Service` route of the project; empty before [open].
+  /// tell, for an `Internal` route of the project; empty before [open].
   ///
   /// ```dart
   /// final waiting = await QueueCapability.status(); // {'welcome-emails': 3, ...}

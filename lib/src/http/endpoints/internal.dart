@@ -34,8 +34,8 @@ part of '../runtime.dart';
 /// [T].
 ///
 /// A route that only the project's own services may call must not be
-/// reachable by a browser that guesses its address. A [Service] answers
-/// only a request that carries the secret of the `INTERNAL_SECRET`
+/// reachable by a browser that guesses its address. An [Internal] route
+/// answers only a request that carries the secret of the `INTERNAL_SECRET`
 /// variable in its `x-internal-secret` header, compared in a time that
 /// does not reveal it; any other request gets a `401` before the body is
 /// decoded, and [RequestContext.caller] is `Caller.service` in [call].
@@ -45,16 +45,16 @@ part of '../runtime.dart';
 ///
 /// ```dart
 /// // routes/todos/purge.dart, called by a job with the internal secret
-/// class TodoPurge extends Service<void> {
+/// class TodoPurge extends Internal<void> {
 ///   @override
 ///   Future<Result> call(RequestContext<void> context) async {
 ///     ...
 ///   }
 /// }
 /// ```
-abstract class Service<T> extends _BodyEndpoint<T> {
-  /// A service endpoint.
-  const Service();
+abstract class Internal<T> extends _BodyEndpoint<T> {
+  /// A route only the services of the project call.
+  const Internal();
 
   @override
   HttpMethod get method => HttpMethod.post;

@@ -39,7 +39,7 @@ import 'package:test/test.dart';
 
 import '../../support/serving.dart';
 
-final class _Job extends Service<void> {
+final class _Job extends Internal<void> {
   @override
   Result call(RequestContext<void> context) => const Ok('done');
 }
