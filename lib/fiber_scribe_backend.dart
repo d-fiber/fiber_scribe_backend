@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// The runtime of scribe in one import: every family of `package:scribe`,
-/// `types.dart`, `process.dart`, `http.dart` and `capabilities.dart`,
-/// re-exported, so a project imports this file and nothing else;
+/// The runtime of scribe in one import: every family of
+/// `package:fiber_scribe_backend`, `types.dart`, `process.dart`, `http.dart`
+/// and `capabilities.dart`, re-exported, so a project imports this file and nothing else;
 /// `testing.dart` stays apart, for tests. The clients of the services,
 /// Postgres, Valkey, AWS and Google, stay inside scribe: a project reaches
 /// them only through its capabilities.
@@ -51,7 +51,7 @@
 ///
 /// ```dart
 /// // routes/hello/[name].dart
-/// import 'package:scribe/scribe.dart';
+/// import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 ///
 /// class HelloGet extends Get<void> {
 ///   @override

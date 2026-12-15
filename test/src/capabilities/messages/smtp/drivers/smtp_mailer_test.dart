@@ -31,8 +31,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/types.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/types.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_smtp_server.dart';

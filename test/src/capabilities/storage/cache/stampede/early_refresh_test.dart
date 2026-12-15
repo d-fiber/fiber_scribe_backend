@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/storage/cache/stampede/early_refresh.dart';
+import 'package:fiber_scribe_backend/src/capabilities/storage/cache/stampede/early_refresh.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -30,7 +30,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/scribe.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:test/test.dart';
 
 import '../../../../messages/sms/support/fake_provider.dart';

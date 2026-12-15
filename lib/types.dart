@@ -35,7 +35,7 @@
 /// It depends on no other family, so the others build on it.
 ///
 /// ```dart
-/// import 'package:scribe/types.dart';
+/// import 'package:fiber_scribe_backend/types.dart';
 ///
 /// const refusal = Refusal.missing('No todo numbered 7.');
 /// final id = Identifier.next();

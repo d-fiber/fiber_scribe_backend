@@ -30,14 +30,14 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/brevo_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/ovh_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/sns_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/twilio_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/vonage_sender.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
-import 'package:scribe/src/clients/cloud/aws/aws_credential_chain.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/brevo_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/ovh_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/sns_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/twilio_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/vonage_sender.dart';
+import 'package:fiber_scribe_backend/src/clients/cloud/aws/aws_api.dart';
+import 'package:fiber_scribe_backend/src/clients/cloud/aws/aws_credential_chain.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_provider.dart';

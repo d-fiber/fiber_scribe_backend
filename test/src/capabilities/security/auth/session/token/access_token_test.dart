@@ -29,11 +29,11 @@
 
 import 'dart:convert';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/access_token.dart';
-import 'package:scribe/src/capabilities/security/auth/session/token/session_keys.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/session/token/access_token.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/session/token/session_keys.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 const _secret = 'a-session-secret-of-at-least-32-characters';

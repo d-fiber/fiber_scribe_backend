@@ -44,7 +44,7 @@ typedef CacheWrite = (String key, String value, Duration ttl);
 /// against.
 ///
 /// Valkey fills it in production; a test fills it with the in-memory store
-/// of `package:scribe/testing.dart`. Both pass the same conformity suite,
+/// of `package:fiber_scribe_backend/testing.dart`. Both pass the same conformity suite,
 /// which is what makes them interchangeable.
 abstract interface class CacheStore {
   /// The store of every cache, null until [use] gives one.

@@ -29,8 +29,8 @@
 
 import 'dart:async';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/http/metrics/metrics_endpoint.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/http/metrics/metrics_endpoint.dart';
 import 'package:test/test.dart';
 
 import '../../support/serving.dart';

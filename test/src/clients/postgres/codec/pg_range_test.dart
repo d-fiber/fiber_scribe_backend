@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:scribe/scribe.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:test/test.dart';
 
 Object? _throughJson(Object? value) => jsonDecode(jsonEncode(value));

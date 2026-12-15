@@ -31,7 +31,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/clients/cloud/signing/payload_hash.dart';
+import 'package:fiber_scribe_backend/src/clients/cloud/signing/payload_hash.dart';
 import 'package:test/test.dart';
 
 void main() {

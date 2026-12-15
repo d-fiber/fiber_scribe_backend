@@ -27,13 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/brevo_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/ovh_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/sns_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/twilio_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/drivers/vonage_sender.dart';
-import 'package:scribe/src/capabilities/messages/sms/transport/sms_url.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/brevo_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/ovh_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/sns_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/twilio_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/drivers/vonage_sender.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/transport/sms_url.dart';
 import 'package:test/test.dart';
 
 Matcher _naming(String variable) => isA<ConfigurationError>().having(

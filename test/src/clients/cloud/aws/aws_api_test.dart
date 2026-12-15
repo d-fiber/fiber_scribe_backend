@@ -29,7 +29,7 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/clients/cloud/aws/aws_api.dart';
+import 'package:fiber_scribe_backend/src/clients/cloud/aws/aws_api.dart';
 import 'package:test/test.dart';
 
 import '../../../support/clients.dart';

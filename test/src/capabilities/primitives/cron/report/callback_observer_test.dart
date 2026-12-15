@@ -29,8 +29,8 @@
 
 import 'dart:async';
 
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_retry.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/run/cron_retry.dart';
 import 'package:test/test.dart';
 
 import '../support/cron_harness.dart';

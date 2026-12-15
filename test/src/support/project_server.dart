@@ -30,11 +30,11 @@
 import 'dart:isolate';
 import 'dart:math';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/postgres_state_store.dart';
-import 'package:scribe/src/capabilities/primitives/cron/state/state_store.dart';
-import 'package:scribe/src/capabilities/storage/cache/drivers/valkey_cache_store.dart';
-import 'package:scribe/src/clients/postgres/database/database.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/state/postgres_state_store.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/state/state_store.dart';
+import 'package:fiber_scribe_backend/src/capabilities/storage/cache/drivers/valkey_cache_store.dart';
+import 'package:fiber_scribe_backend/src/clients/postgres/database/database.dart';
 
 final class _Ping extends JsonModel {
   const _Ping();

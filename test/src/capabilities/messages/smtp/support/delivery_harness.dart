@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/process.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/process.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 /// A mailer that fails every send with [failure], counting the tries.

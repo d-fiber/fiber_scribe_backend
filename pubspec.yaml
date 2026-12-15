@@ -1,4 +1,4 @@
-name: scribe
+name: fiber_scribe_backend
 description: The runtime of scribe, a backend framework for Dart where each file of routes/ answers one path.
 version: 1.0.0
 publish_to: none
@@ -9,7 +9,10 @@ environment:
 dependencies:
   decimal: ^3.2.6
   engine:
-    path: ../../core/bindings/dart
+    git:
+      url: https://github.com/d-fiber/fiber_scribe.git
+      path: engine
+      ref: 93aa8b845d4ab494868506b1f66690fcdd27e58a
   http_parser: ^4.1.2
   matcher: ^0.12.17
   meta: ^1.19.0

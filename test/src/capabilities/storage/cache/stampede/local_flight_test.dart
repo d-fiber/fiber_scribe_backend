@@ -29,9 +29,9 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/storage/cache/stampede/local_flight.dart';
-import 'package:scribe/testing.dart';
-import 'package:scribe/types.dart';
+import 'package:fiber_scribe_backend/src/capabilities/storage/cache/stampede/local_flight.dart';
+import 'package:fiber_scribe_backend/testing.dart';
+import 'package:fiber_scribe_backend/types.dart';
 import 'package:test/test.dart';
 
 void main() {

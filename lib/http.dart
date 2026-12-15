@@ -34,7 +34,7 @@
 /// per-request scope and `serve`.
 ///
 /// ```dart
-/// import 'package:scribe/http.dart';
+/// import 'package:fiber_scribe_backend/http.dart';
 ///
 /// class Welcome extends Get<void> {
 ///   @override

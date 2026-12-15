@@ -31,7 +31,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/digests.dart';
 import 'package:test/test.dart';
 
 /// A random text of up to [max] characters, from ASCII to emoji.

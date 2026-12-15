@@ -31,8 +31,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/messages/smtp/suppression/suppression_list.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/smtp/suppression/suppression_list.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -32,7 +32,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:test/test.dart';
 
-import '../../../scribe.dart';
+import '../../../fiber_scribe_backend.dart';
 import '../context_double.dart';
 import 'status.dart';
 

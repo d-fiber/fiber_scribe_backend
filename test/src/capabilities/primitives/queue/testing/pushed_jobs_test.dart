@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/types.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/types.dart';
 import 'package:test/test.dart';
 
 import '../support/jobs.dart';

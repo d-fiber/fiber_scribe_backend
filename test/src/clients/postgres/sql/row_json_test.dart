@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/sql/row_json.dart';
+import 'package:fiber_scribe_backend/src/clients/postgres/sql/row_json.dart';
 import 'package:test/test.dart';
 
 void main() {

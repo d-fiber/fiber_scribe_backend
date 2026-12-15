@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 
 /// What a store that fails throws unless told otherwise, the [Exception] of a
 /// Valkey that does not answer.

@@ -30,7 +30,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/types.dart';
+import 'package:fiber_scribe_backend/types.dart';
 import 'package:test/test.dart';
 
 void main() {

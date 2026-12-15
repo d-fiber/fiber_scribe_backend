@@ -31,8 +31,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/realtime_bus.dart';
 import 'package:test/test.dart';
 
 final class _Echo extends Subscription {

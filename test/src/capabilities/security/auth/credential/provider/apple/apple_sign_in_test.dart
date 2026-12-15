@@ -29,10 +29,10 @@
 
 import 'dart:convert';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/digests.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
-import 'package:scribe/src/capabilities/security/auth/tables/gen/database.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/digests.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/tables/gen/database.dart';
 import 'package:test/test.dart';
 
 import '../../../support/auth_harness.dart';

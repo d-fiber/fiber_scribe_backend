@@ -30,7 +30,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import '../../../../support/clients.dart';
 
 /// The value of the test variable [name], or a failure that says how to

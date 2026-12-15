@@ -29,8 +29,8 @@
 
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/shared/realtime/realtime_bus.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/realtime_bus.dart';
 
 final class _Slow extends Get<void> {
   @override

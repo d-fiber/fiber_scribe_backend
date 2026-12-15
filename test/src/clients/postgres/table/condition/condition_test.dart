@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/clients/postgres/sql/sql_statement.dart';
 import 'package:test/test.dart';
 
 import '../../models/everything.dart';

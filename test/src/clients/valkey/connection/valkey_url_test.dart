@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import 'package:fiber_scribe_backend/src/clients/valkey/connection/valkey_url.dart';
+import 'package:fiber_scribe_backend/src/types/errors/programming_error.dart';
 import 'package:test/test.dart';
 
 Matcher _refusedNaming(String text) => throwsA(

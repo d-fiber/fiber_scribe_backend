@@ -29,7 +29,7 @@
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-import '../../../../../../scribe.dart';
+import '../../../../../../fiber_scribe_backend.dart';
 
 /// A row of `__storage_objects__`, declared by `indexedObjects` in `scribe.yaml`.
 final class IndexedObject implements JsonModel {

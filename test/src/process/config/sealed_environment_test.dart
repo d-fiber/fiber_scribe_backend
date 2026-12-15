@@ -31,9 +31,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:engine/kit.dart';
-import 'package:scribe/src/process/config/environment.dart';
-import 'package:scribe/src/process/config/sealed_environment.dart';
-import 'package:scribe/src/types/errors/programming_error.dart';
+import 'package:fiber_scribe_backend/src/process/config/environment.dart';
+import 'package:fiber_scribe_backend/src/process/config/sealed_environment.dart';
+import 'package:fiber_scribe_backend/src/types/errors/programming_error.dart';
 import 'package:test/test.dart';
 
 void main() {

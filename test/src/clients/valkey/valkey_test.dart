@@ -31,8 +31,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/clients/valkey/pubsub/valkey_subscriber.dart';
+import 'package:fiber_scribe_backend/src/clients/valkey/connection/valkey_url.dart';
+import 'package:fiber_scribe_backend/src/clients/valkey/pubsub/valkey_subscriber.dart';
 import 'package:test/test.dart';
 import '../../support/clients.dart';
 

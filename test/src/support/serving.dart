@@ -30,7 +30,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 
 /// The body of the 404 of a path no route serves, the JSON the engine
 /// answers and that scribe's own routers answer too.

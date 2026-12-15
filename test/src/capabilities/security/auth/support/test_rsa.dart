@@ -30,7 +30,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
 
 /// The modulus of a 2048-bit RSA key made with OpenSSL 3.6.1 for these
 /// tests only.

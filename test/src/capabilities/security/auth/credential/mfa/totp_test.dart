@@ -29,10 +29,10 @@
 
 import 'dart:convert';
 
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/recovery_codes.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/totp.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base32.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/sealed_box.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/credential/mfa/recovery_codes.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/credential/mfa/totp.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/encoding/base32.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/sealed_box.dart';
 import 'package:test/test.dart';
 
 final _rfcSecret = utf8.encode('12345678901234567890');

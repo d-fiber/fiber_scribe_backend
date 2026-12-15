@@ -31,7 +31,7 @@
 
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:scribe/scribe.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import '../../everything.dart';
 import '../../shop.dart';
 

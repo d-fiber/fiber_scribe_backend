@@ -31,9 +31,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/encoding/cose_key.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/passkey/webauthn/webauthn.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/credential/passkey/encoding/cose_key.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/credential/passkey/webauthn/webauthn.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
 import 'package:test/test.dart';
 
 import '../../../support/virtual_authenticator.dart';

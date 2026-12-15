@@ -30,7 +30,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:scribe/src/process/logging/trace_context.dart';
+import 'package:fiber_scribe_backend/src/process/logging/trace_context.dart';
 import 'package:test/test.dart';
 
 import '../../../support/clients.dart';

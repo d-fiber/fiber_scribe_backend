@@ -31,8 +31,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:engine/kit.dart' show mimeSegments;
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/src/capabilities/messages/smtp/transport/mime_message.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/smtp/transport/mime_message.dart';
 import 'package:test/test.dart';
 
 String _message(Email email, {DateTime? at}) {

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/clients/postgres/evolution/schema_difference.dart';
+import 'package:fiber_scribe_backend/src/clients/postgres/evolution/schema_difference.dart';
 import 'package:test/test.dart';
 
 void main() {

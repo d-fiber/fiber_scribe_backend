@@ -30,13 +30,13 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/security/auth/credential/mfa/totp.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/auth_emails.dart';
-import 'package:scribe/src/capabilities/security/auth/message/mail/notice_emails.dart';
-import 'package:scribe/src/clients/valkey/connection/valkey_url.dart';
-import 'package:scribe/src/http/rate_limit/drivers/valkey_rate_limiter.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/credential/mfa/totp.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/message/mail/auth_emails.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/message/mail/notice_emails.dart';
+import 'package:fiber_scribe_backend/src/clients/valkey/connection/valkey_url.dart';
+import 'package:fiber_scribe_backend/src/http/rate_limit/drivers/valkey_rate_limiter.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 import '../../../../support/clients.dart';

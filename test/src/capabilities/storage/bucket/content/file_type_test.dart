@@ -30,7 +30,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:scribe/capabilities.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
 import 'package:test/test.dart';
 
 Uint8List _bytes(List<int> head) => Uint8List.fromList([...head, ...List.filled(16, 0x20)]);

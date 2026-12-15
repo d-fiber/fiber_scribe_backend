@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:mocktail/mocktail.dart';
-import '../../scribe.dart';
+import '../../fiber_scribe_backend.dart';
 
 /// The mocked context a [TestRequestContext] hands to a route, whose
 /// decoded body is a [T].

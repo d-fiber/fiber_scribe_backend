@@ -30,8 +30,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/security/auth/crypto/encoding/base64_url.dart';
 
 import 'fake_apple.dart';
 import 'test_rsa.dart';

@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/queue/addressing/queue_keys.dart';
 import 'package:test/test.dart';
 
 String _tagOf(String key) {

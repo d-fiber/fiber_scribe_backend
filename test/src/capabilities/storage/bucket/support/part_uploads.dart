@@ -31,8 +31,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/storage/bucket/object_store.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/storage/bucket/object_store.dart';
 import 'package:test/test.dart';
 
 /// [length] bytes that differ from one position to the next, so that a

@@ -29,9 +29,9 @@
 
 import 'dart:async';
 
-import 'package:scribe/process.dart';
-import 'package:scribe/src/capabilities/primitives/queue/loop/polling_loop.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/process.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/queue/loop/polling_loop.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 final class _Down implements Exception {

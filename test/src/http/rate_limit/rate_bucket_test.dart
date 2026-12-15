@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:scribe/http.dart';
+import 'package:fiber_scribe_backend/http.dart';
 import 'package:test/test.dart';
 
 void main() {

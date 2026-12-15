@@ -27,15 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/server/capabilities/auth_opening.dart';
-import 'package:scribe/src/server/capabilities/bucket_opening.dart';
-import 'package:scribe/src/server/capabilities/capability.dart';
-import 'package:scribe/src/server/capabilities/cron_opening.dart';
-import 'package:scribe/src/server/capabilities/mail_opening.dart';
-import 'package:scribe/src/server/capabilities/queue_opening.dart';
-import 'package:scribe/src/server/capabilities/server_capabilities.dart';
-import 'package:scribe/src/server/capabilities/sms_opening.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/auth_opening.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/bucket_opening.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/capability.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/cron_opening.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/mail_opening.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/queue_opening.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/server_capabilities.dart';
+import 'package:fiber_scribe_backend/src/server/capabilities/sms_opening.dart';
 import 'package:test/test.dart';
 
 void main() {

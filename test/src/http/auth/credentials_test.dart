@@ -29,8 +29,8 @@
 
 import 'dart:convert';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/http/auth/credentials.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/http/auth/credentials.dart';
 import 'package:test/test.dart';
 
 Request _request(Map<String, String> headers) {

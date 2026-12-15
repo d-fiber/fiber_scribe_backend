@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/http.dart';
-import 'package:scribe/src/http/rate_limit/drivers/local_rate_limiter.dart';
+import 'package:fiber_scribe_backend/http.dart';
+import 'package:fiber_scribe_backend/src/http/rate_limit/drivers/local_rate_limiter.dart';
 import 'package:test/test.dart';
 
 RateLimit _limit({

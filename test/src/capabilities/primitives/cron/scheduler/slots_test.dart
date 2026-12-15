@@ -29,7 +29,7 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/primitives/cron/scheduler/slots.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/scheduler/slots.dart';
 import 'package:test/test.dart';
 
 void main() {

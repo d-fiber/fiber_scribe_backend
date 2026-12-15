@@ -32,7 +32,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:engine/engine.dart' as engine;
-import 'package:scribe/src/http/runtime.dart';
+import 'package:fiber_scribe_backend/src/http/runtime.dart';
 import 'package:test/test.dart';
 
 final class _Echo extends Subscription {

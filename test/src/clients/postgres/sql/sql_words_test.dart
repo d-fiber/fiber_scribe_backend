@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:engine/kit.dart' show OnChange, PolicyTest;
-import 'package:scribe/src/clients/postgres/sql/sql_statement.dart';
-import 'package:scribe/src/clients/postgres/table/condition/condition.dart';
+import 'package:fiber_scribe_backend/src/clients/postgres/sql/sql_statement.dart';
+import 'package:fiber_scribe_backend/src/clients/postgres/table/condition/condition.dart';
 import 'package:test/test.dart';
 
 String _sqlOf(Condition condition) {

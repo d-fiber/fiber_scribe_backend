@@ -27,14 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/capabilities.dart';
-import 'package:scribe/process.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_news.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/cron_observer.dart';
-import 'package:scribe/src/capabilities/primitives/cron/report/observer_chain.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/cron_try.dart';
-import 'package:scribe/src/capabilities/primitives/cron/run/outcome.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/capabilities.dart';
+import 'package:fiber_scribe_backend/process.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/report/cron_news.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/report/cron_observer.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/report/observer_chain.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/run/cron_try.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/cron/run/outcome.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 final class _Recorder implements CronObserver {

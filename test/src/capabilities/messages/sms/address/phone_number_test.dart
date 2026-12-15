@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/src/capabilities/messages/sms/address/phone_number.dart';
+import 'package:fiber_scribe_backend/src/capabilities/messages/sms/address/phone_number.dart';
 import 'package:test/test.dart';
 
 void main() {

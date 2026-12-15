@@ -29,7 +29,7 @@
 
 import 'package:test/test.dart';
 
-import '../../../scribe.dart';
+import '../../../fiber_scribe_backend.dart';
 
 /// Expects the body of [result], decoded as JSON, to equal
 /// [expectedBody]; [result] is a [Response] or any other [Result].

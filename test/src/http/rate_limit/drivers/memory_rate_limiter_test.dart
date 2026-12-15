@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:scribe/http.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/http.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 const _limit = RateLimit(key: 'memo', limit: 2, window: Duration(minutes: 1));

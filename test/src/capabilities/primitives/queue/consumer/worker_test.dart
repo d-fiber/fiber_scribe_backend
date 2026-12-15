@@ -31,13 +31,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/primitives/queue/addressing/queue_keys.dart';
-import 'package:scribe/src/capabilities/primitives/queue/consumer/worker.dart';
-import 'package:scribe/src/capabilities/primitives/queue/job/envelope.dart';
-import 'package:scribe/src/capabilities/primitives/queue/sending/delayed/valkey_delayed_jobs.dart';
-import 'package:scribe/src/capabilities/shared/job_seal.dart';
-import 'package:scribe/testing.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/queue/addressing/queue_keys.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/queue/consumer/worker.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/queue/job/envelope.dart';
+import 'package:fiber_scribe_backend/src/capabilities/primitives/queue/sending/delayed/valkey_delayed_jobs.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/job_seal.dart';
+import 'package:fiber_scribe_backend/testing.dart';
 import 'package:test/test.dart';
 
 import '../../../../support/clients.dart';

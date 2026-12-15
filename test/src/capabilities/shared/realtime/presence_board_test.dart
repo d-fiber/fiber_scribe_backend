@@ -29,11 +29,11 @@
 
 import 'dart:async';
 
-import 'package:scribe/src/capabilities/shared/realtime/presence.dart';
-import 'package:scribe/src/capabilities/shared/realtime/presence_board.dart';
-import 'package:scribe/src/capabilities/shared/realtime/topic.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/memory_transport.dart';
-import 'package:scribe/src/capabilities/shared/realtime/transport/realtime_transport.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/presence.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/presence_board.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/topic.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/transport/memory_transport.dart';
+import 'package:fiber_scribe_backend/src/capabilities/shared/realtime/transport/realtime_transport.dart';
 import 'package:test/test.dart';
 
 final class _HeldBack implements RealtimeTransport {

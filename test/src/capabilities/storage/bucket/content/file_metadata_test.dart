@@ -30,8 +30,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:scribe/scribe.dart';
-import 'package:scribe/src/capabilities/storage/bucket/content/file_metadata.dart';
+import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:fiber_scribe_backend/src/capabilities/storage/bucket/content/file_metadata.dart';
 import 'package:test/test.dart';
 
 import '../support/images.dart';
