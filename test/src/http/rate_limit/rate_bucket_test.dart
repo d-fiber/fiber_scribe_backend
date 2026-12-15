@@ -27,8 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:io';
-
 import 'package:fiber_scribe_backend/http.dart';
 import 'package:test/test.dart';
 
@@ -42,30 +40,39 @@ void main() {
       expect(RateBucket.address('203.0.113.7'), 'ip:203.0.113.7');
     });
 
-    test('names an IPv4 address the way the parser writes it back', () {
-      for (final ip in [
-        '0.0.0.0',
-        '255.255.255.255',
-        '10.0.0.1',
-        '01.2.3.4',
-        '1.2.3.04',
-        '1.2.3.256',
-        '1.2.3',
-        '1.2.3.4.5',
-        '1..3.4',
-        '1.2.3.4.',
-        ' 1.2.3.4',
-        '1.2.3.4 ',
-        '1234.1.1.1',
-        '1.2.3.-4',
-      ]) {
-        final parsed = InternetAddress.tryParse(ip);
-        expect(
+    test('names an IPv4 address of four plain parts as it is', () {
+      final buckets = [
+        for (final ip in ['0.0.0.0', '255.255.255.255', '10.0.0.1']) RateBucket.address(ip),
+      ];
+
+      expect(buckets, ['ip:0.0.0.0', 'ip:255.255.255.255', 'ip:10.0.0.1']);
+    });
+
+    test('refuses an IPv4 part with a leading zero, read as octal by some systems', () {
+      final buckets = [
+        for (final ip in ['01.2.3.4', '1.2.3.04', '1.2.3.00', '::ffff:01.2.3.4']) RateBucket.address(ip),
+      ];
+
+      expect(buckets, everyElement('ip:unknown'));
+    });
+
+    test('refuses an IPv4 address that is malformed', () {
+      final buckets = [
+        for (final ip in [
+          '1.2.3.256',
+          '1.2.3',
+          '1.2.3.4.5',
+          '1..3.4',
+          '1.2.3.4.',
+          ' 1.2.3.4',
+          '1.2.3.4 ',
+          '1234.1.1.1',
+          '1.2.3.-4',
+        ])
           RateBucket.address(ip),
-          parsed == null ? 'ip:unknown' : 'ip:${parsed.address}',
-          reason: ip,
-        );
-      }
+      ];
+
+      expect(buckets, everyElement('ip:unknown'));
     });
 
     test('counts every address of one IPv6 /64 in one bucket', () {
