@@ -37,7 +37,7 @@ dependencies:
 | `package:fiber_scribe_backend/testing.dart` | the request context, the matchers, and the `testing.dart` of the services |
 | `package:fiber_scribe_backend/lints.yaml` | the rules of analysis of a scribe project |
 
-The guide is on the documentation site of scribe: [scribe](https://docs.page/d-fiber/backend).
+The guide is the documentation of scribe.
 
 ## Contributing
 

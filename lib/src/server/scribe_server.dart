@@ -55,7 +55,7 @@ import 'server_mode.dart';
 /// crons, migrates the database and creates the services. It then calls
 /// [init] and hands over to its [ServerMode]. Once `auth` is open, the routes
 /// run behind its authentication, which proves the bearer of an access token.
-/// The engine of `scribe/core/` serves it: it routes each request by the table
+/// The engine of scribe serves it: it routes each request by the table
 /// of [scribeRoutes], gives CORS for the origins of `CORS_ORIGINS`, the
 /// security headers and the deadline of each route, and answers what no route
 /// serves with the JSON of its refusals. A file is served by a route, or stored
