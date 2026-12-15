@@ -1,0 +1,156 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DART_VERSION: 3.12.2
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17.11-alpine
+        env:
+          POSTGRES_USER: backend
+          POSTGRES_PASSWORD: backend
+          POSTGRES_DB: backend
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U backend -d backend"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_TEST_URL: postgres://backend_app:backend@localhost:5432/backend?sslmode=disable
+      VALKEY_TEST_URL: valkey://:backend@localhost:6379
+      SQS_TEST_URL: sqs://us-east-1?endpoint=http://localhost:9324&create=true
+      PUBSUB_TEST_URL: pubsub://fiber-test?emulator=localhost:8085&create=true
+      S3_TEST_URL: s3://backend:backend-secret@fiber-test?endpoint=http://127.0.0.1:8333
+      GCS_TEST_URL: gs://fiber-test?emulator=127.0.0.1:4443
+      SMTP_TEST_URL: smtp://tester:secret@localhost:1025
+      MAILPIT_TEST_URL: http://127.0.0.1:8025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d
+        with:
+          sdk: ${{ env.DART_VERSION }}
+
+      - name: License headers
+        run: bash .github/headers/check.sh
+
+      - name: Reach the engine in d-fiber/fiber_scribe
+        env:
+          FIBER_SCRIBE_TOKEN: ${{ secrets.FIBER_SCRIBE_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$FIBER_SCRIBE_TOKEN" ]; then
+            echo "The secret FIBER_SCRIBE_TOKEN, a token that reads d-fiber/fiber_scribe, is missing" >&2
+            exit 1
+          fi
+          git config --global \
+            "url.https://x-access-token:${FIBER_SCRIBE_TOKEN}@github.com/d-fiber/fiber_scribe.git.insteadOf" \
+            https://github.com/d-fiber/fiber_scribe.git
+
+      - name: Resolve the package
+        run: dart pub get
+
+      - name: Formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Create the role the tests connect as
+        run: |
+          set -eu
+          container=$(docker ps --filter ancestor=postgres:17.11-alpine --format '{{.ID}}')
+          docker exec -i "$container" psql -v ON_ERROR_STOP=1 -U backend -d backend <<'SQL'
+          CREATE ROLE backend_app LOGIN PASSWORD 'backend' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+          ALTER DATABASE backend OWNER TO backend_app;
+          SQL
+
+      - name: Start Valkey with a password
+        run: |
+          set -eu
+          docker run -d --name valkey -p 6379:6379 valkey/valkey:8.1.10-alpine \
+            valkey-server --requirepass backend --save "" --appendonly no
+          for _ in $(seq 1 30); do
+            if docker exec valkey valkey-cli -a backend --no-auth-warning ping | grep -q PONG; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Valkey did not start" >&2
+          exit 1
+
+      - name: Start the SQS and Pub/Sub emulators
+        run: |
+          set -eu
+          docker run -d --name sqs -p 9324:9324 softwaremill/elasticmq-native:1.6.14
+          docker run -d --name pubsub -p 8085:8085 \
+            gcr.io/google.com/cloudsdktool/google-cloud-cli:587.0.0-emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=fiber-test
+          for _ in $(seq 1 60); do
+            if curl -s -o /dev/null localhost:9324/ && curl -s -o /dev/null localhost:8085/; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The emulators did not start" >&2
+          exit 1
+
+      - name: Start SeaweedFS and the Cloud Storage emulator
+        run: |
+          set -eu
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -v "$PWD/.github/ci/seaweedfs.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.48 server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data \
+            -volume.max=64 -master.volumeSizeLimitMB=256
+          docker run -d --name gcs -p 4443:4443 fsouza/fake-gcs-server:1.56 \
+            -scheme http -port 4443 -public-host 127.0.0.1:4443
+          for _ in $(seq 1 90); do
+            if docker exec seaweedfs curl -s -m 2 http://127.0.0.1:9333/dir/assign | grep -q '"fid"' \
+              && docker exec seaweedfs curl -s -m 2 -o /dev/null http://127.0.0.1:8888/ \
+              && curl -s -o /dev/null 127.0.0.1:8333/ \
+              && curl -s -o /dev/null 127.0.0.1:4443/storage/v1/b; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "SeaweedFS or the Cloud Storage emulator did not start" >&2
+          exit 1
+
+      - name: Start Mailpit
+        run: |
+          set -eu
+          docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.31.3 \
+            --smtp-tls-cert sans:localhost --smtp-tls-key sans:localhost \
+            --smtp-auth-accept-any --smtp-auth-allow-insecure \
+            --smtp-allowed-recipients '@example\.com$'
+          for _ in $(seq 1 30); do
+            if curl -s -o /dev/null 127.0.0.1:8025/api/v1/info; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Mailpit did not start" >&2
+          exit 1
+
+      - name: Test
+        run: dart test
