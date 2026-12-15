@@ -32,7 +32,7 @@
 library;
 
 import 'package:engine/kit.dart';
-import '../../../process/config/environment.dart';
+import 'package:fiber_scribe_services/backend.dart';
 
 /// The signature a webhook sender puts on each request, and the variable
 /// that holds the secret it signs with.

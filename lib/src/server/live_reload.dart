@@ -50,7 +50,7 @@ const _settleTime = Duration(milliseconds: 500);
 ///
 /// The development server `scribe dev` generates calls it. The process runs
 /// with the VM service on; every `.dart` file under the working directory
-/// is watched, `routes/`, `main.dart` and the generated `.scribe/` included,
+/// is watched, `backend/lib/`, `main.dart` and the generated `.scribe/` included,
 /// but not `.dart_tool/`, `build/` nor `.git/`. After a change, the VM
 /// reloads the sources of every isolate, the server is closed and
 /// [initializer] opens a new one on the new code, in the same process.

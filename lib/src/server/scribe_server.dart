@@ -29,56 +29,43 @@
 
 import 'dart:io';
 
-import '../capabilities/primitives/cron/cron_client.dart';
-import '../capabilities/primitives/queue/queue_client.dart';
-import '../capabilities/security/auth/auth_client.dart';
+import 'package:fiber_scribe_services/backend.dart';
+import 'package:fiber_scribe_services/registry.dart' show ProjectCapabilities, ServicesStartup;
+
 import '../http/routing/pipeline.dart';
 import '../http/runtime.dart';
-import '../process/config/environment.dart';
-import '../types/models/json_model.dart';
-import 'server_migrations.dart';
 import 'server_mode.dart';
 
 /// The server of a scribe project: what opens before it listens, the routes
 /// it serves, and how it starts, stops and reloads.
 ///
-/// Every project opens the same services in the same order, and only a few
-/// things differ from one project to the next: its environment file, its
-/// models and migrations, its `init`, its queues and crons, and its routes.
-/// The fixed part lives here, written and tested once, and `scribe dev` and
-/// `scribe build` generate a subclass, `App` in `.scribe/app.dart` or
-/// `build/bin/app.dart`, that overrides only what the project declares.
+/// Every project opens the same way, and only a few things differ from one
+/// project to the next: its environment file, its services, its `init` and
+/// its routes. The fixed part lives here, written and tested once, and
+/// `scribe dev` and `scribe build` generate a subclass, `App` in
+/// `.scribe/app.dart` or `build/bin/app.dart`, that overrides only what the
+/// project declares.
 ///
 /// [run] sets the [Environment], the variables of [fileVariables] under those
 /// of the process, takes the port from `PORT`, sets the level and the format of
-/// the log from `LOG_LEVEL` and `LOG_FORMAT` before any line is written, opens
-/// Valkey with `VALKEY_URL`, trusting the authority of `VALKEY_CA_CERT` when
-/// set, its pool divided among the isolates, the rate limiter and the cache on
-/// it, the keys of the cache under the `prefix` of `VALKEY_URL`, then Postgres
-/// with `DATABASE_URL` and the variables that go with it: `DATABASE_CA_CERT`,
-/// `DATABASE_ENCRYPTION_KEYS`, `DATABASE_SEARCH_KEY`, `DATABASE_READ_URL` and
-/// `DATABASE_DIRECT_URL`, each optional. It then calls [registerModels], opens
-/// the mail when `MAIL_URL` is set, the SMS when `SMS_URL` is and the storage
-/// when `BUCKET_URL` is, opens `auth` with the [roles] when the project
-/// declares one, registers the tables of what it opened and the migrations of
-/// the project, by [registerMigrations], through [ServerMigrations], calls
-/// [init], opens the queues on `QUEUE_URL` and the [crons], with the sweep of
-/// `auth` and the reconciliation of the storage, their pauses and last runs
-/// kept in Postgres, migrates the database, starts its reactions, the consumers
-/// of the queues and the loop of the crons, and hands over to its [ServerMode].
-/// With a role, the routes run behind the authentication of `auth`, which
-/// proves the bearer of an access token. The engine of `scribe/core/` serves
-/// it: it routes each request by the table of [scribeRoutes], gives CORS for
-/// the origins of `CORS_ORIGINS`, the security headers and the deadline of
-/// each route, and answers what no route serves with the JSON of its refusals.
-/// A file is served by a route, or stored in the bucket, whose public objects
-/// are read from `PUBLIC_BUCKET_URL`. Ahead of the routes, the server answers
-/// its health probes under `/_health` and, to the bearer of `METRICS_TOKEN`,
-/// the metrics of the whole process on `/_metrics`. A variable that is missing or unusable,
-/// such as a certificate that is not PEM or a key that is not 32 bytes, or a
-/// service that does not answer, stops it before it listens with a
-/// `ConfigurationError` or a [StateError] that names the variable and never
-/// quotes its value.
+/// the log from `LOG_LEVEL` and `LOG_FORMAT` before any line is written, then
+/// calls [initializeServices], the `Services.initialize()` of the services of
+/// the project, which opens the capabilities the environment configures,
+/// Valkey, Postgres, the mail, the SMS, the storage, `auth`, the queues and the
+/// crons, migrates the database and creates the services. It then calls
+/// [init] and hands over to its [ServerMode]. Once `auth` is open, the routes
+/// run behind its authentication, which proves the bearer of an access token.
+/// The engine of `scribe/core/` serves it: it routes each request by the table
+/// of [scribeRoutes], gives CORS for the origins of `CORS_ORIGINS`, the
+/// security headers and the deadline of each route, and answers what no route
+/// serves with the JSON of its refusals. A file is served by a route, or stored
+/// in the bucket, whose public objects are read from `PUBLIC_BUCKET_URL`. Ahead
+/// of the routes, the server answers its health probes under `/_health` and, to
+/// the bearer of `METRICS_TOKEN`, the metrics of the whole process on
+/// `/_metrics`. A variable that is missing or unusable, such as a certificate
+/// that is not PEM or a key that is not 32 bytes, or a service that does not
+/// answer, stops it before it listens with a `ConfigurationError` or a
+/// [StateError] that names the variable and never quotes its value.
 ///
 /// [ProductionMode] serves on several isolates, one per core unless
 /// `ISOLATES` says otherwise. Each isolate opens every service for itself
@@ -114,54 +101,43 @@ abstract base class ScribeServer {
   /// process alone.
   Map<String, String> get fileVariables => const {};
 
-  /// Registers the `fromJson` of every model the routes and queues decode.
+  /// Opens the capabilities and starts the services of the project, once in
+  /// each isolate, before [init], for a process of [isolates] isolates.
   ///
-  /// [run] calls it before [init], which may read a model, and the
-  /// development server calls it again on every hot reload, so a changed
-  /// `fromJson` takes effect without a restart.
-  void registerModels() {}
+  /// The generated server calls the `Services.initialize(isolates:)` that
+  /// `scribe generate` writes in the services of the project, which opens the
+  /// capabilities the environment configures with what the project declares,
+  /// registers its models and its migrations, migrates the database, creates
+  /// the services, then starts the queues and the crons. The default opens
+  /// the capabilities of a project that declares none, Valkey and Postgres,
+  /// and creates no service. The server releases them once it stopped
+  /// serving.
+  Future<void> initializeServices({required int isolates}) => ServicesStartup.initialize(
+    createServices: _nothing,
+    disposeServices: _nothing,
+    capabilities: const ProjectCapabilities(),
+    isolates: isolates,
+  );
 
-  /// Registers the migrations of the project, once per isolate.
+  /// Registers the `fromJson` of every model the routes and the queues
+  /// decode, again, on each hot reload of the development server, so that a
+  /// changed `fromJson` takes effect without a restart.
   ///
-  /// A second registration is refused, so a hot reload never calls it again.
-  /// The tables of scribe are no migrations and are created before any of them,
-  /// so a migration of the project may reference `__accounts__`; the database
-  /// migrates once [init] has run. In a server of several isolates, the first
-  /// migrates before the others start, which then find nothing left to apply.
-  void registerMigrations() {}
+  /// [initializeServices] registers them the first time.
+  void registerModels() {}
 
   /// The `init` of the project's `main.dart`, run once in each isolate with
   /// the [address] and [port] the server will listen on.
   ///
-  /// The mail and the storage are open, so it may send or read a file, and
-  /// the queues and the crons are not yet, so it may give the callbacks of
-  /// `SmtpCapability` and `CronCapability` before any email or cron runs.
-  /// What it registers, a callback or a family, lives in the isolate that
-  /// ran it, so each isolate of a production server runs it; a write that
-  /// must happen once per deployment belongs in a migration, which runs
-  /// once whatever the number of isolates.
+  /// The capabilities are open and the services created, so it may send an
+  /// email, read a file or call a service. What it registers, a callback or a
+  /// family, lives in the isolate that ran it, so each isolate of a
+  /// production server runs it; a write that must happen once per deployment
+  /// belongs in a migration, which runs once whatever the number of
+  /// isolates.
   Future<void> init(InternetAddress address, int port) async {}
 
-  /// The queues of `lib/`, which open on `QUEUE_URL` beside the queue of
-  /// the mail.
-  ///
-  /// A project that declares one, or that sends mail, requires
-  /// `QUEUE_URL`; otherwise no queue opens, whether it is set or not.
-  List<QueueClient<JsonModel>> get queues => const [];
-
-  /// The crons of `lib/`, whose loop starts last, once the server is ready.
-  List<CronClient> get crons => const [];
-
-  /// The roles of the accounts of `lib/`.
-  ///
-  /// A project that declares one turns `auth` on: [run] opens it with the
-  /// secrets of the environment (`SESSION_SECRET`, `TOKEN_SECRET`, and
-  /// `PUBLIC_URL` with `MAIL_URL`) before [init], adds its sweep to the
-  /// crons, and serves the routes behind its authentication. Without one,
-  /// none of these variables is read.
-  List<AuthClient> get roles => const [];
-
-  /// The flat routes of `routes/`, one [ScribeRoute] per file, which the
+  /// The flat routes of `backend/lib/`, one [ScribeRoute] per file, which the
   /// generated server returns from its `buildRoutes()`, or null, the
   /// default, for a server whose [routes] is written by hand.
   ///
@@ -173,7 +149,7 @@ abstract base class ScribeServer {
   /// every path its table does not hold.
   List<ScribeRoute>? scribeRoutes() => null;
 
-  /// The handler of `routes/`: the global middleware around a router that
+  /// The handler of `backend/lib/`: the global middleware around a router that
   /// mounts each folder.
   ///
   /// It is built once each time the server starts listening, never per
@@ -189,4 +165,7 @@ abstract base class ScribeServer {
   /// not a list of origins, stops the server with a `ConfigurationError`
   /// that names the variable, before a service opens or a migration runs.
   Future<void> run(ServerMode mode) => runServer(this, mode);
+
+  /// Creates or releases nothing, for a server without services.
+  static Future<void> _nothing() async {}
 }

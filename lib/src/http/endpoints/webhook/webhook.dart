@@ -63,7 +63,7 @@ part of '../../runtime.dart';
 /// overrides [verify].
 ///
 /// ```dart
-/// // routes/hooks/resend.dart
+/// // backend/lib/hooks/resend.dart
 /// class ResendEvents extends Webhook<EmailEvent> {
 ///   @override
 ///   WebhookSignature get signature =>

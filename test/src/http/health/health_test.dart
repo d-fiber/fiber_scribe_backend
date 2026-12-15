@@ -35,7 +35,6 @@ import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:fiber_scribe_backend/src/http/health/health.dart';
 import 'package:fiber_scribe_backend/src/http/health/health_check.dart';
 import 'package:fiber_scribe_backend/testing.dart';
-import 'package:test/test.dart';
 
 import '../../support/clients.dart';
 import '../../support/serving.dart';

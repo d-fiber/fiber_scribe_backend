@@ -31,7 +31,6 @@ import 'dart:io';
 
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:fiber_scribe_backend/testing.dart';
-import 'package:test/test.dart';
 
 Response _route(RequestContext context) {
   if (context.request.method != HttpMethod.get) {

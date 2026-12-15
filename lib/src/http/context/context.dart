@@ -222,7 +222,7 @@ This can happen if $R was not provided to the request context:
   /// names it rather than answering null.
   ///
   /// ```dart
-  /// // routes/users/[user]/posts/[id].dart, for /users/ana%20b/posts/7
+  /// // backend/lib/users/[user]/posts/[id].dart, for /users/ana%20b/posts/7
   /// context.param('user'); // ana%20b
   /// Uri.decodeComponent(context.param('user')); // ana b
   /// context.param('id'); // 7

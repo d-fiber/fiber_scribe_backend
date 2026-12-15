@@ -50,7 +50,7 @@ part of '../runtime.dart';
 /// answers like any route's.
 ///
 /// ```dart
-/// // routes/todos/index.dart, GET /todos?size=20&after=...
+/// // backend/lib/todos/index.dart, GET /todos?size=20&after=...
 /// class TodoList extends Pagination<Todo> {
 ///   @override
 ///   Future<CursorPage<Todo>> call(PaginationContext context) {

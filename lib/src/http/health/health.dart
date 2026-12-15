@@ -30,7 +30,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import '../../process/logging/logger.dart';
+import 'package:fiber_scribe_services/backend.dart';
+
 import '../messages/method.dart';
 import '../routing/pipeline.dart';
 import '../runtime.dart';

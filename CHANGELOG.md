@@ -5,6 +5,18 @@
 - `Internal` replaces the route `Service`: the `POST` only the services of the project call,
   with the secret of `INTERNAL_SECRET`. `Service` is now only the annotation of
   `fiber_scribe_services`.
+- The capabilities, their clients, `process.dart`, `types.dart` and the rate limiter move to
+  `fiber_scribe_services`, which this package depends on and re-exports from
+  `fiber_scribe_backend.dart`; `capabilities.dart`, `process.dart` and `types.dart` are no
+  longer libraries of this package.
+- `ScribeServer.initializeServices`, which the generated server overrides with the
+  `Services.initialize()` of the project, replaces `queues`, `crons`, `roles` and
+  `registerMigrations`: the services open the capabilities. `registerModels` stays, for the
+  hot reload. The server releases the services and closes the capabilities once it stopped
+  serving.
+- The authentication of `auth` around the routes is `accountAuthentication()` of the
+  server, put once `AuthCapability.isOpen`.
+- A project keeps its routes in `backend/lib/`.
 
 ## 1.0.0
 

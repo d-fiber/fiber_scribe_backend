@@ -28,8 +28,7 @@
 // in legal action.
 
 import 'package:engine/engine.dart' show trustedOrigin;
-import '../../process/config/environment.dart';
-import '../../types/errors/programming_error.dart';
+import 'package:fiber_scribe_services/backend.dart';
 
 /// The origins of the browser pages a project trusts to call it with the
 /// credentials of their user, read from `CORS_ORIGINS`.

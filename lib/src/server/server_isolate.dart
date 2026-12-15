@@ -31,9 +31,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:fiber_scribe_services/backend.dart';
 import 'package:meta/meta.dart';
-import '../process/logging/logger.dart';
-import '../process/metrics/metrics.dart';
+
 import 'scribe_server.dart';
 import 'server_boot.dart';
 import 'server_mode.dart';
