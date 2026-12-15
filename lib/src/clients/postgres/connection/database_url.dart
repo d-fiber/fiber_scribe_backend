@@ -78,9 +78,8 @@ import 'target_session.dart';
 /// as libpq reads it: a primary and its standby, or the replicas behind a
 /// read address. They share the user, the password, the database and every
 /// parameter, and are tried in their order, each new connection on the
-/// host the last one opened on, as the pool of `scribe/core/services` says
-/// (`.claude/scribe/core/services.md`, « Postgres »); with
-/// `target_session_attrs=read-write`, a host that refuses writes is passed
+/// host the last one opened on, as the pool of `scribe/core/services` does;
+/// with `target_session_attrs=read-write`, a host that refuses writes is passed
 /// like a host that is down.
 ///
 /// A host that starts with a slash is the directory of a Unix socket, as

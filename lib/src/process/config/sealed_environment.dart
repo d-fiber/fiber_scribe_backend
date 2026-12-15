@@ -42,10 +42,10 @@ const String sealedFileName = 'environment.sealed.json';
 /// file, no key, or a file of another environment.
 ///
 /// A project keeps in its `scribe.xml` the value of each variable per
-/// environment, sealed with the public key of that environment
-/// (`.claude/scribe/scribe_cli/sealed_values.md`); `scribe build` writes
-/// those of one environment into `environment.sealed.json`, and the server
-/// opens them here when it starts, before `Environment.current` is built.
+/// environment, sealed with the public key of that environment;
+/// `scribe build` writes those of one environment into
+/// `environment.sealed.json`, and the server opens them here when it starts,
+/// before `Environment.current` is built.
 /// The environment is `SCRIBE_ENVIRONMENT` of [variables], or the one the
 /// file names; its key is `SCRIBE_PRIVATE_KEY_<ENV>` of [variables], the
 /// variables of the process and of `.env`. A file without its key leaves
