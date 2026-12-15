@@ -1,0 +1,13 @@
+{
+  "identities": [
+    {
+      "name": "backend",
+      "credentials": [{ "accessKey": "backend", "secretKey": "backend-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    {
+      "name": "anonymous",
+      "actions": ["Read:fiber-dev-public", "Read:fiber-test-public"]
+    }
+  ]
+}

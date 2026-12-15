@@ -18,7 +18,7 @@ lib/                   fiber_scribe_backend.dart, http.dart, process.dart, capab
                        types.dart, testing.dart, lints.yaml, src/
 test/                  les tests, dont une partie demande Postgres, Valkey et les émulateurs
 tools/                 les générateurs des langues et des fuseaux horaires
-.github/               les scripts de vérification et dependabot
+.github/               les workflows, les scripts qu'ils lancent et dependabot
 ```
 
 | Dépôt | Visibilité | Ce qu'il porte |
@@ -65,6 +65,14 @@ local avant de pousser :
 bash .github/commits/check.sh origin/main..HEAD
 bash .github/headers/check.sh
 ```
+
+## La CI
+
+`ci.yml` vérifie les en-têtes, le format et l'analyse, puis lance tous les tests avec
+Postgres, Valkey, les émulateurs SQS, Pub/Sub, S3 et Cloud Storage, et Mailpit ;
+`commits.yml` vérifie les messages. Pour résoudre `engine`, `ci.yml` lit le secret
+`FIBER_SCRIBE_TOKEN`, un jeton qui lit `d-fiber/fiber_scribe` : sans lui, la CI s'arrête
+en le nommant.
 
 ## Travailler avec le moteur
 
