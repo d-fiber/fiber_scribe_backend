@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.0
+
+- The engine decides the idempotency of a write (`engine-v1.5.0`, with
+  `fiber_scribe_services` 3.2.2): whether a request is kept under its `Idempotency-Key` (the
+  method, the bounds of the key, its owner), what a send of the key gets (the route runs, a
+  409 with its message, or the answer replayed, a kept answer marked `no-store` forgotten),
+  and whether an answer is kept and with which headers. The answers are the same as before,
+  byte for byte; the backend reads the body, runs the route and sends what the engine says.
+
 ## 3.2.1
 
 - Refers to `fiber_scribe_services` by its tag `fiber_scribe_services-v3.2.1` (the same commit
