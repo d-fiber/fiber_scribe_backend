@@ -270,9 +270,7 @@ void main() {
         ValkeyUrl.parse('valkey://127.0.0.1:1?connect_timeout_ms=200'),
       );
       addTearDown(unreachable.close);
-      final blind = ValkeyRateLimiter(unreachable);
-      RateLimiter.port = blind.hit;
-      RateLimiter.peekPort = blind.peek;
+      RateLimiter.useLimiter(ValkeyRateLimiter(unreachable));
 
       final secret = await send(
         _serving(),

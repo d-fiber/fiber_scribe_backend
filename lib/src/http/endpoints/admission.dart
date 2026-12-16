@@ -31,13 +31,16 @@ part of '../runtime.dart';
 
 /// What a call must pass before an endpoint runs: the quota of failed
 /// proofs of its address, the proof of the caller its route allows, and
-/// the rate limit of the route, in that order.
+/// the rate limit of the route, in that order, decided by the engine.
 ///
 /// The order is what keeps each check cheap for the next: an address
 /// already past its [UnprovenQuota] is refused before any secret or
 /// signature it carries is checked, and a caller is proven before the
 /// rate limit counts it, so that the call counts on its account rather
-/// than on its address. [Endpoints] builds one for each call.
+/// than on its address. The engine decides it whole, on the counter of
+/// [RateLimiter.counter]; this class hands it what only the request knows,
+/// and runs [Endpoint.verify] when the engine asks for the signature of a
+/// webhook. [Endpoints] builds one for each call.
 ///
 /// ```dart
 /// final admission = _Admission(endpoint, context);
@@ -57,113 +60,56 @@ final class _Admission {
   /// cannot count it, or null when it may go on.
   ///
   /// Throws a [Refusal.unauthenticated], a `401`, for a caller that does
-  /// not prove the kind its route allows, and a [Refusal.tooLarge], a
-  /// `413`, for a webhook whose body is over its bound.
+  /// not prove the kind its route allows, and what [Endpoint.verify]
+  /// throws for a webhook, such as a [Refusal.tooLarge], a `413`, for a
+  /// body over its bound.
   ///
-  /// A route open to anonymous callers has nothing to prove, so it goes
-  /// straight to the rate limit, without waiting on the two steps before.
+  /// A route open to anyone without a rate limit has nothing to decide,
+  /// and asks nothing of the engine.
   Future<Response?> refusal() async {
-    if (_endpoint.caller != AllowedCaller.anonymous) {
-      if (await _unproven() case final refused?) return refused;
-      await _proveCharging();
-    }
-    return _limited();
-  }
-
-  /// The `429` of an address past the [UnprovenQuota], or its `503` while
-  /// Valkey cannot count, for an endpoint whose caller must prove itself
-  /// and has not yet, or null.
-  ///
-  /// A caller a middleware already proved never asks: no proof of it can
-  /// fail here.
-  Future<Response?> _unproven() async {
-    final scope = RequestScope.current;
-    if (scope?.isIdentified ?? false) return null;
-    return unprovenRefusal(scope?.ip);
-  }
-
-  /// [_prove], charging the [UnprovenQuota] of the address when a proof
-  /// the request [_presents] fails; a refusal of another kind, a body too
-  /// large for a webhook to read, is not a failed proof.
-  Future<void> _proveCharging() async {
-    try {
-      await _prove();
-    } on Refusal catch (refusal) {
-      if (refusal.kind == RefusalKind.unauthenticated && _presents) {
-        await UnprovenQuota.charge(RequestScope.current?.ip);
-      }
-      rethrow;
-    }
-  }
-
-  /// Whether the request presents a proof this admission checks, so that
-  /// its failure is a guess worth charging.
-  ///
-  /// A service presents one when it sends `x-internal-secret`, and a
-  /// webhook always does, since only [Endpoint.verify] knows where its
-  /// sender puts the signature. An account is proven by a middleware
-  /// before the endpoint, which charges the credentials it refused, so a
-  /// route for accounts reached without one presents nothing here: a
-  /// signed-out page that keeps calling it costs its address nothing.
-  bool get _presents => switch (_endpoint.caller) {
-    AllowedCaller.service => _context.request.headers.containsKey(
-      'x-internal-secret',
-    ),
-    AllowedCaller.webhook => true,
-    AllowedCaller.anonymous || AllowedCaller.authenticated => false,
-  };
-
-  /// Proves that the caller is the [Endpoint.caller] of the endpoint, and
-  /// records a service or a webhook in the request scope.
-  ///
-  /// An account counts when a middleware already recorded one, a service
-  /// when it carries the internal secret, a webhook when
-  /// [Endpoint.verify] accepts its signature. Throws a
-  /// [Refusal.unauthenticated] otherwise.
-  Future<void> _prove() async {
     final allowed = _endpoint.caller;
+    final rule = _endpoint.rateLimit;
+    if (allowed == AllowedCaller.anonymous && rule == null) return null;
     final scope = RequestScope.current;
-    final proven = switch (allowed) {
-      AllowedCaller.anonymous => null,
-      AllowedCaller.authenticated when scope?.caller is AuthenticatedCaller => null,
-      AllowedCaller.service when _provesService() => Caller.service,
-      AllowedCaller.webhook when await _endpoint.verify(_context) => Caller.webhook,
-      _ => throw Refusal.unauthenticated(
-        'This route allows ${allowed.name} callers only.',
-      ),
-    };
-    if (proven != null && scope != null && !scope.isIdentified) {
-      scope.identify(proven);
+    Future<AdmissionOutcome> ask(AdmissionStage stage) => admit(
+      RateLimiter.counter,
+      caller: AdmittedCaller.values[allowed.index],
+      stage: stage,
+      identified: scope?.isIdentified ?? false,
+      address: scope?.ip,
+      account: switch (scope?.caller) {
+        AuthenticatedCaller(:final id) => id,
+        _ => null,
+      },
+      secret: allowed == AllowedCaller.service ? Environment.lookup<String>('INTERNAL_SECRET') : null,
+      presented: allowed == AllowedCaller.service ? _context.request.headers['x-internal-secret'] : null,
+      rule: rule?.counted,
+    );
+    var outcome = await ask(AdmissionStage.start);
+    if (outcome is AdmissionVerify) {
+      Refusal? refused;
+      AdmissionStage stage;
+      try {
+        stage = await _endpoint.verify(_context) ? AdmissionStage.verified : AdmissionStage.unverified;
+      } on Refusal catch (refusal) {
+        if (refusal.kind != RefusalKind.unauthenticated) rethrow;
+        refused = refusal;
+        stage = AdmissionStage.refused;
+      }
+      outcome = await ask(stage);
+      if (outcome is AdmissionRethrow && refused != null) throw refused;
     }
-  }
-
-  /// Whether the request carries the secret of the `INTERNAL_SECRET`
-  /// variable in its `x-internal-secret` header; never without an open
-  /// [Environment] or without the variable.
-  bool _provesService() {
-    final secret = Environment.lookup<String>('INTERNAL_SECRET');
-    final presented = _context.request.headers['x-internal-secret'];
-    return secret != null && presented != null && sameSecret(secret, presented);
-  }
-
-  /// The `429` of a call past the [Endpoint.rateLimit] of the endpoint,
-  /// the `503` of a limit that fails closed while Valkey cannot count, or
-  /// null when the call may go on.
-  ///
-  /// The call is counted on the account of the caller when it proved one,
-  /// and on its address otherwise; the `Retry-After` header says, in whole
-  /// seconds, when the caller may call again.
-  Future<Response?> _limited() async {
-    final limit = _endpoint.rateLimit;
-    if (limit == null) return null;
-    final scope = RequestScope.current;
-    final bucket = switch (scope?.caller) {
-      AuthenticatedCaller(:final id) => RateBucket.account(id),
-      _ => RateBucket.address(scope?.ip),
-    };
-    final decision = await RateLimiter.port(limit, bucket);
-    if (decision is! Limited) return null;
-    return _refusalOf(decision, 'Too many calls; try again later.');
+    switch (outcome) {
+      case AdmissionPass(:final proven?) when scope != null && !scope.isIdentified:
+        scope.identify(proven == AdmittedCaller.service ? Caller.service : Caller.webhook);
+        return null;
+      case AdmissionRefused():
+        return _refusalOf(outcome);
+      case AdmissionUnauthenticated(:final message):
+        throw Refusal.unauthenticated(message);
+      case AdmissionPass() || AdmissionRethrow() || AdmissionVerify():
+        return null;
+    }
   }
 }
 
@@ -182,13 +128,8 @@ final class _Admission {
 /// if (await unprovenRefusal(scope.ip) case final refused?) return refused;
 /// ```
 @internal
-Future<Response?> unprovenRefusal(String? ip) async {
-  final block = await UnprovenQuota.blockOf(ip);
-  if (block == null) return null;
-  return _refusalOf(
-    block,
-    'Too many failed proofs from this address; try again later.',
-  );
+Future<Response?> unprovenRefusal(String? ip) {
+  return _quota(UnprovenQuotaStep.block, ip);
 }
 
 /// The `429` of [ip] when it is past the [UnprovenQuota], or null once a
@@ -202,25 +143,28 @@ Future<Response?> unprovenRefusal(String? ip) async {
 /// if (await unprovenReservation(scope.ip) case final refused?) return refused;
 /// ```
 @internal
-Future<Response?> unprovenReservation(String? ip) async {
-  final block = await UnprovenQuota.reserve(ip);
-  if (block == null) return null;
-  return _refusalOf(
-    block,
-    'Too many failed proofs from this address; try again later.',
-  );
+Future<Response?> unprovenReservation(String? ip) {
+  return _quota(UnprovenQuotaStep.reserve, ip);
 }
 
-/// The response to a call [decision] refuses: a `429` saying [tooMany] for
-/// a caller over its limit, or a `503` when the limiter could not count,
-/// each with a `Retry-After` header that says the wait in whole seconds.
-Response _refusalOf(Limited decision, String tooMany) {
-  final wait = decision.retryAfter;
-  final refusal = decision.unavailable
-      ? Refusal.unavailable(_cannotCount, retryAfter: wait)
-      : Refusal.tooManyRequests(tooMany, retryAfter: wait);
+/// The response to a call the engine refused: a `429` saying its message,
+/// or a `503` when the limiter could not count, each with a `Retry-After`
+/// header that says the wait in whole seconds.
+Response _refusalOf(AdmissionRefused refused) {
+  final refusal = refused.unavailable
+      ? Refusal.unavailable(refused.message, retryAfter: refused.retryAfter)
+      : Refusal.tooManyRequests(refused.message, retryAfter: refused.retryAfter);
   return Failure(refusal).toResponse();
 }
 
-/// The message of a call refused while the limiter cannot count it.
-const _cannotCount = 'The server cannot check this call now; try again later.';
+/// The response the engine decides when it applies [step] to the quota of
+/// failed proofs of [ip]: a `429` for an address past it, a `503` while it
+/// cannot be counted, or null.
+Future<Response?> _quota(UnprovenQuotaStep step, String? ip) async => switch (await unprovenQuota(
+  RateLimiter.counter,
+  step,
+  ip,
+)) {
+  final AdmissionRefused refused => _refusalOf(refused),
+  _ => null,
+};
