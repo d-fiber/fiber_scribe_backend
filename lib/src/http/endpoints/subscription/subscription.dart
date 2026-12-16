@@ -339,7 +339,7 @@ abstract class Subscription extends Endpoint<void> {
   /// reading on a busy topic, or reads on a slow link, would make the
   /// server hold every event published while it lags. A mebibyte holds
   /// sixteen events of the largest size, `RealtimeCapability.maxEventBytes`. The
-  /// bytes are counted as they wait in the engine of `scribe/core/` for the
+  /// bytes are counted as they wait in the engine of scribe for the
   /// client, so the count costs no copy.
   ///
   /// ```dart

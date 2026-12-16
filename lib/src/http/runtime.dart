@@ -31,7 +31,7 @@
 ///
 /// A request and a response hold what they carry in representations of
 /// scribe's own, private, so a project writes its routes against scribe
-/// alone: the engine of `scribe/core/` serves them, and only the boundary
+/// alone: the engine of scribe serves them, and only the boundary
 /// with it (`engine/serve.dart`, `engine/engine_bridge.dart`,
 /// `engine/engine_serve.dart`) touches it. The parts share those private
 /// fields, which is why they form a single library: a router rewrites the

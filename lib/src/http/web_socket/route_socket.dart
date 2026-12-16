@@ -41,7 +41,7 @@ import 'package:meta/meta.dart';
 ///
 /// A route reaches it through `webSocketHandler`, and a `Subscription`
 /// keeps one for each of its clients. It wraps the socket the engine of
-/// `scribe/core/` accepted, so a route written against it depends on
+/// scribe accepted, so a route written against it depends on
 /// scribe alone.
 ///
 /// The bounds of the opening hold: the ping that drops a client gone

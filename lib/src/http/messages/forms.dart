@@ -38,7 +38,7 @@ import 'package:fiber_scribe_services/backend.dart';
 ///
 /// [headers] are the headers of the message, [body] reads it as text and
 /// [bytes] as a stream; only the one the encoding calls for is used. The
-/// reading is the kit's, in `scribe/core`, which decides which content
+/// reading is the kit's, in the engine, which decides which content
 /// type is a form, where its boundary is, how a name is decoded, where a
 /// part ends. A
 /// multipart body is fed to the kit chunk by chunk, and each part is bound

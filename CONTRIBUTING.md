@@ -83,6 +83,6 @@ dependency_overrides:
 ## Comments and documentation
 
 Every declaration carries a `///` comment that says why to use it, what it does and how
-to call it, in prose; a test file carries none. The public
-guide is the [documentation site of scribe](https://docs.page/d-fiber/backend), in `docs/`
-of `d-fiber/backend`; a change that alters what a project sees updates it there.
+to call it, in prose; a test file carries none. The
+guide is the documentation of scribe, in `docs/` of `d-fiber/fiber_scribe`; a change that
+alters what a project sees updates it there.

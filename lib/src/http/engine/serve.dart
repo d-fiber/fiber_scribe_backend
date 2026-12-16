@@ -29,7 +29,7 @@
 
 part of '../runtime.dart';
 
-/// Starts the engine of `scribe/core/` on [address] and [port], every
+/// Starts the engine of scribe on [address] and [port], every
 /// request going to [handler].
 ///
 /// It is the server of a test or of a server written by hand; the server
