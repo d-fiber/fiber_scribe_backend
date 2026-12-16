@@ -1,6 +1,6 @@
 name: fiber_scribe_backend
 description: The server of scribe, a backend framework for Dart where each file of backend/lib answers one path and the services, in their own package, hold the logic.
-version: 3.2.0
+version: 3.2.1
 publish_to: none
 
 environment:
@@ -15,7 +15,7 @@ dependencies:
   fiber_scribe_services:
     git:
       url: https://github.com/d-fiber/fiber_scribe_services.git
-      ref: v3.2.1
+      ref: fiber_scribe_services-v3.2.1
   http_parser: ^4.1.2
   meta: ^1.19.0
   mime: ^2.0.0

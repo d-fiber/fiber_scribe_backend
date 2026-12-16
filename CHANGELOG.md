@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1
+
+- Refers to `fiber_scribe_services` by its tag `fiber_scribe_services-v3.2.1` (the same commit
+  as `v3.2.1`): pub tells git refs apart by name, so a project that takes the services by
+  the new form of tag now resolves with the backend.
+
 ## 3.2.0
 
 - The engine answers `/_health/live`, `/_health/ready`, the other paths below `/_health`

@@ -34,7 +34,7 @@ dependencies:
   fiber_scribe_backend:
     git:
       url: https://github.com/d-fiber/fiber_scribe_backend.git
-      ref: v3.0.0
+      ref: fiber_scribe_backend-v3.2.1
 ```
 
 ## Quick start
