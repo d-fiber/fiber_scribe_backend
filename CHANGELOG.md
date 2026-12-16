@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.2
+
+- `fiber_scribe_services` 3.2.4 on `engine-v1.7.0`, whose engine decides the life cycle of a
+  server: which capabilities open, in what order, and how a start and a close that overlap
+  are joined or waited for. `ServicesStartup.initialize` and `closeCurrent` behave as before.
+  Nothing of the backend changes.
+
 ## 3.3.1
 
 - `fiber_scribe_services` 3.2.3 on `engine-v1.6.0`, whose engine runs the transactions of
