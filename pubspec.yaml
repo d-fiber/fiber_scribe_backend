@@ -11,11 +11,11 @@ dependencies:
     git:
       url: https://github.com/d-fiber/fiber_scribe.git
       path: engine
-      ref: engine-v1.0.2
+      ref: engine-v1.0.3
   fiber_scribe_services:
     git:
       url: https://github.com/d-fiber/fiber_scribe_services.git
-      ref: v2.0.0
+      ref: v2.0.2
   http_parser: ^4.1.2
   meta: ^1.19.0
   mime: ^2.0.0
