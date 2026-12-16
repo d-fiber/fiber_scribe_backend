@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0
+
+- `fiber_scribe_services` 3.0.0 and the engine at `engine-v1.1.0`, which hold the rules of
+  policy of scribe in the engine. Breaking through what this package exports from it: the
+  waits, tries, leases and batches such as `Reactions.interval` or
+  `Sessions.accessLifetime` are no longer `const`, `Postgres.serializableAttempts` is gone,
+  and `DeadLetters.take` takes `max` as `int?`.
+
 ## 2.0.0
 
 - `Internal` replaces the route `Service`: the `POST` only the services of the project call,
