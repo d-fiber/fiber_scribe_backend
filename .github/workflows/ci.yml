@@ -4,21 +4,29 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DART_VERSION: 3.13.7
 
 jobs:
   check:
+    name: Test (Dart ${{ matrix.sdk }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    continue-on-error: ${{ matrix.sdk == 'beta' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: ["3.13.0", stable, beta]
     services:
       postgres:
         image: postgres:17.11-alpine
@@ -34,6 +42,7 @@ jobs:
           --health-timeout 3s
           --health-retries 30
     env:
+      MINIMUM_COVERAGE: "0"
       DATABASE_TEST_URL: postgres://backend_app:backend@localhost:5432/backend?sslmode=disable
       VALKEY_TEST_URL: valkey://:backend@localhost:6379
       SQS_TEST_URL: sqs://us-east-1?endpoint=http://localhost:9324&create=true
@@ -49,7 +58,12 @@ jobs:
 
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
         with:
-          sdk: ${{ env.DART_VERSION }}
+          sdk: ${{ matrix.sdk }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ matrix.sdk }}-${{ hashFiles('pubspec.yaml') }}
 
       - name: License headers
         run: bash .github/headers/check.sh
@@ -76,7 +90,7 @@ jobs:
         run: dart pub get
 
       - name: Formatting
-        run: dart format --output=none --set-exit-if-changed .
+        run: dart format --page-width 120 --output=none --set-exit-if-changed .
 
       - name: Analyze
         run: dart analyze --fatal-infos
@@ -158,4 +172,99 @@ jobs:
           exit 1
 
       - name: Test
+        if: matrix.sdk != 'stable'
         run: dart test
+
+      - name: Test with coverage
+        if: matrix.sdk == 'stable'
+        run: |
+          dart test --coverage-path=coverage/lcov.info --coverage-package=fiber_scribe_backend
+          bash .github/ci/check_coverage.sh coverage/lcov.info "$MINIMUM_COVERAGE"
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: ${{ env.DART_VERSION }}
+
+      - name: Reach the engine in d-fiber/fiber_scribe
+        env:
+          FIBER_SCRIBE_SSH_KEY: ${{ secrets.FIBER_SCRIBE_SSH_KEY }}
+        run: |
+          set -eu
+          if [ -z "$FIBER_SCRIBE_SSH_KEY" ]; then
+            echo "The secret FIBER_SCRIBE_SSH_KEY, a deploy key that reads d-fiber/fiber_scribe, is missing" >&2
+            exit 1
+          fi
+          eval "$(ssh-agent -s)"
+          ssh-add - <<< "$FIBER_SCRIBE_SSH_KEY"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          mkdir -p ~/.ssh
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          git config --global url."git@github.com:d-fiber/fiber_scribe.git".insteadOf \
+            https://github.com/d-fiber/fiber_scribe.git
+
+      - name: Resolve the package
+        run: dart pub get
+
+      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932
+        with:
+          scan-args: |-
+            --lockfile=pubspec.lock
+
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: bash .github/commits/check.sh "$BASE" "$HEAD"
+
+  pull-request-title:
+    name: Pull request title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/commits/check_title.sh "$TITLE"
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [check, audit, commits, pull-request-title]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "A required job ended with: $result" >&2
+              exit 1
+            fi
+          done
+          echo "Every required job passed."
