@@ -333,8 +333,10 @@ final class EngineHttpServer extends Stream<HttpRequest> implements HttpServer {
 ///
 /// The lines the engine asks to write go to the log of scribe
 /// ([logEngineRecord]), and an error that escapes a request goes to it
-/// masked. Throws an [engine.EngineStartError] with the
-/// reason of the engine when it refuses [settings] or [routes].
+/// masked. [metricsToken] is the bearer token a scrape of the metrics
+/// route shows. Throws an [engine.EngineStartError] with the reason of the
+/// engine when it refuses [settings], [routes] or a [metricsToken] under
+/// 32 characters.
 ///
 /// ```dart
 /// final server = startEngine(
@@ -350,10 +352,12 @@ EngineHttpServer startEngine({
   required EngineDispatch dispatch,
   required InternetAddress address,
   List<engine.EngineRoute> routes = const [],
+  String? metricsToken,
 }) {
   final server = engine.EngineServer.start(
     settings: settings,
     routes: routes,
+    metricsToken: metricsToken,
     onRequest: dispatch.guarded,
     onLog: logEngineRecord,
     onError: _escaped,

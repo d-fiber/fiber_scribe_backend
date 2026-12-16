@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0
+
+- The engine answers `/_health/live`, `/_health/ready`, the other paths below `/_health`
+  and `/_metrics` itself, on its own threads, with the same answers as before: the probes
+  no longer wait behind the requests of the routes. `METRICS_TOKEN` goes to the engine at
+  start, which refuses one under 32 characters without quoting it. `withHealth`,
+  `HealthCheck` and `withMetrics`, which were internal, are gone.
+- `requestLogger` hands each request to the kit of the engine, which writes its line: the
+  masked path, the time taken and the line of text, the same as before.
+- `fiber_scribe_services` 3.2.1 and the engine at `engine-v1.4.0`.
+
 ## 3.1.0
 
 - `fiber_scribe_services` 3.1.0 and the engine at `engine-v1.3.0`, which admits each call of

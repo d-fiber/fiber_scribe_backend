@@ -40,14 +40,15 @@ part of '../runtime.dart';
 /// other line, so a platform that reads the log as JSON reads them too,
 /// and they carry the identifier of the request and its trace when the
 /// middleware runs inside `requestScope()`. With [logger], they go to it
-/// instead as lines of text ([_Access.textLine]), with `true` as second
+/// instead as lines of text, with `true` as second
 /// argument for a request whose handler threw.
 ///
 /// A query often carries a secret a client cannot put in a header, the
 /// token of a WebSocket a browser opens say, so the value of every pair
 /// whose name gives a secret away is masked before the line is written
 /// (`Redaction.redactText`), and the text of an error with it: a log is
-/// read by more people than the secrets it would hold. The rest of the
+/// read by more people than the secrets it would hold. The kit of the
+/// engine writes the line ([accessEntry]), so every host reads the same. The rest of the
 /// line is kept, so it still says which request it was. A WebSocket
 /// upgrade, which ends the request by taking over its connection, writes
 /// no line.
@@ -61,119 +62,69 @@ Middleware requestLogger({
   // ignore: avoid_positional_boolean_parameters
   void Function(String message, bool isError)? logger,
 }) {
-  final record = logger == null ? _logAccess : (_Access access) => logger(access.textLine, access.error != null);
   return (handler) => (context) async {
     final startTime = DateTime.now();
     final watch = Stopwatch()..start();
     final method = context.request._source.method;
+    final uri = context.request.uri;
     final Response response;
     try {
       response = await handler(context);
     } on WebSocketAccepted {
       rethrow;
     } on Object catch (error, stack) {
-      record(
-        _Access(
-          startTime,
-          watch.elapsed,
-          method,
-          context.request.uri,
-          error: error,
-          stackTrace: stack,
-        ),
+      final entry = accessEntry(
+        startTime: startTime,
+        elapsed: watch.elapsed,
+        method: method,
+        path: uri.path,
+        query: uri.query,
+        error: '$error',
+        stackTrace: '$stack',
       );
+      _record(entry, logger, method: method, error: error, stackTrace: stack);
       rethrow;
     }
-    record(
-      _Access(
-        startTime,
-        watch.elapsed,
-        method,
-        context.request.uri,
-        status: response.statusCode,
-      ),
+    final entry = accessEntry(
+      startTime: startTime,
+      elapsed: watch.elapsed,
+      method: method,
+      path: uri.path,
+      query: uri.query,
+      status: response.statusCode,
     );
+    _record(entry, logger, method: method, status: response.statusCode);
     return response;
   };
 }
 
-/// One request as [requestLogger] records it: answered with [status], or
-/// failed with [error].
-final class _Access {
-  /// The request of [method] for [uri] that arrived at [startTime] and was
-  /// done [elapsed] later.
-  const _Access(
-    this.startTime,
-    this.elapsed,
-    this.method,
-    this.uri, {
-    this.status,
-    this.error,
-    this.stackTrace,
-  });
-
-  /// When the request arrived, on the clock of the machine.
-  final DateTime startTime;
-
-  /// How long the handler took to answer or to fail.
-  final Duration elapsed;
-
-  /// The method of the request, as the client sent it.
-  final String method;
-
-  /// The address the client requested, query included.
-  final Uri uri;
-
-  /// The status of the response, or null when the handler threw.
-  final int? status;
-
-  /// What the handler threw, or null when it answered.
-  final Object? error;
-
-  /// Where the handler threw [error], or null when it answered.
-  final StackTrace? stackTrace;
-
-  /// The path of [uri], then its query, if any, with its secrets masked.
-  String get path {
-    final query = uri.query;
-    if (query.isEmpty) return uri.path;
-    return '${uri.path}?${Redaction.redactText(query)}';
+/// Writes [entry], a request of [method], through [logger], as its line
+/// of text, or as a line of [_accessLog]: an info line for an answer with
+/// its [status], an error line with the [error] and its [stackTrace] for a
+/// failure.
+void _record(
+  AccessEntry entry,
+  // ignore: avoid_positional_boolean_parameters
+  void Function(String message, bool isError)? logger, {
+  required String method,
+  int? status,
+  Object? error,
+  StackTrace? stackTrace,
+}) {
+  if (logger != null) {
+    logger(entry.line, entry.isFailure);
+    return;
   }
-
-  /// This request as a line of text, masked: the arrival, the time taken
-  /// padded to 15 characters, the method padded to 7, the status in
-  /// brackets and [path], or, for a failure, the arrival, the time, the
-  /// method and [path] separated by tabs, then the error and its stack.
-  String get textLine {
-    if (error != null) {
-      return Redaction.redactText(
-        '$startTime\t$elapsed\t$method\t$path\n$error\n$stackTrace',
-      );
-    }
-    return '${startTime.toIso8601String()} '
-        '${elapsed.toString().padLeft(15)} '
-        '${method.padRight(7)} [$status] $path';
-  }
-}
-
-/// Writes [access] as a line of [_accessLog]: an info line for an answer,
-/// an error line, with the error and its stack, for a failure.
-void _logAccess(_Access access) {
   final fields = {
-    'method': access.method,
-    'path': access.path,
-    'status': ?access.status,
-    'duration_ms': access.elapsed.inMicroseconds / 1000,
+    'method': method,
+    'path': entry.path,
+    'status': ?status,
+    'duration_ms': entry.durationMs,
   };
-  if (access.error case final error?) {
-    _accessLog.error(
-      'request failed',
-      fields: fields,
-      error: error,
-      stackTrace: access.stackTrace,
-    );
+  if (entry.isFailure) {
+    _accessLog.error(entry.message, fields: fields, error: error, stackTrace: stackTrace);
   } else {
-    _accessLog.info('request answered', fields: fields);
+    _accessLog.info(entry.message, fields: fields);
   }
 }
 
