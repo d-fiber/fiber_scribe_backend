@@ -44,13 +44,15 @@ part of '../runtime.dart';
 /// with the `prefix` of `VALKEY_URL`, so two deployments that share a
 /// database never replay each other's answers. The key, the entries and
 /// their reading are written by the services of the engine
-/// (`IdempotencyKeys`), the same for every instance of the fleet,
+/// (`IdempotencyKeys`), the same for every instance of the fleet, which
+/// also decides whether a write is kept, what a send gets and whether an
+/// answer is kept,
 /// and taking a key reads its entry in the same call.
 ///
 /// A write is under way while the route runs, for at most five minutes,
 /// then remembered for a day with its answer,
 /// or forgotten when the route answered 500 or more, an answer over
-/// [maxStoredBytes], a stream, which is sent as it comes, or an answer
+/// 1 MiB, a stream, which is sent as it comes, or an answer
 /// marked `Cache-Control: no-store`, so the next send runs it. An answer
 /// that must not be stored carries a credential, the tokens of a refresh
 /// say: kept, it would sit a day in clear in Valkey, and replayed, it
@@ -72,12 +74,6 @@ final class _IdempotencyLedger {
   /// The entry [key] of a write whose body hashes to [fingerprint].
   _IdempotencyLedger._(this.key, this.fingerprint);
 
-  /// The largest answer remembered, 1 MiB; a larger one runs again.
-  static const maxStoredBytes = 1024 * 1024;
-
-  /// The longest key a client may send, 255 characters.
-  static const maxKeyLength = 255;
-
   /// The Valkey key of this write.
   final String key;
 
@@ -91,41 +87,35 @@ final class _IdempotencyLedger {
   /// no `Idempotency-Key`, when [method] does not write, or when Valkey is
   /// not open.
   ///
-  /// Throws a [Refusal.invalid] for a key that is empty or over
-  /// [maxKeyLength] characters.
+  /// Throws a [Refusal.invalid] for a key that is empty or over 255
+  /// characters.
   static Future<_IdempotencyLedger?> of(
     RequestContext context,
     String method,
   ) async {
-    if (!const {'POST', 'PUT', 'PATCH', 'DELETE'}.contains(method)) {
-      return null;
-    }
-    final presented = context.request.headers['idempotency-key'];
-    if (presented == null || !Valkey.isOpen) return null;
-    if (presented.isEmpty || presented.length > maxKeyLength) {
-      throw const Refusal.invalid(
-        'An Idempotency-Key is 1 to $maxKeyLength characters.',
-        field: 'Idempotency-Key',
-      );
-    }
     final scope = RequestScope.current;
-    final account = switch (scope?.caller) {
-      AuthenticatedCaller(:final id) => id,
-      _ => null,
-    };
     final uri = context.request.uri;
-    final key = _keys.keyOf(
-      prefix: Valkey.client.url.prefix,
-      account: account,
-      address:
-          scope?.ip ??
-          context.request._source.connectionInfo?.remoteAddress.address ??
-          InternetAddress.loopbackIPv4.address,
+    final opening = IdempotencyKeys.open(
       method: method,
-      target: '${uri.path}?${uri.query}',
-      presented: presented,
+      presented: context.request.headers['idempotency-key'],
+      prefix: Valkey.isOpen ? Valkey.client.url.prefix : null,
+      account: switch (scope?.caller) {
+        AuthenticatedCaller(:final id) => id,
+        _ => null,
+      },
+      ip: scope?.ip,
+      peer: context.request._source.connectionInfo?.remoteAddress.address,
+      path: uri.path,
+      query: uri.query,
     );
-    return _IdempotencyLedger._(key, await _fingerprintOf(context.request));
+    switch (opening) {
+      case IdempotencyUnkeyed():
+        return null;
+      case IdempotencyInvalid(:final message, :final field):
+        throw Refusal.invalid(message, field: field);
+      case IdempotencyKeyed(:final key):
+        return _IdempotencyLedger._(key, await _fingerprintOf(context.request));
+    }
   }
 
   /// The SHA-256 of the body of [request].
@@ -163,43 +153,16 @@ final class _IdempotencyLedger {
 
   /// The answer of the write, running [run] when this is its first send.
   ///
-  /// An entry kept with `Cache-Control: no-store` is never replayed: it is
-  /// forgotten, and the write runs as a first send.
-  ///
   /// Throws a [Refusal.conflict] while another send of the same write
   /// runs, or when the key was used with another body.
   Future<Response> answer(Future<Response> Function() run) async {
-    switch (await _keys.take(key, fingerprint)) {
-      case IdempotencyTaken():
+    switch (await _keys.claim(key, fingerprint)) {
+      case IdempotencyRun():
         break;
-      case IdempotencyOtherBody():
-        throw const Refusal.conflict(
-          'This Idempotency-Key was sent with another body.',
-        );
-      case IdempotencyReplay(:final headers)
-          when _forbidsStoring([
-            for (final (name, value) in headers)
-              if (name.toLowerCase() == HttpHeaders.cacheControlHeader) value,
-          ]):
-        await _keys.forget(key);
-        return answer(run);
-      case IdempotencyReplay(:final status, :final headers, :final answer):
-        final replayed = <String, List<String>>{};
-        for (final (name, value) in headers) {
-          (replayed[name] ??= []).add(value);
-        }
-        return Response.bytes(
-          statusCode: status,
-          body: answer,
-          headers: <String, Object>{
-            ...replayed,
-            'idempotent-replayed': 'true',
-          },
-        );
-      case IdempotencyHandling():
-        throw const Refusal.conflict(
-          'A request with this Idempotency-Key is being handled.',
-        );
+      case IdempotencyConflict(:final message):
+        throw Refusal.conflict(message);
+      case IdempotencyReplayed(:final status, :final headers, :final answer):
+        return Response.bytes(statusCode: status, body: answer, headers: headers);
     }
     final Response response;
     try {
@@ -211,25 +174,21 @@ final class _IdempotencyLedger {
     return _settle(response);
   }
 
-  /// [response], remembered when it is below 500, is not marked
-  /// `Cache-Control: no-store` and its body, known before it is read, is
-  /// at most [maxStoredBytes], forgotten otherwise.
+  /// [response], kept for the next send of the key when the engine says
+  /// so, forgotten otherwise.
   ///
   /// A body whose length is not known is a stream the route writes as it
   /// goes, server-sent events or an export say, which may be large or
-  /// never end: gathering it to keep it would hold all of it in memory
-  /// before the client got its first byte, so it is sent as it comes and
-  /// the next send runs the route again, as for an answer too large.
+  /// never end: it is sent as it comes and never gathered to be kept.
   /// Every header keeps all its values, so two `Set-Cookie` stay two
-  /// cookies; none of them is kept for a replay.
+  /// cookies.
   Future<Response> _settle(Response response) async {
-    final length = response._body.contentLength;
-    if (response.statusCode >= 500 ||
-        length == null ||
-        length > maxStoredBytes ||
-        _forbidsStoring(
-          response._headers[HttpHeaders.cacheControlHeader] ?? const [],
-        )) {
+    final kept = IdempotencyKeys.keptHeaders(
+      status: response.statusCode,
+      length: response._body.contentLength,
+      headers: response._headers,
+    );
+    if (kept == null) {
       await _keys.forget(key);
       return response;
     }
@@ -240,11 +199,7 @@ final class _IdempotencyLedger {
       key,
       fingerprint,
       status: response.statusCode,
-      headers: [
-        for (final MapEntry(:key, :value) in response._headers.entries)
-          if (key.toLowerCase() != 'set-cookie')
-            for (final each in value) (key, each),
-      ],
+      headers: [for (final MapEntry(:key, :value) in kept) (key, value)],
       answer: bytes,
     );
     return Response.bytes(
@@ -253,15 +208,4 @@ final class _IdempotencyLedger {
       headers: response._headers,
     );
   }
-
-  /// Whether one of [cacheControls], the values of the `Cache-Control`
-  /// headers of an answer, holds the `no-store` directive, in any case and
-  /// among other directives.
-  ///
-  /// ```dart
-  /// _forbidsStoring(['private, No-Store']); // true
-  /// ```
-  static bool _forbidsStoring(Iterable<String> cacheControls) => cacheControls
-      .expand((value) => value.split(','))
-      .any((directive) => directive.trim().toLowerCase() == 'no-store');
 }
