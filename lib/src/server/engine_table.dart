@@ -31,9 +31,7 @@ import 'package:engine/engine.dart' as engine;
 import 'package:meta/meta.dart';
 
 import '../http/alchemy/alchemy.dart';
-import '../http/health/health.dart';
 import '../http/messages/method.dart';
-import '../http/metrics/metrics_endpoint.dart';
 import '../http/routing/pipeline.dart';
 import '../http/runtime.dart';
 import 'scribe_server.dart';
@@ -46,8 +44,10 @@ import 'server_boot.dart';
 /// The reserved routes come first, each out of CORS and without the
 /// security headers, as they answer outside the protections of scribe:
 /// `/_health/live` and `/_health/ready`, then `/_health` and every other
-/// path below it, which [withHealth] answers 404 or 405, `/_metrics`
-/// ([withMetrics]), and `/_alchemy` and every path below it, which alchemy
+/// path below it, and `/_metrics`, which the engine answers itself
+/// ([engine.EngineAnswer]: the probes, their 404 and 405, and the scrape
+/// behind `METRICS_TOKEN`), so the handler the dispatch holds for them is
+/// never called, and `/_alchemy` and every path below it, which alchemy
 /// serves in development ([withAlchemy]) and which answer 404 in
 /// production. A route of the project with a parameter
 /// at its root, such as `/<name>`, never answers them: the engine tries the
@@ -78,20 +78,13 @@ final class EngineTable {
     String? alchemySite,
   }) {
     Response notFound(RequestContext context) => RouteTable.routeNotFound;
-    final health = withHealth(notFound);
     final alchemy = development ? withAlchemy(notFound, api: alchemyApi, site: alchemySite) : notFound;
     final reserved = <(engine.EngineRoute, Handler)>[
-      (_reserved(const ['GET'], livePath, bodiless: true), health),
-      (_reserved(const ['GET'], readyPath, bodiless: true), health),
-      (_reserved(_everyMethod, healthPath, bodiless: true), health),
-      (
-        _reserved(_everyMethod, '$healthPath/<rest|.*>', bodiless: true),
-        health,
-      ),
-      (
-        _reserved(_everyMethod, metricsPath, bodiless: true),
-        withMetrics(notFound),
-      ),
+      (_answered(const ['GET'], _livePath, engine.EngineAnswer.health), notFound),
+      (_answered(const ['GET'], _readyPath, engine.EngineAnswer.health), notFound),
+      (_answered(_everyMethod, _healthPath, engine.EngineAnswer.health), notFound),
+      (_answered(_everyMethod, '$_healthPath/<rest|.*>', engine.EngineAnswer.health), notFound),
+      (_answered(_everyMethod, _metricsPath, engine.EngineAnswer.metrics), notFound),
       (_reserved(_everyMethod, alchemyPath), alchemy),
       (_reserved(_everyMethod, '$alchemyPath/<rest|.*>'), alchemy),
     ];
@@ -121,25 +114,43 @@ final class EngineTable {
   final EngineDispatch dispatch;
 
   /// A reserved route on [pattern] for [methods], out of CORS and without
-  /// the security headers, taking no body at all when [bodiless].
+  /// the security headers.
+  static engine.EngineRoute _reserved(List<String> methods, String pattern) =>
+      engine.EngineRoute(methods, pattern, cors: false, securityHeaders: false);
+
+  /// A reserved route on [pattern] for [methods] that the engine answers
+  /// itself with [answer], out of CORS and without the security headers,
+  /// taking no body at all.
   ///
   /// A probe and a scrape read no body, yet the engine reads a small one
-  /// before the request reaches Dart: with the default bound, a client
-  /// that announces a body and sends one byte of it held the connection
-  /// for the whole body deadline, thirty seconds, on a path anyone may
-  /// reach without a token. A bound of zero bytes answers such a request
-  /// 413 at once.
-  static engine.EngineRoute _reserved(
+  /// before it answers: with the default bound, a client that announces a
+  /// body and sends one byte of it held the connection for the whole body
+  /// deadline, thirty seconds, on a path anyone may reach without a token.
+  /// A bound of zero bytes answers such a request 413 at once.
+  static engine.EngineRoute _answered(
     List<String> methods,
-    String pattern, {
-    bool bodiless = false,
-  }) => engine.EngineRoute(
+    String pattern,
+    engine.EngineAnswer answer,
+  ) => engine.EngineRoute(
     methods,
     pattern,
     cors: false,
     securityHeaders: false,
-    maxBodyBytes: bodiless ? 0 : null,
+    maxBodyBytes: 0,
+    answer: answer,
   );
+
+  /// The path under which the engine answers the health probes.
+  static const _healthPath = '/_health';
+
+  /// The path of the liveness probe.
+  static const _livePath = '$_healthPath/live';
+
+  /// The path of the readiness probe.
+  static const _readyPath = '$_healthPath/ready';
+
+  /// The path of the metrics scrape.
+  static const _metricsPath = '/_metrics';
 
   /// Every method scribe routes, which alchemy and its API may receive.
   static final _everyMethod = [

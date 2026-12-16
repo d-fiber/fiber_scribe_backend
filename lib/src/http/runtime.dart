@@ -52,6 +52,8 @@ import 'package:engine/engine.dart' as engine;
 import 'package:engine/engine.dart' show RoutePaths, routePatternNames;
 import 'package:engine/kit.dart'
     show
+        AccessEntry,
+        accessEntry,
         errorFrame,
         gapFrame,
         openFrame,

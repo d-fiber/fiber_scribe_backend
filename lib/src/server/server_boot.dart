@@ -177,6 +177,7 @@ final class ServerBoot {
       routes: table.routes,
       dispatch: table.dispatch,
       address: address,
+      metricsToken: Environment.lookup<String>('METRICS_TOKEN'),
     );
     Metrics.appended = listening.metrics;
     return listening;
