@@ -42,7 +42,7 @@ jobs:
           --health-timeout 3s
           --health-retries 30
     env:
-      MINIMUM_COVERAGE: "0"
+      MINIMUM_COVERAGE: "79"
       DATABASE_TEST_URL: postgres://backend_app:backend@localhost:5432/backend?sslmode=disable
       VALKEY_TEST_URL: valkey://:backend@localhost:6379
       SQS_TEST_URL: sqs://us-east-1?endpoint=http://localhost:9324&create=true
