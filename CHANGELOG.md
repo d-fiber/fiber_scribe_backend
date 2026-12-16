@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.1
+
+- `fiber_scribe_services` 3.2.3 on `engine-v1.6.0`, whose engine runs the transactions of
+  Postgres itself: a route that writes in `Postgres.transaction` sends the same statements in
+  the same round trips. Nothing of the backend changes.
+
 ## 3.3.0
 
 - The engine decides the idempotency of a write (`engine-v1.5.0`, with
