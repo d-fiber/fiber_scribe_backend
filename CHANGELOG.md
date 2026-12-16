@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.1.0
+
+- `fiber_scribe_services` 3.1.0 and the engine at `engine-v1.3.0`, which admits each call of
+  a route whole: the quota of failed proofs of its address, the proof of the caller its
+  route allows, the internal secret of a service included, and the rate limit of the route,
+  with the message and the wait of each refusal. `Endpoints` hands it what only the request
+  knows, and runs `verify` of a webhook when the engine asks for it; the authentication
+  middlewares apply the quota through it too.
+- A test that counts the admission of a call on a limiter of its own puts it in place with
+  `RateLimiter.useMemory` or `RateLimiter.useLimiter`; a port set by hand no longer
+  reaches it.
+
 ## 3.0.0
 
 - `fiber_scribe_services` 3.0.0 and the engine at `engine-v1.1.0`, which hold the rules of
