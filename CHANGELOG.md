@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.4
+
+- `fiber_scribe_services` 3.2.6 on `engine-v1.9.0`, whose engine compiles the statements
+  of the typed queries from their tree, one call per statement, with the owner filter and
+  the rows marked deleted. Queries and writes behave as before. Nothing of the backend
+  changes.
+
 ## 3.3.3
 
 - `fiber_scribe_services` 3.2.5 on `engine-v1.8.0`, whose engine decides the owner filter
