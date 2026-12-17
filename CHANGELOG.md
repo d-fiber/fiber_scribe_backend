@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.8
+
+- `fiber_scribe_services` 3.2.10 on `engine-v1.13.1`, whose engine runs the scheduler of
+  the crons. What a cron locks, reads, tells and logs is as before; the first steps of a
+  try run once `tick()` returned. Nothing of the backend changes.
+
 ## 3.3.7
 
 - `fiber_scribe_services` 3.2.9 on `engine-v1.12.0`, whose engine publishes the delayed
