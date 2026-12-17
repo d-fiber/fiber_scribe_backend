@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.6
+
+- `fiber_scribe_services` 3.2.8 on `engine-v1.11.0`, whose engine runs the consumer of
+  the queues: the receives, the groups, the leases, the timeouts and the order in which
+  each message is settled. What a queue sends to its broker and logs is as before; a
+  handler starts a little after the turn that received its message. Nothing of the
+  backend changes.
+
 ## 3.3.5
 
 - `fiber_scribe_services` 3.2.7 on `engine-v1.10.0`, whose engine runs the reactions to
