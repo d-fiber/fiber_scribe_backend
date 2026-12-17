@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.7
+
+- `fiber_scribe_services` 3.2.9 on `engine-v1.12.0`, whose engine publishes the delayed
+  jobs and relays the outbox of the queues, with the loops behind both. What a queue
+  sends, writes and logs is as before; the relay and the promotion run in a transaction
+  of their own. Nothing of the backend changes.
+
 ## 3.3.6
 
 - `fiber_scribe_services` 3.2.8 on `engine-v1.11.0`, whose engine runs the consumer of
