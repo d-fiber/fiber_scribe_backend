@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.3
+
+- `fiber_scribe_services` 3.2.5 on `engine-v1.8.0`, whose engine decides the owner filter
+  and writes the statements of the writes of a table: the rows a caller reaches, the owner
+  a row receives, the settings of the row-level security, the export of an account and the
+  bounds of a column. Queries and writes behave as before. Nothing of the backend changes.
+
 ## 3.3.2
 
 - `fiber_scribe_services` 3.2.4 on `engine-v1.7.0`, whose engine decides the life cycle of a
