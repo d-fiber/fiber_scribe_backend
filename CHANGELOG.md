@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.5
+
+- `fiber_scribe_services` 3.2.7 on `engine-v1.10.0`, whose engine runs the reactions to
+  the changes of the tables: the installation of the captures, the delivery from the
+  outbox, its loop and the follows of the tables. Reactions and realtime behave as before.
+  Nothing of the backend changes.
+
 ## 3.3.4
 
 - `fiber_scribe_services` 3.2.6 on `engine-v1.9.0`, whose engine compiles the statements
