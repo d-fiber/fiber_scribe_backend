@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.0
+
+- Breaking: `fiber_scribe_services` 4.0.0, which this package exports with
+  `fiber_observable` 2.0.0, where the read-only view of an observable is `observable()`
+  instead of `toObservable()`. Code that calls `.toObservable()` on an observable calls
+  `.observable()` instead. Nothing else of the backend changes.
+
 ## 3.3.12
 
 - `fiber_scribe_services` 3.2.14 on `engine-v1.17.0`, whose engine streams a file to a
