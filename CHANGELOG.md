@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.11
+
+- `fiber_scribe_services` 3.2.13 on `engine-v1.16.0`, whose engine runs the realtime of
+  the tables. The events of a change and what each follower sees are as before; each
+  publication reaches Valkey a few turns of the event loop later. Nothing of the backend
+  changes.
+
 ## 3.3.10
 
 - `fiber_scribe_services` 3.2.12 on `engine-v1.15.0`, whose engine runs the presences of
