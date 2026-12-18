@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.9
+
+- `fiber_scribe_services` 3.2.11 on `engine-v1.14.0`, whose engine runs the cache. What a
+  cache reads, takes, extends, writes and gives back is as before; an early refresh
+  starts once `upsert` answered. Nothing of the backend changes.
+
 ## 3.3.8
 
 - `fiber_scribe_services` 3.2.10 on `engine-v1.13.1`, whose engine runs the scheduler of
