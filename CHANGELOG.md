@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.12
+
+- `fiber_scribe_services` 3.2.14 on `engine-v1.17.0`, whose engine streams a file to a
+  bucket and draws the token of an upload sent in parts. The calls of the store, the
+  refusals and the objects of a route `Upload` are as before. Nothing of the backend
+  changes.
+
 ## 3.3.11
 
 - `fiber_scribe_services` 3.2.13 on `engine-v1.16.0`, whose engine runs the realtime of
