@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.10
+
+- `fiber_scribe_services` 3.2.12 on `engine-v1.15.0`, whose engine runs the presences of
+  the sockets and the decisions of the realtime bus. What a presence holds, reads,
+  removes and tells is as before; each call of the transport reaches Valkey a few turns
+  of the event loop later. Nothing of the backend changes.
+
 ## 3.3.9
 
 - `fiber_scribe_services` 3.2.11 on `engine-v1.14.0`, whose engine runs the cache. What a
