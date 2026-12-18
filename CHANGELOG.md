@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.1.0
+
+- `fiber_scribe_services` 4.1.0 on `engine-v1.18.0`, whose engine decides the delivery
+  of an email step by step. The calls of the cache, of the suppression list, of the
+  buckets and of the `Mailer`, the lines of the log and the callbacks of the mail are as
+  before. Nothing of the backend changes.
+- `lib/lints.yaml` turns on `avoid_types_on_closure_parameters` as a warning: a closure
+  takes the types of its parameters from where it is passed. A project that includes
+  the file removes those types, which `dart fix --apply` does.
+
 ## 4.0.0
 
 - Breaking: `fiber_scribe_services` 4.0.0, which this package exports with
