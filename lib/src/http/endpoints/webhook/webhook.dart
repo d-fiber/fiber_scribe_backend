@@ -110,11 +110,11 @@ abstract class Webhook<T> extends _BodyEndpoint<T> {
     final signed = signature.signsDelivery ? delivery : '$delivery\n${await context.request.body()}';
     final ledger = _DeliveryLedger(signature, signed);
     switch (await ledger.claim(handlingFor)) {
-      case _Claim.handled:
+      case WebhookDeliveryClaim.handled:
         return const Ok(null);
-      case _Claim.handling:
+      case WebhookDeliveryClaim.handling:
         throw const Refusal.conflict('This delivery is being handled.');
-      case _Claim.taken:
+      case WebhookDeliveryClaim.taken:
         return _runTaken(context, ledger);
     }
   }

@@ -30,94 +30,50 @@
 part of '../../runtime.dart';
 
 /// The deliveries of one webhook sender that a [Webhook] took or handled,
-/// kept in Valkey so every instance sees them.
+/// kept in Valkey by the engine so every instance sees them.
 ///
 /// A sender delivers an event again when it saw no answer in time, and
 /// two instances may receive the two deliveries at once; a mark in Valkey,
 /// taken with `SET NX`, lets only one of them run the route. A delivery is
-/// [_DeliveryState.handling] while the route runs, for at most the time
-/// [claim] gives, then [_DeliveryState.handled] for the time [settle]
-/// gives, or forgotten when the route failed, so the retry runs. The key
-/// is `<prefix>scribe:webhook:<secret>:<digest>`, after the `prefix` of
+/// being handled while the route runs, for at most the time [claim]
+/// gives, then handled for the time [settle] gives, or forgotten when the
+/// route failed, so the retry runs. The key is
+/// `<prefix>scribe:webhook:<secret>:<digest>`, after the `prefix` of
 /// `VALKEY_URL`, so two deployments that share a database never take each
 /// other's deliveries, and the digest a SHA-256 of what identifies the
-/// delivery.
+/// delivery. The engine keeps the key, the marks and their durations
+/// (`WebhookDeliveries`), the same for every instance.
 ///
 /// ```dart
 /// final ledger = _DeliveryLedger(signature, 'msg_1');
-/// await ledger.claim(const Duration(minutes: 5)); // _Claim.taken
-/// await ledger.claim(const Duration(minutes: 5)); // _Claim.handling
+/// await ledger.claim(const Duration(minutes: 5)); // WebhookDeliveryClaim.taken
+/// await ledger.claim(const Duration(minutes: 5)); // WebhookDeliveryClaim.handling
 /// await ledger.settle(200, const Duration(days: 7));
-/// await ledger.claim(const Duration(minutes: 5)); // _Claim.handled
+/// await ledger.claim(const Duration(minutes: 5)); // WebhookDeliveryClaim.handled
 /// ```
 final class _DeliveryLedger {
   /// The ledger entry of the delivery [signed] identifies, among those
   /// of the sender that signs with [signature], under the `prefix` of the
   /// open Valkey.
   _DeliveryLedger(WebhookSignature signature, String signed)
-    : key =
-          '${Valkey.client.url.prefix}scribe:webhook:${signature.secret}:'
-          '${sha256Hex(utf8.encode(signed))}';
+    : key = WebhookDeliveries.keyOf(prefix: Valkey.client.url.prefix, secret: signature.secret, signed: signed);
 
   /// The Valkey key of this delivery.
   final String key;
+
+  /// The deliveries kept through the open Valkey.
+  static WebhookDeliveries get _deliveries => WebhookDeliveries(Valkey.client);
 
   /// Takes this delivery for [handlingFor], unless an instance already
   /// took or handled it.
   ///
   /// Throws a [ValkeyException] when Valkey cannot be reached: a delivery
   /// that cannot be taken is not handled, and the sender retries it.
-  Future<_Claim> claim(Duration handlingFor) async {
-    final taken = await Valkey.client.command([
-      'SET',
-      key,
-      _DeliveryState.handling.name,
-      'NX',
-      'EX',
-      '${handlingFor.inSeconds}',
-    ]);
-    if (taken != null) return _Claim.taken;
-    final state = await Valkey.client.command(['GET', key]);
-    return state == _DeliveryState.handled.name ? _Claim.handled : _Claim.handling;
-  }
+  Future<WebhookDeliveryClaim> claim(Duration handlingFor) => _deliveries.claim(key, handlingFor: handlingFor);
 
   /// Marks this delivery handled for [rememberFor] after an answer of
   /// [status] below 500, and gives it back otherwise, so the retry of the
   /// sender runs the route again.
-  Future<void> settle(int status, Duration rememberFor) async {
-    await Valkey.client.command(
-      status < 500
-          ? [
-              'SET',
-              key,
-              _DeliveryState.handled.name,
-              'EX',
-              '${rememberFor.inSeconds}',
-            ]
-          : ['DEL', key],
-    );
-  }
-}
-
-/// The state of a delivery in a [_DeliveryLedger], whose name is the value
-/// of its key in Valkey.
-enum _DeliveryState {
-  /// An instance took the delivery and runs its route.
-  handling,
-
-  /// The route answered the delivery below 500.
-  handled,
-}
-
-/// What [_DeliveryLedger.claim] found for a delivery.
-enum _Claim {
-  /// The delivery was free and is now taken: the route runs.
-  taken,
-
-  /// Another instance takes the delivery: it gets a `409`, which the
-  /// sender retries.
-  handling,
-
-  /// The delivery was already handled: it gets a `200` without the route.
-  handled,
+  Future<void> settle(int status, Duration rememberFor) =>
+      _deliveries.settle(key, status: status, rememberFor: rememberFor);
 }
