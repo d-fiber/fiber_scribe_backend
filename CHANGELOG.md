@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.2
+
+- `fiber_scribe_services` 4.1.2 on `engine-v1.19.1`, and the latest versions of
+  `http_parser` (^4.1.3), `mime` (^2.1.0), `test` (^1.34.0), `vm_service` (^15.4.0) and,
+  for the tests, `crypto` (^3.0.8). Nothing else changes.
+
 ## 4.1.1
 
 - `fiber_scribe_services` 4.1.1 on `engine-v1.19.0`, whose engine decides the refresh
