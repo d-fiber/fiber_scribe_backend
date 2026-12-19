@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.1.8
+
+- The checks of `basicAuthentication`, `bearerAuthentication` and `cookieAuthentication` (and so
+  of `accountAuthentication`) run in the order the engine at `engine-v1.25.0` decides: whether
+  the middleware applies, the screen of cookies from another site, the reading of the
+  credentials, the quota of failed proofs of the address, the project's check, then the count
+  of a failure or the return of a reserved place. The answers, the counts and the caller
+  recorded do not change. `fiber_scribe_services` 4.1.8.
+
 ## 4.1.7
 
 - `fiber_scribe_services` 4.1.7 on `engine-v1.24.0`, which keeps the sessions an instance knows

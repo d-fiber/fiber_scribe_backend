@@ -29,7 +29,22 @@
 
 // ignore_for_file: deprecated_member_use_from_same_package
 
-import 'package:engine/kit.dart' show isCrossSite;
+import 'package:engine/kit.dart'
+    show
+        AuthCounting,
+        AuthGate,
+        AuthGateAdmit,
+        AuthGateAnswer,
+        AuthGateApplies,
+        AuthGateFind,
+        AuthGatePass,
+        AuthGateRead,
+        AuthGateRefusal,
+        AuthGateRefuse,
+        AuthGateScreen,
+        AuthGateSettle,
+        AuthGateSkip,
+        isCrossSite;
 import 'package:fiber_scribe_services/backend.dart';
 
 import '../middleware/trusted_origins.dart';
@@ -85,7 +100,7 @@ Middleware basicAuthentication<T extends Object>({
   return _authenticate<T, BasicCredentials>(
     applies: applies,
     read: BasicCredentials.of,
-    counting: _Counting.beforeCheck,
+    counting: AuthCounting.beforeCheck,
     find: (context, credentials) => authenticator != null
         ? authenticator(context, credentials.username, credentials.password)
         : userFromCredentials!(credentials.username, credentials.password),
@@ -232,71 +247,59 @@ Response _crossSite() => const Failure(
 /// cannot be guessed at the speed of the network. A request that presents
 /// no credentials of kind [C], or ones that do not read, is answered 401
 /// without a charge: nothing was guessed, and a signed-out page that keeps
-/// calling would otherwise block everyone behind its address.
+/// calling would otherwise block everyone behind its address. With
+/// [AuthCounting.beforeCheck], a password counts before it is checked and
+/// gives its count back once it holds, so a burst sent at once cannot check
+/// more than the quota allows. The kit of the engine orders these checks
+/// ([AuthGate]); this function reads, counts and answers.
 Middleware _authenticate<T extends Object, C extends Credentials>({
   required Applies applies,
   required C? Function(Request request) read,
   required Future<T?> Function(RequestContext context, C credentials) find,
   Response? Function(Request request) screen = _admitted,
-  _Counting counting = _Counting.afterFailure,
+  AuthCounting counting = AuthCounting.afterFailure,
 }) {
   return (handler) => (context) async {
-    if (!await applies(context)) return handler(context);
-    if (screen(context.request) case final refused?) return refused;
+    final gate = AuthGate(counting);
     final ip = RequestScope.current?.ip;
-    final credentials = read(context.request);
-    if (await counting.admit(ip, read: credentials != null) case final refused?) {
-      return refused;
+    Response? refused;
+    C? credentials;
+    T? user;
+    var answer = const AuthGateAnswer.nothing();
+    while (true) {
+      switch (gate.next(answer)) {
+        case AuthGateApplies():
+          answer = AuthGateAnswer.of(isYes: await applies(context));
+        case AuthGateScreen():
+          refused = screen(context.request);
+          answer = AuthGateAnswer.of(isYes: refused != null);
+        case AuthGateRead():
+          credentials = read(context.request);
+          answer = AuthGateAnswer.of(isYes: credentials != null);
+        case AuthGateAdmit(:final isReserved):
+          refused = await (isReserved ? unprovenReservation(ip) : unprovenRefusal(ip));
+          answer = AuthGateAnswer.of(isYes: refused != null);
+        case AuthGateFind():
+          user = await find(context, credentials!);
+          answer = AuthGateAnswer.of(isYes: user != null);
+        case AuthGateSettle(:final isCharge):
+          await (isCharge ? UnprovenQuota.charge(ip) : UnprovenQuota.release(ip));
+          answer = const AuthGateAnswer.nothing();
+        case AuthGateSkip():
+          return handler(context);
+        case AuthGatePass():
+          final proven = user!;
+          if (proven is Caller) _identify(proven);
+          return handler(context.provide<T>(() => proven));
+        case AuthGateRefuse(:final refusal):
+          return switch (refusal) {
+            AuthGateRefusal.crossSite || AuthGateRefusal.quota => refused!,
+            AuthGateRefusal.unreadable => _unreadable(),
+            AuthGateRefusal.unknown => _unknown(),
+          };
+      }
     }
-    if (credentials == null) return _unreadable();
-    final user = await find(context, credentials);
-    await counting.settle(ip, proven: user != null);
-    if (user == null) return _unknown();
-    if (user is Caller) _identify(user);
-    return handler(context.provide<T>(() => user));
   };
-}
-
-/// How an authentication counts a proof against the [UnprovenQuota].
-///
-/// A token is read against the quota and charged once it fails, so a
-/// caller who proves itself costs one read of Valkey and is never blocked
-/// by the callers it shares an address with while they are under the
-/// quota. A password a person chose is counted before it is checked and
-/// given back once it holds, so a burst sent at once cannot check more
-/// than the quota allows; [basicAuthentication] counts that way, at the
-/// cost of a second call to Valkey for each proof that holds.
-enum _Counting {
-  /// Reads the quota before the proof and charges the proof only when it
-  /// fails.
-  afterFailure,
-
-  /// Counts the proof before checking it and gives the count back when it
-  /// holds.
-  beforeCheck;
-
-  /// The refusal of a proof from [ip] that the quota keeps from being
-  /// checked, or null when it may be checked.
-  ///
-  /// A request whose credentials do not [read] is only asked the block of
-  /// its address: it holds no proof to count, and is refused for that.
-  Future<Response?> admit(String? ip, {required bool read}) => switch (this) {
-    beforeCheck when read => unprovenReservation(ip),
-    _ => unprovenRefusal(ip),
-  };
-
-  /// Settles the count of a proof from [ip] once it was checked, [proven]
-  /// or not.
-  Future<void> settle(String? ip, {required bool proven}) async {
-    switch ((this, proven)) {
-      case (afterFailure, false):
-        await UnprovenQuota.charge(ip);
-      case (beforeCheck, true):
-        await UnprovenQuota.release(ip);
-      case (afterFailure, true) || (beforeCheck, false):
-        break;
-    }
-  }
 }
 
 /// The `screen` of an authentication that refuses no request before
