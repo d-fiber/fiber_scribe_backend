@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.7
+
+- `fiber_scribe_services` 4.1.7 on `engine-v1.24.0`, which keeps the sessions an instance knows
+  are alive and the values of the limits of `auth`. The routes, their answers and the rows they
+  leave do not change.
+
 ## 4.1.6
 
 - `fiber_scribe_services` 4.1.6 on `engine-v1.23.0`, which orders the sign-ins through Google,
