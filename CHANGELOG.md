@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.6
+
+- `fiber_scribe_services` 4.1.6 on `engine-v1.23.0`, which orders the sign-ins through Google,
+  Apple or an OpenID Connect provider step by step. The routes, their answers and the rows they
+  leave do not change.
+
 ## 4.1.5
 
 - `fiber_scribe_services` 4.1.5 on `engine-v1.22.0`, which orders the checks of a sign-in step
