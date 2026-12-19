@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.1
+
+- `fiber_scribe_services` 4.1.1 on `engine-v1.19.0`, whose engine decides the refresh
+  of a session step by step. The tokens a refresh issues, the sessions it revokes and
+  the lines of the log are as before. Nothing of the backend changes.
+
 ## 4.1.0
 
 - `fiber_scribe_services` 4.1.0 on `engine-v1.18.0`, whose engine decides the delivery
