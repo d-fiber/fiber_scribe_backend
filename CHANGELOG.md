@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.4
+
+- The deliveries a `Webhook` takes or handled are kept by the engine at `engine-v1.21.0`
+  (`WebhookDeliveries`), with `fiber_scribe_services` 4.1.4. The Valkey key, the marks, their
+  durations and the answers of the route do not change, so instances on 4.1.3 and 4.1.4 share
+  the same deliveries during a rollout.
+
 ## 4.1.3
 
 - `fiber_scribe_services` 4.1.3 on `engine-v1.20.0`, which makes and judges the one-time

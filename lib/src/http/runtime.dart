@@ -85,6 +85,8 @@ import 'package:engine/services.dart'
         IdempotencyRun,
         IdempotencyUnkeyed,
         UnprovenQuotaStep,
+        WebhookDeliveries,
+        WebhookDeliveryClaim,
         admit,
         unprovenQuota;
 import 'package:fiber_scribe_services/backend.dart';
