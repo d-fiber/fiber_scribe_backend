@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.1
+
+- Takes `fiber_scribe_services` 5.0.1, its latest version.
+
 ## 5.0.0
 
 - **Breaking:** takes `fiber_scribe_services` 5.0.0, which this package exports with
