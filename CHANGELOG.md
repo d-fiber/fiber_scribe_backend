@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.0.0
+
+- **Breaking:** takes `fiber_scribe_services` 5.0.0, which this package exports with
+  `fiber_observable` 3.0.0: `ObservableBoolean` and `ObservableBooleanOrNull` are set with
+  `set(bool)` in place of `setTrue()` and `setFalse()`. Migration: run `dart fix --apply`, which
+  writes `set(true)` and `set(false)`, or replace the calls by hand.
+
 ## 4.1.8
 
 - The checks of `basicAuthentication`, `bearerAuthentication` and `cookieAuthentication` (and so
