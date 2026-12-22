@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.0.2
+
+- Takes `fiber_scribe_services` 6.0.1 and `engine-v1.26.0`, where the engine orders the sign-ins
+  by passkey and holds their rules. The answers do not change.
+
 ## 6.0.1
 
 - The server no longer redoes in Dart what the engine already does for every request it serves:
