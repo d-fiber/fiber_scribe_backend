@@ -281,18 +281,20 @@ engine.EngineRequest? engineRequestOf(Request request) => switch (request._sourc
 /// Writes [response] as the answer to [exchange], and completes once its
 /// body is written or the client is gone.
 ///
-/// The engine frames every answer itself and refuses a framing header the
-/// host sets, so the length scribe computed is left out, except on the
-/// answer to a `HEAD`, which carries no body for the engine to measure and
-/// keeps the length the `GET` would have sent. A response that names no
+/// The engine frames every answer itself: it drops the length scribe
+/// computed, except on the answer to a `HEAD`, which carries no body for
+/// the engine to measure and keeps the length the `GET` would have sent,
+/// and answers 500 to a framing header or a header name that is not a
+/// token, naming it in the log. A response that names no
 /// type is sent as `text/plain; charset=utf-8`, so a browser never guesses
 /// the type of a body a route wrote as text. A body whose bytes are known
 /// goes in one call; a stream goes through an
 /// [engine.EngineBodySink], each chunk waiting for room in the engine,
 /// and is aborted when it fails, so the client sees the answer cut rather
-/// than complete. A header the engine would refuse, a status outside 200
-/// to 599, or a body read before by code that kept no text of it, answer
-/// 500 with the reason in the log.
+/// than complete. A header value the engine would refuse, a status
+/// outside 200 to 599, which the binding refuses by throwing, or a body
+/// read before by code that kept no text of it, answer 500 with the reason
+/// in the log.
 Future<void> _answerOnEngine(
   engine.EngineRequest exchange,
   Response response,
@@ -310,11 +312,9 @@ Future<void> _answerOnEngine(
     );
     return _answerOnEngine(exchange, _internalError());
   }
-  final head = exchange.head.method == 'HEAD';
   final headers = [
     for (final MapEntry(key: name, value: values) in response._headers.entries)
-      if (head || name.toLowerCase() != 'content-length')
-        for (final value in values) (name, value),
+      for (final value in values) (name, value),
     if (!response._headers.containsKey('content-type')) _plainText,
   ];
   final body = response._body;

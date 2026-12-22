@@ -473,7 +473,7 @@ void main() {
       final refused = <(Map<String, Object>, String)>[
         ({'x-v': 'a\u007fb'}, 'x-v'),
         ({'': 'x'}, 'an invalid name'),
-        ({'Transfer-Encoding': 'chunked'}, 'Transfer-Encoding'),
+        ({'Transfer-Encoding': 'chunked'}, 'transfer-encoding'),
         ({'connection': 'close'}, 'connection'),
         ({'keep-alive': 'timeout=5'}, 'keep-alive'),
       ];

@@ -526,22 +526,6 @@ abstract final class _OpenSockets {
   }
 }
 
-/// [message] cut to the 123 bytes of UTF-8 a close frame holds as its
-/// reason, without splitting a character.
-String _closeReason(String message) {
-  const limit = 123;
-  if (utf8.encode(message).length <= limit) return message;
-  final kept = StringBuffer();
-  var bytes = 0;
-  for (final rune in message.runes) {
-    final size = utf8.encode(String.fromCharCode(rune)).length;
-    if (bytes + size > limit) break;
-    bytes += size;
-    kept.writeCharCode(rune);
-  }
-  return kept.toString();
-}
-
 /// The answer to the WebSocket upgrade of [context] refused with [status]
 /// and [message]: a socket that closes at once with
 /// [Subscription.refusedCodeBase] plus [status], and [message] as its
@@ -556,7 +540,7 @@ Future<Response> _closeRefused(
     (socket) => unawaited(
       socket.close(
         Subscription.refusedCodeBase + status,
-        _closeReason(message),
+        message,
       ),
     ),
     allowedOrigins: allowedOrigins,
