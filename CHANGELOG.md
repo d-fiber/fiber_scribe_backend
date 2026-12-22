@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.0.3
+
+- Takes `fiber_scribe_services` 6.0.2 and `engine-v1.27.0`, where the engine draws the secrets of
+  the authenticator apps and the recovery codes, judges their codes and orders their changes. The
+  answers do not change.
+
 ## 6.0.2
 
 - Takes `fiber_scribe_services` 6.0.1 and `engine-v1.26.0`, where the engine orders the sign-ins
