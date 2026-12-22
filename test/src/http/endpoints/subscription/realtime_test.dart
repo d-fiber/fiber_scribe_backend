@@ -46,6 +46,7 @@ final class _TodoLive extends Subscription {
   List<Topic> send(SendContext context) {
     final id = context.param('id');
     if (id == 'secret') throw const Refusal.denied('Not yours.');
+    if (id == 'wordy') throw Refusal.denied('é' * 100);
     if (id == 'broken') throw StateError('bug');
     return [Topic('todo', id), Topic('todos')];
   }
@@ -629,6 +630,17 @@ void main() {
         expect(await socket.toList(), isEmpty);
         expect(socket.closeCode, 4403);
         expect(socket.closeReason, 'Not yours.');
+      });
+
+      test('cuts a long refusal to the 123 bytes of a close frame, never '
+          'inside a character', () async {
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}/todos/wordy/live',
+        );
+
+        expect(await socket.toList(), isEmpty);
+        expect(socket.closeCode, 4403);
+        expect(socket.closeReason, 'é' * 61);
       });
 
       test(

@@ -1,6 +1,6 @@
 name: fiber_scribe_backend
 description: The server of scribe, a backend framework for Dart where each file of backend/lib answers one path and the services, in their own package, hold the logic.
-version: 6.0.0
+version: 6.0.1
 publish_to: none
 
 environment:

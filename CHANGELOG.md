@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.0.1
+
+- The server no longer redoes in Dart what the engine already does for every request it serves:
+  `requestScope` takes the request identifier and the client address from the engine alone, and
+  the engine alone sends back `x-request-id`, drops `Content-Length` outside `HEAD`, refuses a
+  header name that is not a token or a framing header, and cuts the reason of a refused
+  subscription to 123 bytes. The answers do not change; the log of a refused framing header names
+  it in lower case. A request built in memory, as in a test, now gets a new identifier and no
+  address in `requestScope` instead of failing on its missing connection.
+
 ## 6.0.0
 
 - **Breaking:** `basicAuthentication` and `bearerAuthentication` take only `authenticator`, which

@@ -96,6 +96,19 @@ void main() {
     test('leaves no scope outside the middleware', () async {
       expect((await send(describe, 'GET', '/')).body, 'no scope');
     });
+
+    test('gives a request built in memory a new identifier and no address', () async {
+      final handler = requestScope()((context) {
+        final scope = RequestScope.current!;
+        return Response(body: '${scope.requestId.isNotEmpty} ${scope.ip}');
+      });
+
+      final response = await handler(
+        TestRequestContext(path: '/', headers: {'x-forwarded-for': '203.0.113.7'}).context,
+      );
+
+      expect(await response.body(), 'true null');
+    });
   });
 
   group('requestScope correlation', () {

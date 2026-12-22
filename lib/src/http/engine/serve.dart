@@ -174,47 +174,28 @@ Response _internalError() => Response.json(
   },
 );
 
-/// The name of the first of [headers] the engine cannot write, `an invalid
-/// name` for a name that is not a token, or null when it can write them
-/// all.
+/// The name of the first of [headers] with a value the engine cannot
+/// write, or null when it can write them all.
 ///
-/// The engine refuses a header name outside the token characters of RFC
-/// 9110, an empty one included, a value with a byte outside visible ASCII,
-/// space and tab: a line break, which would split the response, a NUL, a
-/// DEL, or a letter such as `é` in a file name or a redirect, and a header
-/// that frames the message or manages its connection ([_framing]), which
-/// it writes itself. It answers 500 to most of them without a word to the
-/// log of scribe, and the binding refuses a value with a DEL by throwing,
-/// which left the request unanswered until its deadline; so the check runs
-/// before, the request is answered 500 at once, and the log names the
-/// header that a route copied from its input or set by habit.
+/// The engine refuses a value with a byte outside visible ASCII, space and
+/// tab: a line break, which would split the response, a NUL, a DEL, or a
+/// letter such as `é` in a file name or a redirect. The binding refuses
+/// such a value by throwing, with the value in its message, so the check
+/// runs before: the request is answered 500 at once, and the log names the
+/// header that a route copied from its input, never its value. A name that
+/// is not a token and a header that frames the message, which the engine
+/// writes itself, reach the engine, which answers 500 and logs the name
+/// the same way.
 ///
 /// ```dart
 /// _unsendableHeader({'x-v': ['a\r\nb']}); // x-v
-/// _unsendableHeader({'Connection': ['close']}); // Connection
 /// ```
 String? _unsendableHeader(Map<String, List<String>> headers) {
   for (final MapEntry(key: name, value: values) in headers.entries) {
-    if (!_isToken(name)) return 'an invalid name';
-    if (_framing.contains(name.toLowerCase())) return name;
     if (!values.every(_isFieldValue)) return name;
   }
   return null;
 }
-
-/// The headers the engine writes itself and refuses from a route, by
-/// lower-case name: those that frame a message or manage its connection,
-/// which would make the client read the bytes after the answer as another
-/// one. `Content-Length` is not among them: the engine replaces it.
-const _framing = {
-  'transfer-encoding',
-  'connection',
-  'keep-alive',
-  'upgrade',
-  'te',
-  'trailer',
-  'proxy-connection',
-};
 
 /// Logs that the header [refused] could not be sent and the answer became
 /// a 500, naming the header and never its value.
@@ -224,26 +205,6 @@ void _logUnsendable(String refused) {
     fields: {'header': refused},
   );
 }
-
-/// Whether the engine writes [name] as a header name: at least one
-/// character, each an ASCII one above the space and below DEL, outside the
-/// separators `()<>@,;:\"/[]?={}`.
-bool _isToken(String name) {
-  if (name.isEmpty) return false;
-  for (var index = 0; index < name.length; index++) {
-    final unit = name.codeUnitAt(index);
-    if (unit <= 0x20 || unit >= 0x7F || _separators[unit]) return false;
-  }
-  return true;
-}
-
-/// Whether each ASCII character, by code unit, is one a header name may
-/// not hold although it is visible.
-final _separators = List<bool>.generate(
-  0x80,
-  r'()<>@,;:\"/[]?={}'.codeUnits.contains,
-  growable: false,
-);
 
 /// Whether the engine writes [value] as a header value: every character a
 /// visible ASCII one, a space or a tab, DEL excluded.
