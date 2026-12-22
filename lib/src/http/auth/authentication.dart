@@ -27,8 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-// ignore_for_file: deprecated_member_use_from_same_package
-
 import 'package:engine/kit.dart'
     show
         AuthCounting,
@@ -73,9 +71,6 @@ Future<bool> _always(RequestContext context) async => true;
 /// the first colon, so it may hold colons itself. [applies] decides which
 /// requests need credentials at all.
 ///
-/// One of [authenticator] and [userFromCredentials] must be given;
-/// [userFromCredentials] is the older form, without the context.
-///
 /// ```dart
 /// Handler middleware(Handler handler) {
 ///   return handler.use(
@@ -87,23 +82,14 @@ Future<bool> _always(RequestContext context) async => true;
 /// }
 /// ```
 Middleware basicAuthentication<T extends Object>({
-  @Deprecated('Use authenticator, which also receives the request context.')
-  Future<T?> Function(String username, String password)? userFromCredentials,
-  Future<T?> Function(RequestContext context, String username, String password)? authenticator,
+  required Future<T?> Function(RequestContext context, String username, String password) authenticator,
   Applies applies = _always,
 }) {
-  assert(
-    userFromCredentials != null || authenticator != null,
-    'You must provide either a userFromCredentials or an authenticator '
-    'function',
-  );
   return _authenticate<T, BasicCredentials>(
     applies: applies,
     read: BasicCredentials.of,
     counting: AuthCounting.beforeCheck,
-    find: (context, credentials) => authenticator != null
-        ? authenticator(context, credentials.username, credentials.password)
-        : userFromCredentials!(credentials.username, credentials.password),
+    find: (context, credentials) => authenticator(context, credentials.username, credentials.password),
   );
 }
 
@@ -112,9 +98,7 @@ Middleware basicAuthentication<T extends Object>({
 ///
 /// A request without a token, or whose token [authenticator] maps to null,
 /// is answered 401. Otherwise the user is provided as a [T]. [applies]
-/// decides which requests need a token at all. One of [authenticator] and
-/// [userFromToken] must be given; [userFromToken] is the older form,
-/// without the context.
+/// decides which requests need a token at all.
 ///
 /// ```dart
 /// Handler middleware(Handler handler) {
@@ -127,20 +111,13 @@ Middleware basicAuthentication<T extends Object>({
 /// }
 /// ```
 Middleware bearerAuthentication<T extends Object>({
-  @Deprecated('Use authenticator, which also receives the request context.')
-  Future<T?> Function(String token)? userFromToken,
-  Future<T?> Function(RequestContext context, String token)? authenticator,
+  required Future<T?> Function(RequestContext context, String token) authenticator,
   Applies applies = _always,
 }) {
-  assert(
-    userFromToken != null || authenticator != null,
-    'You must provide either a userFromToken or an authenticator function',
-  );
   return _authenticate<T, BearerToken>(
     applies: applies,
     read: BearerToken.of,
-    find: (context, bearer) =>
-        authenticator != null ? authenticator(context, bearer.token) : userFromToken!(bearer.token),
+    find: (context, bearer) => authenticator(context, bearer.token),
   );
 }
 

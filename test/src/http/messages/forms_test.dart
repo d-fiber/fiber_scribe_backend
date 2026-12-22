@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:test/test.dart';
@@ -198,20 +197,6 @@ ${'x' * (1024 * 1024 + 1)}
 
       expect(form.fields, isEmpty);
       expect(form.files, isEmpty);
-    });
-
-    test('still reads as a map of its fields', () async {
-      final form = FormData(
-        fields: {'a': '1'},
-        files: {
-          'f': UploadedFile('f.txt', ContentType.text, const Stream.empty()),
-        },
-      );
-
-      // ignore: deprecated_member_use_from_same_package
-      expect(form['a'], '1');
-      expect(form.length, 1);
-      expect(Map<String, String>.from(form), {'a': '1'});
     });
   });
 }

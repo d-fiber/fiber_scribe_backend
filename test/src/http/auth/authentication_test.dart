@@ -93,20 +93,6 @@ void main() {
         }
       },
     );
-
-    test('still accepts the older userFromCredentials', () async {
-      final older = _greet.use(
-        basicAuthentication<_User>(
-          // ignore: deprecated_member_use_from_same_package
-          userFromCredentials: (username, password) async => _User(username),
-        ),
-      );
-
-      expect(await _call(older, {'Authorization': _basic('bob:x')}), (
-        200,
-        'hello bob',
-      ));
-    });
   });
 
   group('bearerAuthentication', () {
