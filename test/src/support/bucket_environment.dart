@@ -30,6 +30,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:engine/kit.dart' as kit;
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 
 import 'clients.dart';
@@ -120,23 +121,17 @@ Future<CloudResponse> _sendToS3(
   String method,
   String bucket,
 ) async {
-  final signer = AwsSigner(
-    region: url.region,
-    service: 's3',
-    encodePathTwice: false,
-  );
+  final signer = kit.AwsRequestSigner(region: url.region, service: 's3', encodePathTwice: false);
+  final emptyHash = kit.sha256Hex(const []);
   final client = CloudClient();
   try {
     final uri = url.endpoint!.replace(path: '/$bucket');
     final headers = signer.sign(
       method: method,
       uri: uri,
-      headers: {'x-amz-content-sha256': AwsSigner.emptyHash},
-      payloadHash: AwsSigner.emptyHash,
-      credentials: AwsCredentials(
-        accessKeyId: url.accessKey!,
-        secretAccessKey: url.secretKey!,
-      ),
+      headers: {'x-amz-content-sha256': emptyHash},
+      payloadHash: emptyHash,
+      keys: kit.AwsKeys(url.accessKey!, url.secretKey!),
       at: Clock.now(),
     );
     return await client.send(method, uri, headers: headers);

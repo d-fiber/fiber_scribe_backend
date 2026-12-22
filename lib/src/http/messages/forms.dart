@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -197,16 +196,15 @@ final class _MultipartReading {
 
 /// The fields and files of a form a request or a response carries.
 ///
-/// `Request.formData` returns one. It reads as a map of its [fields],
-/// which keeps code written when a form was only a map working; [fields]
-/// and [files] say which is which.
+/// `Request.formData` returns one: [fields] holds the text fields and
+/// [files] the files, each by field name.
 ///
 /// ```dart
 /// final form = await context.request.formData();
 /// final name = form.fields['name'];
 /// final photo = form.files['photo'];
 /// ```
-class FormData with MapMixin<String, String> {
+class FormData {
   /// A form of [fields] and [files], each by field name.
   const FormData({
     required Map<String, String> fields,
@@ -225,36 +223,6 @@ class FormData with MapMixin<String, String> {
 
   /// The files of this form, by field name. The map cannot be modified.
   Map<String, UploadedFile> get files => Map.unmodifiable(_files);
-
-  /// The field named [key], or a description of the file of that name.
-  @override
-  @Deprecated('Use `fields[key]` to retrieve values')
-  String? operator [](Object? key) => _fields[key] ?? _files[key]?.toString();
-
-  /// The names of the text fields.
-  @override
-  @Deprecated('Use `fields.keys` to retrieve field keys')
-  Iterable<String> get keys => _fields.keys;
-
-  /// The values of the text fields.
-  @override
-  @Deprecated('Use `fields.values` to retrieve field values')
-  Iterable<String> get values => _fields.values;
-
-  /// Sets the field [key] to [value].
-  @override
-  @Deprecated('FormData should be immutable')
-  void operator []=(String key, String value) => _fields[key] = value;
-
-  /// Removes every text field.
-  @override
-  @Deprecated('FormData should be immutable')
-  void clear() => _fields.clear();
-
-  /// Removes the field [key] and returns its value.
-  @override
-  @Deprecated('FormData should be immutable')
-  String? remove(Object? key) => _fields.remove(key);
 }
 
 /// A file sent in a multipart form.

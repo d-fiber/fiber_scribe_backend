@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.0.0
+
+- **Breaking:** `basicAuthentication` and `bearerAuthentication` take only `authenticator`, which
+  is now required; the deprecated `userFromCredentials` and `userFromToken` are removed.
+  Migration: pass `authenticator: (context, username, password) async => ...` or
+  `authenticator: (context, token) async => ...`, ignoring the context if it is not needed.
+- **Breaking:** `FormData` is no longer a `Map`: its deprecated map members (`[]`, `[]=`, `keys`,
+  `values`, `clear`, `remove` and those of `MapMixin`) are removed. Migration: read
+  `form.fields['name']` and `form.files['name']`.
+- **Breaking:** takes `fiber_scribe_services` 6.0.0, which removes `AwsSigner` from
+  `package:fiber_scribe_services/backend.dart`. Migration: sign with `AwsRequestSigner` of
+  `package:engine/kit.dart`.
+
 ## 5.0.1
 
 - Takes `fiber_scribe_services` 5.0.1, its latest version.
