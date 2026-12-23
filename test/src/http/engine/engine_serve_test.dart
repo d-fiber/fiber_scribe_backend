@@ -32,6 +32,7 @@ import 'dart:io';
 
 import 'package:engine/engine.dart' as engine;
 import 'package:fiber_scribe_backend/src/http/runtime.dart';
+import 'package:fiber_scribe_backend/src/server/engine_table.dart';
 import 'package:test/test.dart';
 
 const _settings = engine.EngineSettings(
@@ -74,18 +75,20 @@ final class _Slow extends Get<void> {
 
 engine.EngineRoute _routeOf(Endpoint<void> endpoint) => engineRoutesOf(ScribeRoute('/', Endpoints([endpoint]))).single;
 
-(List<engine.EngineRoute>, EngineDispatch) _table(
+EngineTable _table(
   String body, {
   int maxBodyBytes = 1024,
 }) {
-  final (routes, handlers) = engineTableOf([
+  final table = engineTableOf([
     ScribeRoute('/', Endpoints([_Reply(body, maxBodyBytes: maxBodyBytes)])),
   ], wrap: (handler) => handler);
-  return (routes, EngineDispatch(handlers));
+  return EngineTable(table.routes, EngineDispatch(table.handlers));
 }
 
 EngineHttpServer _start(String body) {
-  final (routes, dispatch) = _table(body);
+  final table = _table(body);
+  final routes = table.routes;
+  final dispatch = table.dispatch;
   final server = startEngine(
     settings: _settings,
     routes: routes,
@@ -134,7 +137,9 @@ void main() {
       'engine already running', () async {
     final server = _start('old');
     expect(await _get(client, server.port), 'old');
-    final (routes, dispatch) = _table('new');
+    final table = _table('new');
+    final routes = table.routes;
+    final dispatch = table.dispatch;
 
     final swapped = server.swapHandlers(
       settings: _settings,
@@ -149,7 +154,9 @@ void main() {
   test('swapHandlers keeps the old handlers when a bound of a route '
       'changed', () async {
     final server = _start('old');
-    final (routes, dispatch) = _table('new', maxBodyBytes: 2048);
+    final table = _table('new', maxBodyBytes: 2048);
+    final routes = table.routes;
+    final dispatch = table.dispatch;
 
     final swapped = server.swapHandlers(
       settings: _settings,
@@ -163,7 +170,9 @@ void main() {
 
   test('swapHandlers keeps the old handlers when a setting changed', () async {
     final server = _start('old');
-    final (routes, dispatch) = _table('new');
+    final table = _table('new');
+    final routes = table.routes;
+    final dispatch = table.dispatch;
 
     final swapped = server.swapHandlers(
       settings: const engine.EngineSettings(
@@ -182,7 +191,9 @@ void main() {
 
   test('swapHandlers keeps the old handlers when a route is added', () async {
     final server = _start('old');
-    final (routes, dispatch) = _table('new');
+    final table = _table('new');
+    final routes = table.routes;
+    final dispatch = table.dispatch;
 
     final swapped = server.swapHandlers(
       settings: _settings,
@@ -230,7 +241,7 @@ void main() {
   });
 
   test('answers 503 to a route that outlives its deadline', () async {
-    final (routes, handlers) = engineTableOf([
+    final table = engineTableOf([
       ScribeRoute(
         '/',
         Endpoints([
@@ -238,6 +249,8 @@ void main() {
         ]),
       ),
     ], wrap: (handler) => handler);
+    final routes = table.routes;
+    final handlers = table.handlers;
     final server = startEngine(
       settings: _settings,
       routes: routes,
@@ -260,7 +273,7 @@ void main() {
       'path it reads is the one the engine routed', () async {
     final reached = <String>[];
     final guarded = <String>[];
-    final (routes, handlers) = engineTableOf(
+    final table = engineTableOf(
       [
         ScribeRoute('/admin/<name>', Endpoints([_Named(reached)])),
       ],
@@ -269,6 +282,8 @@ void main() {
         return handler(context);
       },
     );
+    final routes = table.routes;
+    final handlers = table.handlers;
     final server = startEngine(
       settings: _settings,
       routes: routes,

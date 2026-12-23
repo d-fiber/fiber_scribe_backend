@@ -49,7 +49,9 @@ ScribeRoute get _live => ScribeRoute(
 );
 
 Future<EngineHttpServer> _start() async {
-  final (routes, handlers) = engineTableOf([_live], wrap: (handler) => handler);
+  final table = engineTableOf([_live], wrap: (handler) => handler);
+  final routes = table.routes;
+  final handlers = table.handlers;
   final server = startEngine(
     settings: const engine.EngineSettings(
       address: '127.0.0.1',

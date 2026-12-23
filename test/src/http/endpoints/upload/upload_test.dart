@@ -91,6 +91,15 @@ final class _Required extends Upload<_Note> {
   Result call(UploadContext<_Note> context) => Ok(context.body.caption);
 }
 
+/// The status of an answer and its body, read as JSON, or null when empty.
+final class _Answer {
+  const _Answer(this.status, this.body);
+
+  final int status;
+
+  final Object? body;
+}
+
 final class _Server {
   _Server._(this._server, this._client);
 
@@ -105,7 +114,7 @@ final class _Server {
   final HttpServer _server;
   final HttpClient _client;
 
-  Future<(int, Object?)> post(
+  Future<_Answer> post(
     String path, {
     Map<String, String> headers = const {},
     List<int>? body,
@@ -122,13 +131,12 @@ final class _Server {
     }
     final response = await request.close();
     final text = await utf8.decodeStream(response);
-    return (response.statusCode, text.isEmpty ? null : jsonDecode(text));
+    return _Answer(response.statusCode, text.isEmpty ? null : jsonDecode(text));
   }
 
-  Future<(int, Object?)> begin(String path, Map<String, Object?> start) =>
-      post(path, body: utf8.encode(jsonEncode(start)));
+  Future<_Answer> begin(String path, Map<String, Object?> start) => post(path, body: utf8.encode(jsonEncode(start)));
 
-  Future<(int, Object?)> part(
+  Future<_Answer> part(
     String path,
     String token,
     int offset,
@@ -178,26 +186,28 @@ void main() {
 
   test('takes a file in parts and answers its last part with call', () async {
     final file = _file(_part + 10);
-    final (started, opened) = await server.begin('/clips', {
+    final answer = await server.begin('/clips', {
       'name': 'clip.mp4',
       'size': file.length,
       'data': {'caption': 'the sea'},
     });
+    final started = answer.status;
+    final opened = answer.body;
     expect(started, 201);
     expect(opened, containsPair('chunkSize', _part));
     expect(opened, containsPair('offset', 0));
     final token = _tokenOf(opened);
 
     final first = await server.part('/clips', token, 0, file.sublist(0, _part));
-    expect(first.$1, 200);
-    expect(first.$2, {'offset': _part});
+    expect(first.status, 200);
+    expect(first.body, {'offset': _part});
     final state = await server.post('/clips', headers: {'upload-id': token});
-    expect(state.$2, containsPair('offset', _part));
-    expect(state.$2, containsPair('size', file.length));
+    expect(state.body, containsPair('offset', _part));
+    expect(state.body, containsPair('size', file.length));
 
     final last = await server.part('/clips', token, _part, file.sublist(_part));
-    expect(last.$1, 201);
-    expect(last.$2, {
+    expect(last.status, 201);
+    expect(last.body, {
       'name': 'clip.mp4',
       'size': file.length,
       'sha256': '${sha256.convert(file)}',
@@ -226,14 +236,14 @@ void main() {
   test('acknowledges a part sent again without storing it twice', () async {
     final file = _file(_part + 1);
     final token = _tokenOf(
-      (await server.begin('/clips', {'name': 'a.bin', 'size': file.length})).$2,
+      (await server.begin('/clips', {'name': 'a.bin', 'size': file.length})).body,
     );
     final part = file.sublist(0, _part);
     await server.part('/clips', token, 0, part);
 
     final again = await server.part('/clips', token, 0, part);
-    expect(again.$1, 200);
-    expect(again.$2, {'offset': _part});
+    expect(again.status, 200);
+    expect(again.body, {'offset': _part});
   });
 
   test(
@@ -244,7 +254,7 @@ void main() {
         (await server.begin('/clips', {
           'name': 'a.bin',
           'size': file.length,
-        })).$2,
+        })).body,
       );
 
       final gap = await server.part(
@@ -260,10 +270,10 @@ void main() {
         body: [1],
       );
 
-      expect(gap.$1, 409);
-      expect(short.$1, 400);
-      expect((short.$2! as Map)['error'], containsPair('field', 'length'));
-      expect((unread.$2! as Map)['error'], containsPair('field', 'offset'));
+      expect(gap.status, 409);
+      expect(short.status, 400);
+      expect((short.body! as Map)['error'], containsPair('field', 'length'));
+      expect((unread.body! as Map)['error'], containsPair('field', 'offset'));
     },
   );
 
@@ -271,14 +281,14 @@ void main() {
     'answers 404 to an unknown token and to a token of another route',
     () async {
       final token = _tokenOf(
-        (await server.begin('/clips', {'name': 'a.bin', 'size': 5})).$2,
+        (await server.begin('/clips', {'name': 'a.bin', 'size': 5})).body,
       );
 
       final unknown = await server.part('/clips', 'x' * 43, 0, [1, 2, 3, 4, 5]);
       final elsewhere = await server.part('/other', token, 0, [1, 2, 3, 4, 5]);
 
-      expect(unknown.$1, 404);
-      expect(elsewhere.$1, 404);
+      expect(unknown.status, 404);
+      expect(elsewhere.status, 404);
     },
   );
 
@@ -297,14 +307,14 @@ void main() {
         'data': {for (var i = 0; i < 1001; i++) 'k$i': i},
       });
 
-      expect(deep.$1, 400);
+      expect(deep.status, 400);
       expect(
-        (deep.$2! as Map)['error'],
+        (deep.body! as Map)['error'],
         containsPair('message', contains('nests deeper')),
       );
-      expect(wide.$1, 400);
+      expect(wide.status, 400);
       expect(
-        (wide.$2! as Map)['error'],
+        (wide.body! as Map)['error'],
         containsPair('message', contains('1000')),
       );
       expect(await pendingRows(), 0);
@@ -325,7 +335,7 @@ void main() {
       'size': 1,
     });
 
-    expect([tooLarge.$1, empty.$1, traversal.$1], [413, 400, 400]);
+    expect([tooLarge.status, empty.status, traversal.status], [413, 400, 400]);
     expect(clip.startsSeen, isEmpty, reason: 'the route saw a refused start');
   });
 
@@ -344,15 +354,15 @@ void main() {
       'data': {'caption': 3},
     });
 
-    expect(large.$1, 413);
-    expect(empty.$1, 400);
+    expect(large.status, 413);
+    expect(empty.status, 400);
     expect(
-      (program.$2! as Map)['error'],
+      (program.body! as Map)['error'],
       containsPair('message', 'No programs.'),
     );
-    expect((nameless.$2! as Map)['error'], containsPair('field', 'name'));
-    expect((missing.$2! as Map)['error'], containsPair('field', 'data'));
-    expect((mistyped.$2! as Map)['error'], containsPair('field', 'data'));
+    expect((nameless.body! as Map)['error'], containsPair('field', 'name'));
+    expect((missing.body! as Map)['error'], containsPair('field', 'data'));
+    expect((mistyped.body! as Map)['error'], containsPair('field', 'data'));
     expect(await pendingRows(), 0);
   });
 
@@ -365,14 +375,14 @@ void main() {
         (await server.begin('/clips', {
           'name': 'a.bin',
           'size': file.length,
-        })).$2,
+        })).body,
       );
 
       final failed = await server.part('/clips', token, 0, file);
       final again = await server.part('/clips', token, 0, file);
 
-      expect(failed.$1, 500);
-      expect(again.$1, 201);
+      expect(failed.status, 500);
+      expect(again.status, 201);
       expect(clip.calls, 2);
       expect(await pendingRows(), 0);
     },
@@ -381,7 +391,7 @@ void main() {
   test('abandons an upload its client cancels', () async {
     final file = _file(_part + 1);
     final token = _tokenOf(
-      (await server.begin('/clips', {'name': 'a.bin', 'size': file.length})).$2,
+      (await server.begin('/clips', {'name': 'a.bin', 'size': file.length})).body,
     );
     await server.part('/clips', token, 0, file.sublist(0, _part));
 
@@ -391,8 +401,8 @@ void main() {
     );
     final after = await server.post('/clips', headers: {'upload-id': token});
 
-    expect(cancelled.$1, 204);
-    expect(after.$1, 404);
+    expect(cancelled.status, 204);
+    expect(after.status, 404);
     expect(store.openUploads, 0);
   });
 

@@ -502,27 +502,65 @@ Handler engineRouteHandler(ScribeRoute route) => (context) {
   return route._alone.call(context);
 };
 
+/// A route of the engine and the handler that answers it, such as a
+/// reserved route of a server, placed before the routes of the project.
+///
+/// ```dart
+/// final live = EngineEntry(engine.EngineRoute(const ['GET'], '/_health/live'), handler: notFound);
+/// ```
+@internal
+final class EngineEntry {
+  /// The [route] that [handler] answers.
+  const EngineEntry(this.route, {required this.handler});
+
+  /// The route, as the engine matches it.
+  final engine.EngineRoute route;
+
+  /// The handler of the requests that match [route].
+  final Handler handler;
+}
+
+/// The table of a server on the engine: its [routes], in the order the
+/// engine numbers them, and the handler of each in [handlers], in the
+/// same order.
+///
+/// ```dart
+/// final table = engineTableOf(buildRoutes(), wrap: (handler) => handler);
+/// table.routes.length == table.handlers.length; // true
+/// ```
+@internal
+final class EngineRoutes {
+  /// The [routes] and their [handlers], in the same order.
+  const EngineRoutes(this.routes, {required this.handlers});
+
+  /// The routes of the engine, in the order it numbers them.
+  final List<engine.EngineRoute> routes;
+
+  /// The handler of each of [routes], in the same order.
+  final List<Handler> handlers;
+}
+
 /// The handlers of a server of [routes] on the engine and the routes of
 /// its table, in the same order: [reserved] first, each with its
 /// handler, then each route of [routes] with [wrap] around its handler.
 ///
 /// ```dart
-/// final (table, handlers) = engineTableOf(
+/// final table = engineTableOf(
 ///   buildRoutes(),
 ///   wrap: (handler) => scope.addHandler(handler),
 /// );
 /// ```
 @internal
-(List<engine.EngineRoute>, List<Handler>) engineTableOf(
+EngineRoutes engineTableOf(
   List<ScribeRoute> routes, {
   required Handler Function(Handler handler) wrap,
-  List<(engine.EngineRoute, Handler)> reserved = const [],
+  List<EngineEntry> reserved = const [],
 }) {
   final table = <engine.EngineRoute>[];
   final handlers = <Handler>[];
-  for (final (route, handler) in reserved) {
-    table.add(route);
-    handlers.add(handler);
+  for (final entry in reserved) {
+    table.add(entry.route);
+    handlers.add(entry.handler);
   }
   for (final route in routes) {
     final handler = wrap(engineRouteHandler(route));
@@ -531,5 +569,5 @@ Handler engineRouteHandler(ScribeRoute route) => (context) {
       handlers.add(handler);
     }
   }
-  return (table, handlers);
+  return EngineRoutes(table, handlers: handlers);
 }

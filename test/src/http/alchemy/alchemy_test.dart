@@ -40,23 +40,42 @@ import '../../support/serving.dart';
 
 final _site = p.join(Directory.current.path, 'test', 'src', 'http', 'alchemy', 'site');
 
+/// The body [handler] answers to a GET of [path] sent from an address of
+/// this machine that is not the loopback, so the request does not come
+/// from this machine as alchemy sees it.
+///
+/// The addresses of a machine come and go: a tethered or Wi-Fi interface
+/// loses its address for a few seconds as it reconnects, and the address
+/// of a VPN may take no connection. Each address is tried in turn, and the
+/// list is read again for up to 20 seconds until one of them reaches the
+/// server.
 Future<String> _getFromNetwork(Handler handler, String path) async {
-  final interfaces = await NetworkInterface.list(
-    type: InternetAddressType.IPv4,
-  );
-  final address = interfaces
-      .expand((interface) => interface.addresses)
-      .firstWhere(
-        (address) => !address.isLoopback,
-        orElse: () => fail('this machine has no network address'),
-      );
   final server = await serve(handler, InternetAddress.anyIPv4, 0);
-  final client = HttpClient();
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  var tried = <InternetAddress>[];
   try {
-    final request = await client.get(address.address, server.port, path);
-    request.headers.host = 'localhost';
-    final response = await request.close();
-    return await utf8.decodeStream(response);
+    while (DateTime.now().isBefore(deadline)) {
+      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      tried = [
+        for (final interface in interfaces)
+          for (final address in interface.addresses)
+            if (!address.isLoopback) address,
+      ];
+      for (final address in tried) {
+        final HttpClientRequest request;
+        try {
+          request = await client.get(address.address, server.port, path);
+        } on SocketException {
+          continue;
+        }
+        request.headers.host = 'localhost';
+        final response = await request.close();
+        return await utf8.decodeStream(response);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return fail('no network address of this machine reached the server in 20 seconds: $tried');
   } finally {
     client.close(force: true);
     await server.close(force: true);

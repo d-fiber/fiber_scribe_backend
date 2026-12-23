@@ -241,6 +241,24 @@ final class _EngineConnection implements HttpConnectionInfo {
   int get localPort => 0;
 }
 
+/// The identifier and the client address the engine gave a request.
+///
+/// ```dart
+/// final identity = engineIdentityOf(context.request);
+/// identity?.clientIp; // 203.0.113.7
+/// ```
+@internal
+final class EngineIdentity {
+  /// The [requestId] and [clientIp] of one request.
+  const EngineIdentity(this.requestId, {required this.clientIp});
+
+  /// The identifier the engine writes in `x-request-id` on the answer.
+  final String requestId;
+
+  /// The client address, read behind `TRUSTED_PROXY_HOPS`.
+  final String clientIp;
+}
+
 /// The identifier and the client address the engine gave [request], or
 /// null for a request the engine did not receive.
 ///
@@ -254,12 +272,9 @@ final class _EngineConnection implements HttpConnectionInfo {
 /// identity?.requestId; // 0199...
 /// ```
 @internal
-({String requestId, String clientIp})? engineIdentityOf(Request request) {
+EngineIdentity? engineIdentityOf(Request request) {
   if (request._source case _EngineSource(:final exchange)) {
-    return (
-      requestId: exchange.head.requestId,
-      clientIp: exchange.head.clientIp,
-    );
+    return EngineIdentity(exchange.head.requestId, clientIp: exchange.head.clientIp);
   }
   return null;
 }

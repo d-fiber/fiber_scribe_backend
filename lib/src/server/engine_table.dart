@@ -32,7 +32,6 @@ import 'package:meta/meta.dart';
 
 import '../http/alchemy/alchemy.dart';
 import '../http/messages/method.dart';
-import '../http/routing/pipeline.dart';
 import '../http/runtime.dart';
 import 'scribe_server.dart';
 import 'server_boot.dart';
@@ -79,32 +78,32 @@ final class EngineTable {
   }) {
     Response notFound(RequestContext context) => RouteTable.routeNotFound;
     final alchemy = development ? withAlchemy(notFound, api: alchemyApi, site: alchemySite) : notFound;
-    final reserved = <(engine.EngineRoute, Handler)>[
-      (_answered(const ['GET'], _livePath, engine.EngineAnswer.health), notFound),
-      (_answered(const ['GET'], _readyPath, engine.EngineAnswer.health), notFound),
-      (_answered(_everyMethod, _healthPath, engine.EngineAnswer.health), notFound),
-      (_answered(_everyMethod, '$_healthPath/<rest|.*>', engine.EngineAnswer.health), notFound),
-      (_answered(_everyMethod, _metricsPath, engine.EngineAnswer.metrics), notFound),
-      (_reserved(_everyMethod, alchemyPath), alchemy),
-      (_reserved(_everyMethod, '$alchemyPath/<rest|.*>'), alchemy),
+    final reserved = [
+      EngineEntry(_answered(const ['GET'], _livePath, engine.EngineAnswer.health), handler: notFound),
+      EngineEntry(_answered(const ['GET'], _readyPath, engine.EngineAnswer.health), handler: notFound),
+      EngineEntry(_answered(_everyMethod, _healthPath, engine.EngineAnswer.health), handler: notFound),
+      EngineEntry(_answered(_everyMethod, '$_healthPath/<rest|.*>', engine.EngineAnswer.health), handler: notFound),
+      EngineEntry(_answered(_everyMethod, _metricsPath, engine.EngineAnswer.metrics), handler: notFound),
+      EngineEntry(_reserved(_everyMethod, alchemyPath), handler: alchemy),
+      EngineEntry(_reserved(_everyMethod, '$alchemyPath/<rest|.*>'), handler: alchemy),
     ];
     final protection = boot.protection();
     final flat = boot.server.scribeRoutes();
     if (flat == null) {
       return EngineTable(
-        [for (final (route, _) in reserved) route],
+        [for (final entry in reserved) entry.route],
         EngineDispatch(
-          [for (final (_, handler) in reserved) handler],
+          [for (final entry in reserved) entry.handler],
           fallback: protection.addHandler(boot.server.routes()),
         ),
       );
     }
-    final (routes, handlers) = engineTableOf(
+    final table = engineTableOf(
       flat,
       wrap: protection.addHandler,
       reserved: reserved,
     );
-    return EngineTable(routes, EngineDispatch(handlers));
+    return EngineTable(table.routes, EngineDispatch(table.handlers));
   }
 
   /// The routes of the engine, in the order it numbers them.
