@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.0.5
+
+- Takes `fiber_scribe_services` 6.2.0 and `engine-v1.29.0`, where the engine orders the changes
+  of an email or a phone, the deletion of an account, the proof of an email, the move to another
+  role, the bans and the passkeys, and judges whether a ban holds. The answers do not change, but
+  one: once an address is replaced or a passkey added or removed, a notice that cannot be sent is
+  logged and the change answers its success instead of an error.
+
 ## 6.0.4
 
 - Takes `fiber_scribe_services` 6.1.0 and `engine-v1.28.0`, where the engine orders the changes
