@@ -220,7 +220,7 @@ final class _RealtimeSession {
       if (!_open) return;
       _sendText(
         presenceStateFrame(topicId, [
-          for (final PresenceJoin(:ref, :key, :state) in members.values) (ref: ref, key: key, state: state),
+          for (final PresenceJoin(:ref, :key, :state) in members.values) FramedPresence(ref, key: key, state: state),
         ]),
       );
       final waiting = early;
@@ -292,7 +292,7 @@ final class _RealtimeSession {
     for (final MapEntry(key: family, value: after) in since.entries) {
       final kept = await hub.replay(family, after);
       if (!_open) return last;
-      if (!kept.complete) {
+      if (!kept.isComplete) {
         _sendText(gapFrame(family));
         continue;
       }
@@ -463,7 +463,7 @@ final class _RealtimeSession {
   static String _presenceFrame(String topicId, PresenceChange change) => switch (change) {
     PresenceJoin(:final ref, :final key, :final state) => presenceJoinFrame(
       topicId,
-      (ref: ref, key: key, state: state),
+      FramedPresence(ref, key: key, state: state),
     ),
     PresenceLeave(:final ref, :final key) => presenceLeaveFrame(
       topicId,

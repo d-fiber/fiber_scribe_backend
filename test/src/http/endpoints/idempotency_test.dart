@@ -33,6 +33,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:engine/engine.dart' show HeaderField;
 import 'package:engine/services.dart' show IdempotencyKeys;
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
 import 'package:fiber_scribe_backend/testing.dart';
@@ -354,7 +355,7 @@ void main() {
       key,
       fingerprint,
       status: 200,
-      headers: [('Cache-Control', 'no-store')],
+      headers: const [HeaderField('Cache-Control', 'no-store')],
       answer: utf8.encode('tokens of a rotated refresh token'),
     );
 

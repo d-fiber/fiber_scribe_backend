@@ -208,8 +208,8 @@ final class RouteTable {
       return _routes.isEmpty ? routeNotFound : methodNotAllowed;
     }
     final path = request._routingPath;
-    if (_paths.find(path) case (:final rank, :final values)) {
-      return _routes[rank]._answer(context, values, path);
+    if (_paths.find(path) case final match?) {
+      return _routes[match.rank]._answer(context, match.values, path);
     }
     return routeNotFound;
   }

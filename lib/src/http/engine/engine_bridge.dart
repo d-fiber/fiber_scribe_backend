@@ -137,10 +137,10 @@ final class _EngineSource extends _RequestSource {
 
   /// The headers of [fields], in the order the engine read them, each name
   /// with all its values, the `cookie` fields joined by `; ` into one.
-  static _Headers _headersOf(List<(String, String)> fields) {
+  static _Headers _headersOf(List<HeaderField> fields) {
     final grouped = <String, List<String>>{};
-    for (final (name, value) in fields) {
-      (grouped[name] ??= []).add(value);
+    for (final field in fields) {
+      (grouped[field.name] ??= []).add(field.value);
     }
     final cookies = grouped['cookie'];
     if (cookies != null && cookies.length > 1) {
@@ -329,7 +329,7 @@ Future<void> _answerOnEngine(
   }
   final headers = [
     for (final MapEntry(key: name, value: values) in response._headers.entries)
-      for (final value in values) (name, value),
+      for (final value in values) HeaderField(name, value),
     if (!response._headers.containsKey('content-type')) _plainText,
   ];
   final body = response._body;
@@ -354,7 +354,7 @@ Future<void> _answerOnEngine(
 }
 
 /// The type of a response that names none, plain text in UTF-8.
-const _plainText = ('content-type', 'text/plain; charset=utf-8');
+const _plainText = HeaderField('content-type', 'text/plain; charset=utf-8');
 
 /// Answers [exchange] with [status], [headers] and the body of [stream],
 /// written chunk by chunk as the engine makes room.
@@ -365,7 +365,7 @@ const _plainText = ('content-type', 'text/plain; charset=utf-8');
 Future<void> _streamOnEngine(
   engine.EngineRequest exchange,
   int status,
-  List<(String, String)> headers,
+  List<HeaderField> headers,
   Stream<List<int>> stream,
 ) async {
   final sink = exchange.respondStream(status, headers: headers);

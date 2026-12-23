@@ -316,21 +316,21 @@ void main() {
         await pumpEventQueue();
         final replay = await hub.replay('kept-memory', ids.first);
 
-        expect(replay.complete, isTrue);
+        expect(replay.isComplete, isTrue);
         expect([for (final event in replay.events) event.data], ['2', '3']);
         expect(
-          (await hub.replay('kept-memory', '1-0')).complete,
+          (await hub.replay('kept-memory', '1-0')).isComplete,
           isFalse,
           reason: 'a place older than the family keeps',
         );
-        expect((await hub.replay('never-kept', ids.first)).complete, isFalse);
+        expect((await hub.replay('never-kept', ids.first)).isComplete, isFalse);
         await hub.markGap('kept-memory');
         expect(
-          (await hub.replay('kept-memory', ids.first)).complete,
+          (await hub.replay('kept-memory', ids.first)).isComplete,
           isFalse,
           reason: 'a gap was marked since',
         );
-        expect((await hub.replay('kept-memory', ids.last)).complete, isFalse);
+        expect((await hub.replay('kept-memory', ids.last)).isComplete, isFalse);
       },
     );
 
@@ -977,11 +977,11 @@ void main() {
 
       expect([for (final event in received) event.data], ['1', '2']);
       expect([for (final event in received) event.id], everyElement(isNotNull));
-      expect(replay.complete, isTrue);
+      expect(replay.isComplete, isTrue);
       expect([for (final event in replay.events) event.data], ['2']);
       await publisher.markGap(family);
       expect(
-        (await listener.replay(family, received.first.id!)).complete,
+        (await listener.replay(family, received.first.id!)).isComplete,
         isFalse,
       );
     });
