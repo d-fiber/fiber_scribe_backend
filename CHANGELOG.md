@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.0.6
+
+- The engine table, the start of a server isolate and the identity of an engine request are small
+  named classes instead of records, as are the helpers of the tests. Nothing public changes.
+- Five tests that failed under load are stable: the clients of `serve_test` and `body_test` stop
+  writing once the server cut the connection and expect the reset it may cause, and the request of
+  `alchemy_test` from another address tries each address of the machine and waits for one while
+  an interface reconnects.
+
 ## 6.0.5
 
 - Takes `fiber_scribe_services` 6.2.0 and `engine-v1.29.0`, where the engine orders the changes

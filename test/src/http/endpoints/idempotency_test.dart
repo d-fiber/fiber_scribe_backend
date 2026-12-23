@@ -160,8 +160,10 @@ void main() {
     final again = await _post(route, 'milk', key: key);
 
     expect(route.runs, 1);
-    expect((first.status, first.body), (201, 'order 1 of milk'));
-    expect((again.status, again.body), (201, 'order 1 of milk'));
+    expect(first.status, 201);
+    expect(first.body, 'order 1 of milk');
+    expect(again.status, 201);
+    expect(again.body, 'order 1 of milk');
     expect(again.headers['idempotent-replayed'], 'true');
     expect(first.headers['idempotent-replayed'], isNull);
   });
@@ -197,10 +199,12 @@ void main() {
     final other = await upload('abcd');
     final again = await upload('abc');
 
-    expect((first.status, first.body), (201, 'upload 1 of 3 bytes'));
+    expect(first.status, 201);
+    expect(first.body, 'upload 1 of 3 bytes');
     expect(other.status, 409);
     expect(other.body, contains('another body'));
-    expect((again.status, again.body), (201, 'upload 1 of 3 bytes'));
+    expect(again.status, 201);
+    expect(again.body, 'upload 1 of 3 bytes');
     expect(route.runs, 1);
   });
 
@@ -218,12 +222,10 @@ void main() {
     await Valkey.open(_withPrefix('production-'));
     final production = await _post(route, 'bread', key: key);
 
-    expect((staging.status, staging.body), (201, 'order 1 of milk'));
-    expect(
-      (production.status, production.body),
-      (201, 'order 2 of bread'),
-      reason: 'production read the answer staging kept',
-    );
+    expect(staging.status, 201);
+    expect(staging.body, 'order 1 of milk');
+    expect(production.status, 201);
+    expect(production.body, 'order 2 of bread', reason: 'production read the answer staging kept');
     expect(stored, isNotEmpty, reason: 'the answer of staging has no prefix');
   });
 
@@ -333,7 +335,8 @@ void main() {
       _keyOf(key),
     ]);
 
-    expect((first.body, again.body), ('tokens 1', 'tokens 2'));
+    expect(first.body, 'tokens 1');
+    expect(again.body, 'tokens 2');
     expect(again.headers['idempotent-replayed'], isNull);
     expect(route.runs, 2);
     expect(kept, 0, reason: 'a credential stays in Valkey after its answer');

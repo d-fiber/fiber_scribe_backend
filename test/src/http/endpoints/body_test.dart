@@ -146,11 +146,11 @@ final class _Ignores extends Post<void> {
 late HttpServer _server;
 
 final class _Exchange {
-  const _Exchange(this.text, {required this.closed, required this.elapsed});
+  const _Exchange(this.text, {required this.isClosed, required this.elapsed});
 
   final String text;
 
-  final bool closed;
+  final bool isClosed;
 
   final Duration elapsed;
 }
@@ -167,18 +167,19 @@ Future<_Exchange> _rawExchange(
 }) async {
   final watch = Stopwatch()..start();
   final socket = await Socket.connect('127.0.0.1', server.port);
+  unawaited(socket.done.then<void>((_) {}, onError: (Object _) {}));
   try {
     parts.map(utf8.encode).forEach(socket.add);
     final received = <int>[];
-    var closed = false;
+    var isClosed = false;
     await socket
         .listen(received.addAll)
         .asFuture<void>()
-        .then((_) => closed = true, onError: (Object _) => closed = true)
+        .then((_) => isClosed = true, onError: (Object _) => isClosed = true)
         .timeout(wait, onTimeout: () => false);
     return _Exchange(
       utf8.decode(received, allowMalformed: true),
-      closed: closed,
+      isClosed: isClosed,
       elapsed: watch.elapsed,
     );
   } finally {
@@ -444,7 +445,7 @@ void main() {
       ]);
 
       expect(exchange.text, startsWith('HTTP/1.1 413'));
-      expect(exchange.closed, isTrue);
+      expect(exchange.isClosed, isTrue);
     });
   });
 }

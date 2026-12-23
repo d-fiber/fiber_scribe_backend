@@ -81,7 +81,9 @@ void main() {
     );
 
     expect(tag, matches(RegExp(r'^"[0-9a-f]{64}"$')));
-    expect((held.status, held.body, held.headers['etag']), (304, '', tag));
+    expect(held.status, 304);
+    expect(held.body, '');
+    expect(held.headers['etag'], tag);
     expect(changed.status, 200);
     expect(changed.body, '{"count":2}');
     expect(changed.headers['etag'], isNot(tag));

@@ -107,23 +107,46 @@ Future<void> _until(bool Function() condition) async {
   }
 }
 
-Future<({String text, bool closed, Duration elapsed})> _dripping(
+/// What a client read on a connection the server may cut: the text, whether
+/// the server closed it, and how long it took.
+final class _Dripped {
+  const _Dripped(this.text, {required this.isClosed, required this.elapsed});
+
+  final String text;
+
+  final bool isClosed;
+
+  final Duration elapsed;
+}
+
+/// Sends [head], then [drop] every 100 ms until the server closes the
+/// connection or 6 s pass.
+///
+/// The server cuts the connection while the client still writes, so the
+/// kernel may answer a write with a reset: the writes stop as soon as the
+/// connection is closed, and the error of a write already queued, which
+/// the socket reports on its `done`, is the expected sign of the cut, not
+/// a failure of the test.
+Future<_Dripped> _dripping(
   int port,
   String head, {
   List<int> drop = const [0x41],
 }) async {
   final watch = Stopwatch()..start();
   final socket = await Socket.connect('127.0.0.1', port);
+  unawaited(socket.done.then<void>((_) {}, onError: (Object _) {}));
   final received = <int>[];
-  var closed = false;
+  var isClosed = false;
   final done = socket
       .listen(received.addAll)
       .asFuture<void>()
-      .then((_) => closed = true, onError: (Object _) => closed = true);
+      .then((_) => isClosed = true, onError: (Object _) => isClosed = true);
   socket.write(head);
   final drip = Timer.periodic(
     const Duration(milliseconds: 100),
-    (_) => socket.add(drop),
+    (_) {
+      if (!isClosed) socket.add(drop);
+    },
   );
   try {
     await done.timeout(const Duration(seconds: 6), onTimeout: () => false);
@@ -131,9 +154,9 @@ Future<({String text, bool closed, Duration elapsed})> _dripping(
     drip.cancel();
     socket.destroy();
   }
-  return (
-    text: utf8.decode(received, allowMalformed: true),
-    closed: closed,
+  return _Dripped(
+    utf8.decode(received, allowMalformed: true),
+    isClosed: isClosed,
     elapsed: watch.elapsed,
   );
 }
@@ -268,7 +291,7 @@ void main() {
           'Content-Length: 1000000\r\n\r\n',
         );
 
-        expect(exchange.closed, isTrue);
+        expect(exchange.isClosed, isTrue);
         expect(exchange.elapsed, lessThan(const Duration(seconds: 3)));
       });
 
@@ -295,7 +318,7 @@ void main() {
             drop: utf8.encode('1\r\nA\r\n'),
           );
 
-          expect(exchange.closed, isTrue);
+          expect(exchange.isClosed, isTrue);
           expect(exchange.elapsed, lessThan(const Duration(seconds: 3)));
         }
       });
@@ -470,14 +493,14 @@ void main() {
     test('names in the log every header the engine refuses, a DEL, an empty '
         'name or a framing header included', () async {
       addTearDown(Logger.reset);
-      final refused = <(Map<String, Object>, String)>[
-        ({'x-v': 'a\u007fb'}, 'x-v'),
-        ({'': 'x'}, 'an invalid name'),
-        ({'Transfer-Encoding': 'chunked'}, 'transfer-encoding'),
-        ({'connection': 'close'}, 'connection'),
-        ({'keep-alive': 'timeout=5'}, 'keep-alive'),
-      ];
-      for (final (headers, named) in refused) {
+      final refused = <String, Map<String, Object>>{
+        'x-v': {'x-v': 'a\u007fb'},
+        'an invalid name': {'': 'x'},
+        'transfer-encoding': {'Transfer-Encoding': 'chunked'},
+        'connection': {'connection': 'close'},
+        'keep-alive': {'keep-alive': 'timeout=5'},
+      };
+      for (final MapEntry(key: named, value: headers) in refused.entries) {
         final log = LogRecorder();
         Logger.configure(sink: log.call);
         final reply = await send(
@@ -594,11 +617,15 @@ void main() {
     });
 
     test('requestLogger writes the error of a handler, masked', () async {
-      final lines = <(String, bool)>[];
+      final lines = <String>[];
+      final errors = <bool>[];
       Handler handler = (context) => throw StateError('password=hunter2');
       handler = handler.use(
         requestLogger(
-          logger: (message, isError) => lines.add((message, isError)),
+          logger: (message, isError) {
+            lines.add(message);
+            errors.add(isError);
+          },
         ),
       );
 
@@ -606,9 +633,9 @@ void main() {
 
       expect(reply.status, 500);
       expect(lines, hasLength(1));
-      expect(lines.single.$2, isTrue);
+      expect(errors.single, isTrue);
       expect(
-        lines.single.$1,
+        lines.single,
         allOf(
           contains('/fails?token=[redacted]'),
           contains('password=[redacted]'),

@@ -191,7 +191,17 @@ Future<HttpClientResponse> _get(HttpServer server, String path) async {
   return request.close();
 }
 
-Future<(WebSocket, StreamIterator<Object?>)> _connect(
+/// A socket opened on a realtime route and the frames it reads, decoded,
+/// its `open` frame already read.
+final class _Connected {
+  const _Connected(this.socket, {required this.frames});
+
+  final WebSocket socket;
+
+  final StreamIterator<Object?> frames;
+}
+
+Future<_Connected> _connect(
   HttpServer server,
   String path,
 ) async {
@@ -199,7 +209,7 @@ Future<(WebSocket, StreamIterator<Object?>)> _connect(
   addTearDown(socket.close);
   final frames = StreamIterator(socket.map((frame) => jsonDecode('$frame')));
   expect(await _next(frames), {'type': 'open'});
-  return (socket, frames);
+  return _Connected(socket, frames: frames);
 }
 
 Future<Object?> _next(StreamIterator<Object?> frames) async {
@@ -279,12 +289,15 @@ void main() {
         hub.listen([Topic('chat')]).listen((_) {}, onDone: () => chatEnded = true);
         await pumpEventQueue();
 
-        expect((hub.follows('todo'), hub.follows('to')), (true, false));
+        expect(hub.follows('todo'), isTrue);
+        expect(hub.follows('to'), isFalse);
         hub.endFollowersOf('todo');
         await pumpEventQueue();
 
-        expect((todoEnded, chatEnded), (true, false));
-        expect((hub.follows('todo'), hub.follows('chat')), (false, true));
+        expect(todoEnded, isTrue);
+        expect(chatEnded, isFalse);
+        expect(hub.follows('todo'), isFalse);
+        expect(hub.follows('chat'), isTrue);
       },
     );
 
@@ -348,7 +361,8 @@ void main() {
       });
 
       test('sends the events of the topics send chose', () async {
-        final (_, frames) = await _connect(server, '/todos/7/live');
+        final connected = await _connect(server, '/todos/7/live');
+        final frames = connected.frames;
         while (hub.followedTopics < 2) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
@@ -416,7 +430,8 @@ void main() {
           addTearDown(
             () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
           );
-          final (_, frames) = await _connect(server, '/todos/7/live');
+          final connected = await _connect(server, '/todos/7/live');
+          final frames = connected.frames;
           while (hub.followedTopics < 2) {
             await Future<void>.delayed(const Duration(milliseconds: 10));
           }
@@ -447,7 +462,9 @@ void main() {
         addTearDown(
           () => RealtimeBus.viewWith('todo', (event, _, _) async => event),
         );
-        final (socket, frames) = await _connect(server, '/todos/7/live');
+        final connected = await _connect(server, '/todos/7/live');
+        final socket = connected.socket;
+        final frames = connected.frames;
         while (hub.followedTopics < 2) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
@@ -462,7 +479,9 @@ void main() {
         'replays to a socket the events it missed, then the new ones, each once',
         () async {
           RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
-          final (first, frames) = await _connect(server, '/kept/live');
+          final firstConnection = await _connect(server, '/kept/live');
+          final first = firstConnection.socket;
+          final frames = firstConnection.frames;
           while (hub.followedTopics < 1) {
             await Future<void>.delayed(const Duration(milliseconds: 10));
           }
@@ -475,10 +494,11 @@ void main() {
           await hub.publish(Topic('kept-live'), 2);
           await hub.publish(Topic('kept-live'), 3);
 
-          final (_, again) = await _connect(
+          final againConnection = await _connect(
             server,
             '/kept/live?since=kept-live:${id['id']}',
           );
+          final again = againConnection.frames;
           final replayed = [
             for (var count = 0; count < 2; count++) ((await _next(again))! as Map<String, Object?>)['data'],
           ];
@@ -491,10 +511,11 @@ void main() {
 
       test('sends a gap to a socket whose missed events are gone', () async {
         RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
-        final (_, frames) = await _connect(
+        final connected = await _connect(
           server,
           '/kept/live?since=kept-live:1-0',
         );
+        final frames = connected.frames;
 
         expect(await _next(frames), {'type': 'gap', 'family': 'kept-live'});
       });
@@ -503,10 +524,11 @@ void main() {
         'sends a gap, then the new events, for a place past 64 bits',
         () async {
           RealtimeBus.keepFor('kept-live', const Duration(minutes: 1));
-          final (_, frames) = await _connect(
+          final connected = await _connect(
             server,
             '/kept/live?since=kept-live:99999999999999999999-0',
           );
+          final frames = connected.frames;
 
           expect(await _next(frames), {'type': 'gap', 'family': 'kept-live'});
           await hub.publish(Topic('kept-live'), 5);
@@ -521,7 +543,8 @@ void main() {
       test(
         'lists who is on the topic, then tells each arrival and departure',
         () async {
-          final (_, ana) = await _connect(server, '/room?who=ana');
+          final anaConnection = await _connect(server, '/room?who=ana');
+          final ana = anaConnection.frames;
           expect(await _next(ana), {
             'type': 'presence',
             'topic': 'room:1',
@@ -535,7 +558,9 @@ void main() {
             },
           });
 
-          final (bob, bobFrames) = await _connect(server, '/room?who=bob');
+          final bobConnection = await _connect(server, '/room?who=bob');
+          final bob = bobConnection.socket;
+          final bobFrames = bobConnection.frames;
           final arrival = (await _next(ana))! as Map<String, Object?>;
           final listed = (await _next(bobFrames))! as Map<String, Object?>;
           await bob.close();
@@ -569,9 +594,12 @@ void main() {
       test(
         'replaces the state a client tracks, and refuses one too large',
         () async {
-          final (anaSocket, ana) = await _connect(server, '/room?who=ana');
+          final anaConnection = await _connect(server, '/room?who=ana');
+          final anaSocket = anaConnection.socket;
+          final ana = anaConnection.frames;
           await _next(ana);
-          final (_, bob) = await _connect(server, '/room?who=bob');
+          final bobConnection = await _connect(server, '/room?who=bob');
+          final bob = bobConnection.frames;
           await _next(ana);
           await _next(bob);
 
@@ -692,7 +720,9 @@ void main() {
       });
 
       test('answers each message with one reply or error, in order', () async {
-        final (socket, frames) = await _connect(server, '/chat');
+        final connected = await _connect(server, '/chat');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         socket
           ..add('{"say":"hi"}')
@@ -727,9 +757,9 @@ void main() {
 
       test('publishes from receive on a RealtimeClient family', () async {
         final events = hub.listen([Topic('todos')]);
-        final (socket, _) = await _connect(server, '/chat');
+        final connected = await _connect(server, '/chat');
 
-        socket.add('{"shout":"hello"}');
+        connected.socket.add('{"shout":"hello"}');
 
         final event = await events.first;
         expect(event.topicId, 'todos');
@@ -737,7 +767,9 @@ void main() {
       });
 
       test('decodes each message as the type receive names', () async {
-        final (socket, frames) = await _connect(server, '/count');
+        final connected = await _connect(server, '/count');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         socket
           ..add('41')
@@ -756,7 +788,9 @@ void main() {
       });
 
       test('closes with 4500 when receive fails otherwise', () async {
-        final (socket, frames) = await _connect(server, '/chat');
+        final connected = await _connect(server, '/chat');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         socket.add('{"other":1}');
 
@@ -765,7 +799,9 @@ void main() {
       });
 
       test('refuses messages on a route that only sends', () async {
-        final (socket, frames) = await _connect(server, '/todos/7/live');
+        final connected = await _connect(server, '/todos/7/live');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         socket.add('{"say":"hi"}');
 
@@ -779,7 +815,9 @@ void main() {
       });
 
       test('closes with 4429 a client that sends too far ahead', () async {
-        final (socket, frames) = await _connect(server, '/slow');
+        final connected = await _connect(server, '/slow');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         for (var i = 0; i <= Subscription.maxPendingMessages + 1; i++) {
           socket.add('$i');
@@ -790,7 +828,9 @@ void main() {
       });
 
       test('closes with 1009 a message past maxMessageBytes', () async {
-        final (socket, frames) = await _connect(server, '/chat');
+        final connected = await _connect(server, '/chat');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         socket.add(jsonEncode({'say': 'x' * (70 * 1024)}));
         while (await frames.moveNext()) {}
@@ -799,7 +839,9 @@ void main() {
       });
 
       test('takes a larger message on a route that raises the bound', () async {
-        final (socket, frames) = await _connect(server, '/roomy');
+        final connected = await _connect(server, '/roomy');
+        final socket = connected.socket;
+        final frames = connected.frames;
 
         socket.add(jsonEncode('x' * (100 * 1024)));
 
@@ -807,7 +849,9 @@ void main() {
       });
 
       test('closes its sockets with 4503 when the bus closes', () async {
-        final (socket, frames) = await _connect(server, '/todos/7/live');
+        final connected = await _connect(server, '/todos/7/live');
+        final socket = connected.socket;
+        final frames = connected.frames;
         while (hub.followedTopics < 2) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
@@ -840,9 +884,7 @@ void main() {
       });
 
       test('drops an answer still running when the client left', () async {
-        final (socket, _) = await _connect(server, '/slow');
-
-        socket.add('"late"');
+        final socket = (await _connect(server, '/slow')).socket..add('"late"');
         await socket.close();
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
@@ -866,7 +908,8 @@ void main() {
       });
 
       test('stops following its topics when the client leaves', () async {
-        final (socket, _) = await _connect(server, '/todos/7/live');
+        final connected = await _connect(server, '/todos/7/live');
+        final socket = connected.socket;
         while (hub.followedTopics < 2) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
@@ -1072,7 +1115,9 @@ void main() {
         await hub.ready;
         final server = await _serve(hub);
         addTearDown(() => server.close(force: true));
-        final (socket, frames) = await _connect(server, '/todos/7/live');
+        final connected = await _connect(server, '/todos/7/live');
+        final socket = connected.socket;
+        final frames = connected.frames;
         while (hub.followedTopics < 2) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }

@@ -32,6 +32,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
+import 'package:meta/meta.dart';
 import 'package:test/test.dart';
 
 import '../support/bucket_environment.dart' show createS3Buckets, s3TestUrl;
@@ -95,7 +96,7 @@ final class _Started {
     }
   }
 
-  Future<(int, String)> fetch(
+  Future<_Fetched> fetch(
     String path, {
     Map<String, String> headers = const {},
   }) async {
@@ -104,7 +105,7 @@ final class _Started {
       final request = await client.get('127.0.0.1', port, path);
       headers.forEach(request.headers.set);
       final response = await request.close();
-      return (response.statusCode, await utf8.decodeStream(response));
+      return _Fetched(response.statusCode, await utf8.decodeStream(response));
     } finally {
       client.close(force: true);
     }
@@ -182,7 +183,35 @@ Future<_Started> _start(
   return _Started(process, port, output);
 }
 
-Future<(int, String)> _refusal(
+/// The exit code of a server that refused to start, and what it wrote.
+final class _Refusal {
+  const _Refusal(this.code, {required this.output});
+
+  final int code;
+
+  final String output;
+}
+
+/// The status and the body of an answer of a started server.
+@immutable
+final class _Fetched {
+  const _Fetched(this.status, this.body);
+
+  final int status;
+
+  final String body;
+
+  @override
+  bool operator ==(Object other) => other is _Fetched && other.status == status && other.body == body;
+
+  @override
+  int get hashCode => Object.hash(status, body);
+
+  @override
+  String toString() => '$status $body';
+}
+
+Future<_Refusal> _refusal(
   Map<String, String> variables, {
   bool declaresQueue = false,
   bool declaresRole = false,
@@ -199,7 +228,7 @@ Future<(int, String)> _refusal(
   final stderrDone = process.stderr.transform(utf8.decoder).forEach(output.write);
   final code = await process.exitCode.timeout(const Duration(minutes: 1));
   await Future.wait([stdoutDone, stderrDone]);
-  return (code, output.toString());
+  return _Refusal(code, output: output.toString());
 }
 
 const String _testAuthority = '''
@@ -280,11 +309,13 @@ void main() {
     }, timeout: _slow);
 
     test('refuses to start with an SMS_URL it cannot read', () async {
-      final (code, output) = await _refusal({
+      final refusal = await _refusal({
         'SMS_URL': 'brevo://xkeysib-test@',
         'QUEUE_URL': _required('VALKEY_TEST_URL'),
         'DATABASE_ENCRYPTION_KEYS': _encryptionKey,
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('SMS_URL'));
@@ -331,11 +362,13 @@ void main() {
     }, timeout: _slow);
 
     test('refuses to start with MAIL_URL and no QUEUE_URL', () async {
-      final (code, output) = await _refusal({
+      final refusal = await _refusal({
         'MAIL_URL': smtpTestUrl(),
         'MAIL_FROM': 'Scribe <no-reply@example.com>',
         'DATABASE_ENCRYPTION_KEYS': _encryptionKey,
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('QUEUE_URL'));
@@ -345,11 +378,13 @@ void main() {
     test(
       'refuses to start with MAIL_URL and no DATABASE_ENCRYPTION_KEYS',
       () async {
-        final (code, output) = await _refusal({
+        final refusal = await _refusal({
           'MAIL_URL': smtpTestUrl(),
           'MAIL_FROM': 'Scribe <no-reply@example.com>',
           'QUEUE_URL': _required('VALKEY_TEST_URL'),
         });
+        final code = refusal.code;
+        final output = refusal.output;
 
         expect(code, isNot(0));
         expect(output, contains('DATABASE_ENCRYPTION_KEYS'));
@@ -361,7 +396,9 @@ void main() {
     test(
       'refuses to start with a queue of the project and no QUEUE_URL',
       () async {
-        final (code, output) = await _refusal(const {}, declaresQueue: true);
+        final refusal = await _refusal(const {}, declaresQueue: true);
+        final code = refusal.code;
+        final output = refusal.output;
 
         expect(code, isNot(0));
         expect(output, contains('QUEUE_URL'));
@@ -371,7 +408,9 @@ void main() {
     );
 
     test('refuses to start with ISOLATES out of 1 to 64', () async {
-      final (code, output) = await _refusal({'ISOLATES': '0'});
+      final refusal = await _refusal({'ISOLATES': '0'});
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('ISOLATES'));
@@ -463,7 +502,9 @@ void main() {
     }, timeout: _slow);
 
     test('refuses to start with a role and no SESSION_SECRET', () async {
-      final (code, output) = await _refusal(const {}, declaresRole: true);
+      final refusal = await _refusal(const {}, declaresRole: true);
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('SESSION_SECRET'));
@@ -471,10 +512,12 @@ void main() {
     }, timeout: _slow);
 
     test('refuses to start with MAIL_URL and no MAIL_FROM', () async {
-      final (code, output) = await _refusal({
+      final refusal = await _refusal({
         'MAIL_URL': smtpTestUrl(),
         'QUEUE_URL': _required('VALKEY_TEST_URL'),
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('MAIL_FROM'));
@@ -511,12 +554,16 @@ void main() {
 
     test('refuses to start with a LOG_LEVEL or a LOG_FORMAT it does not '
         'know', () async {
-      final (levelCode, levelOutput) = await _refusal(const {
+      final level = await _refusal(const {
         'LOG_LEVEL': 'loudest',
       });
-      final (formatCode, formatOutput) = await _refusal(const {
+      final levelCode = level.code;
+      final levelOutput = level.output;
+      final format = await _refusal(const {
         'LOG_FORMAT': 'xml',
       });
+      final formatCode = format.code;
+      final formatOutput = format.output;
 
       expect(levelCode, isNot(0));
       expect(levelOutput, contains('LOG_LEVEL'));
@@ -527,9 +574,11 @@ void main() {
     }, timeout: _slow);
 
     test('trusts VALKEY_CA_CERT only on a valkeys:// address', () async {
-      final (code, output) = await _refusal(const {
+      final refusal = await _refusal(const {
         'VALKEY_CA_CERT': _testAuthority,
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('VALKEY_CA_CERT'));
@@ -537,12 +586,14 @@ void main() {
     }, timeout: _slow);
 
     test('refuses a VALKEY_CA_CERT that is not a PEM certificate', () async {
-      final (code, output) = await _refusal({
+      final refusal = await _refusal({
         'VALKEY_URL': _required(
           'VALKEY_TEST_URL',
         ).replaceFirst('valkey://', 'valkeys://'),
         'VALKEY_CA_CERT': 'not-a-certificate-7f3a',
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('VALKEY_CA_CERT'));
@@ -551,9 +602,11 @@ void main() {
     }, timeout: _slow);
 
     test('trusts DATABASE_CA_CERT only with sslmode=verify-full', () async {
-      final (code, output) = await _refusal(const {
+      final refusal = await _refusal(const {
         'DATABASE_CA_CERT': _testAuthority,
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('DATABASE_CA_CERT'));
@@ -561,10 +614,12 @@ void main() {
     }, timeout: _slow);
 
     test('refuses a DATABASE_CA_CERT that is not a PEM certificate', () async {
-      final (code, output) = await _refusal({
+      final refusal = await _refusal({
         'DATABASE_URL': _databaseUrl(sslMode: 'verify-full'),
         'DATABASE_CA_CERT': 'not-a-certificate-7f3a',
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('DATABASE_CA_CERT'));
@@ -602,9 +657,11 @@ void main() {
     test(
       'refuses a DATABASE_READ_URL that is not a Postgres address',
       () async {
-        final (code, output) = await _refusal(const {
+        final refusal = await _refusal(const {
           'DATABASE_READ_URL': 'mysql://reader:hunter2@127.0.0.1/main',
         });
+        final code = refusal.code;
+        final output = refusal.output;
 
         expect(code, isNot(0));
         expect(output, contains('DATABASE_READ_URL'));
@@ -616,9 +673,11 @@ void main() {
 
     test('refuses a DATABASE_ENCRYPTION_KEYS whose key is not 32 bytes, '
         'without quoting it', () async {
-      final (code, output) = await _refusal(const {
+      final refusal = await _refusal(const {
         'DATABASE_ENCRYPTION_KEYS': 'k1:c2hvcnQta2V5LTlkMmI=',
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('DATABASE_ENCRYPTION_KEYS'));
@@ -628,9 +687,11 @@ void main() {
 
     test('refuses a DATABASE_SEARCH_KEY that is not 32 bytes, without '
         'quoting it', () async {
-      final (code, output) = await _refusal(const {
+      final refusal = await _refusal(const {
         'DATABASE_SEARCH_KEY': 'c2hvcnQta2V5LTlkMmI=',
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('DATABASE_SEARCH_KEY'));
@@ -652,9 +713,11 @@ void main() {
     test(
       'refuses a pooler in transaction mode without DATABASE_DIRECT_URL',
       () async {
-        final (code, output) = await _refusal({
+        final refusal = await _refusal({
           'DATABASE_URL': _databaseUrl(extra: '&pooler=transaction'),
         });
+        final code = refusal.code;
+        final output = refusal.output;
 
         expect(code, isNot(0));
         expect(output, contains('DATABASE_DIRECT_URL'));
@@ -664,10 +727,12 @@ void main() {
     );
 
     test('refuses a DATABASE_DIRECT_URL that names a pooler too', () async {
-      final (code, output) = await _refusal({
+      final refusal = await _refusal({
         'DATABASE_URL': _databaseUrl(extra: '&pooler=transaction'),
         'DATABASE_DIRECT_URL': _databaseUrl(extra: '&pooler=transaction'),
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('DATABASE_DIRECT_URL'));
@@ -693,12 +758,9 @@ void main() {
     test('answers the health probes before any route', () async {
       final server = await _start({'ISOLATES': '2'});
 
-      expect(await server.fetch('/_health/live'), (200, '{"status":"live"}'));
-      expect(await server.fetch('/_health/ready'), (
-        200,
-        '{"status":"ready"}',
-      ));
-      expect((await server.fetch('/_health/deep')).$1, 404);
+      expect(await server.fetch('/_health/live'), const _Fetched(200, '{"status":"live"}'));
+      expect(await server.fetch('/_health/ready'), const _Fetched(200, '{"status":"ready"}'));
+      expect((await server.fetch('/_health/deep')).status, 404);
       expect(await server.stop(), 0, reason: '${server.output}');
     }, timeout: _slow);
 
@@ -738,22 +800,22 @@ void main() {
         ]),
       };
 
-      final (status, metrics) = await server.fetch(
+      final scrape = await server.fetch(
         '/_metrics',
         headers: {'authorization': 'Bearer $_metricsToken'},
       );
 
       expect(isolates.length, greaterThan(1));
-      expect(status, 200);
+      expect(scrape.status, 200);
       expect(
-        metrics,
+        scrape.body,
         contains(
           'scribe_http_requests_total{method="GET",route="/<name>",'
           'status="2xx"} 40',
         ),
       );
-      expect(metrics, isNot(contains('/_health')));
-      expect((await server.fetch('/_metrics')).$1, 404);
+      expect(scrape.body, isNot(contains('/_health')));
+      expect((await server.fetch('/_metrics')).status, 404);
       expect(await server.stop(), 0, reason: '${server.output}');
     }, timeout: _slow);
 
@@ -811,12 +873,16 @@ void main() {
 
     test('refuses to start with MAX_CONCURRENT_REQUESTS out of 1 to 65536 or '
         'a CORS_ORIGINS that is not an origin', () async {
-      final (capCode, capOutput) = await _refusal(const {
+      final cap = await _refusal(const {
         'MAX_CONCURRENT_REQUESTS': '0',
       });
-      final (corsCode, corsOutput) = await _refusal(const {
+      final capCode = cap.code;
+      final capOutput = cap.output;
+      final cors = await _refusal(const {
         'CORS_ORIGINS': '*',
       });
+      final corsCode = cors.code;
+      final corsOutput = cors.output;
 
       expect(capCode, isNot(0));
       expect(capOutput, contains('MAX_CONCURRENT_REQUESTS'));
@@ -828,9 +894,11 @@ void main() {
 
     test('refuses to start with a METRICS_TOKEN under 32 characters, without '
         'quoting it', () async {
-      final (code, output) = await _refusal(const {
+      final refusal = await _refusal(const {
         'METRICS_TOKEN': 'short-token-4b1e',
       });
+      final code = refusal.code;
+      final output = refusal.output;
 
       expect(code, isNot(0));
       expect(output, contains('METRICS_TOKEN'));
@@ -860,10 +928,13 @@ void main() {
           '/isolate',
         )).close();
 
-        expect(await server.fetch('/a/b'), (
-          404,
-          '{"error":{"kind":"missing","message":"Route not found."}}',
-        ));
+        expect(
+          await server.fetch('/a/b'),
+          const _Fetched(
+            404,
+            '{"error":{"kind":"missing","message":"Route not found."}}',
+          ),
+        );
         expect(post.statusCode, 405);
         expect(post.headers.value('allow'), 'GET, HEAD');
         expect(

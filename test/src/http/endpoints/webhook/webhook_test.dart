@@ -341,7 +341,8 @@ void main() {
         jsonEncode({for (var i = 0; i < 1001; i++) 'k$i': i}),
       );
 
-      expect((deep.status, wide.status), (400, 400));
+      expect(deep.status, 400);
+      expect(wide.status, 400);
       expect(deep.body, contains('nests deeper'));
       expect(wide.body, contains('1000'));
     });

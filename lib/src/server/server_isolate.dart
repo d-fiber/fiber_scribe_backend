@@ -83,7 +83,7 @@ final class ServerIsolate {
     final events = other._events.sendPort;
     await Isolate.spawn(
       _serveIsolate,
-      (server, port, isolates, events, engineAddress),
+      _IsolateStart(server, port: port, isolates: isolates, events: events, engineAddress: engineAddress),
       onError: events,
       onExit: events,
       debugName: 'server',
@@ -149,18 +149,20 @@ final class ServerIsolate {
 
 /// The body of an isolate [ServerIsolate.spawn] starts: it opens the
 /// services of the server for itself, attaches to the engine of the first
-/// isolate, whose address is the last field of [start], so that a scrape
+/// isolate, whose address is [_IsolateStart.engineAddress], so that a scrape
 /// that lands here ends with the metrics of the engine too, sends the port
-/// it takes its stop on through the fourth field of [start], and on the
+/// it takes its stop on through [_IsolateStart.events], and on the
 /// stop shuts down as the first isolate does, then ends.
 ///
 /// The environment is read again, from the variables of the process and
 /// the file the server was built with, so it is the same as the first
 /// isolate's.
-Future<void> _serveIsolate(
-  (ScribeServer, int, int, SendPort, int) start,
-) async {
-  final (server, port, isolates, events, engineAddress) = start;
+Future<void> _serveIsolate(_IsolateStart start) async {
+  final server = start.server;
+  final port = start.port;
+  final isolates = start.isolates;
+  final events = start.events;
+  final engineAddress = start.engineAddress;
   const mode = ProductionMode();
   final boot = ServerBoot(server);
   final environment = boot.openEnvironment();
@@ -172,4 +174,31 @@ Future<void> _serveIsolate(
   await commands.first;
   await shutDown(serving);
   Isolate.exit();
+}
+
+/// What [ServerIsolate.spawn] hands the isolate it starts, sent across the
+/// isolate boundary as one message.
+final class _IsolateStart {
+  const _IsolateStart(
+    this.server, {
+    required this.port,
+    required this.isolates,
+    required this.events,
+    required this.engineAddress,
+  });
+
+  /// The server the isolate serves.
+  final ScribeServer server;
+
+  /// The port the server listens on.
+  final int port;
+
+  /// How many isolates serve the server in all.
+  final int isolates;
+
+  /// The port the isolate reports on.
+  final SendPort events;
+
+  /// The address of the engine of the first isolate, which this one attaches to.
+  final int engineAddress;
 }
