@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.0.4
+
+- Takes `fiber_scribe_services` 6.1.0 and `engine-v1.28.0`, where the engine orders the changes
+  of a password, the request of a reset and the reauthentication of a session, judges whether a
+  session is recent and draws its first secret. The answers do not change, but one: once a change
+  of an account is written, a notice that cannot be sent is logged and the change answers its
+  success instead of an error.
+
 ## 6.0.3
 
 - Takes `fiber_scribe_services` 6.0.2 and `engine-v1.27.0`, where the engine draws the secrets of
