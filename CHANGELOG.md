@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.0.7
+
+- Takes `fiber_scribe_services` 6.2.2 and `engine-v1.30.0`, where the engine keeps the keys of the
+  identity providers (when they are fetched again, how long they hold, the discovery document of an
+  OpenID Connect provider), signs the client secret of Apple and holds the rules of the OpenID
+  Connect settings. Nothing public changes and every answer stays the same.
+
 ## 6.0.6
 
 - The engine table, the start of a server isolate and the identity of an engine request are small
