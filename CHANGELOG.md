@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.0.0
+
+- Breaking: takes `engine` 2.0.0 and `fiber_scribe_services` 7.0.0, whose record types are now
+  named classes. The backend's own code follows: the headers it hands the engine are
+  `HeaderField`s, the presence frames `FramedPresence`s, a route match a `RouteMatch`, and a
+  replay tells `isComplete`. A project that reads those types through the backend, such as the
+  `KeptEvents` of a replay or the rows of `exportOwner`, reads their fields by name.
+
 ## 6.0.7
 
 - Takes `fiber_scribe_services` 6.2.2 and `engine-v1.30.0`, where the engine keeps the keys of the

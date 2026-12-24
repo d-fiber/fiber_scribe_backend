@@ -199,7 +199,7 @@ final class _IdempotencyLedger {
       key,
       fingerprint,
       status: response.statusCode,
-      headers: [for (final MapEntry(:key, :value) in kept) (key, value)],
+      headers: [for (final MapEntry(:key, :value) in kept) HeaderField(key, value)],
       answer: bytes,
     );
     return Response.bytes(

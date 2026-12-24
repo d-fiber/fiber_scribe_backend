@@ -49,10 +49,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:engine/engine.dart' as engine;
-import 'package:engine/engine.dart' show RoutePaths, routePatternNames;
+import 'package:engine/engine.dart' show HeaderField, RoutePaths, routePatternNames;
 import 'package:engine/kit.dart'
     show
         AccessEntry,
+        FramedPresence,
         accessEntry,
         errorFrame,
         gapFrame,
