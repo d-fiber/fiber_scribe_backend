@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.1.1
+
+- Takes `engine` 3.1.0 and `fiber_scribe_services` 7.1.1. The engine decides the delivery of an
+  SMS (the number held back outside `SMS_ALLOW`, the marker that keeps a retried message from
+  reaching its number twice, what each answer of the provider leaves behind, the lines of the log
+  with the numbers masked) and the rules of a message and of `SMS_ALLOW`. Nothing changes for a
+  project.
+
 ## 7.1.0
 
 - Takes `engine` 3.0.0 and `fiber_scribe_services` 7.1.0. The engine bounds the body of a request
