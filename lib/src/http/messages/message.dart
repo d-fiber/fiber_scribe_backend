@@ -79,6 +79,15 @@ Future<List<int>> _gathered(
   return gathered.future;
 }
 
+/// The bytes of [stream] gathered in one list, for a body the engine
+/// bounds as it arrives: its failures, a [Refusal] past a bound, pass as
+/// they are.
+Future<List<int>> _collected(Stream<List<int>> stream) async {
+  final bytes = BytesBuilder(copy: false);
+  await stream.forEach(bytes.add);
+  return bytes.takeBytes();
+}
+
 /// The refusal of a body over [maxBytes], a 413.
 Refusal _tooLarge(int maxBytes) => Refusal.tooLarge('The body is over $maxBytes bytes.');
 

@@ -54,6 +54,7 @@ import 'package:engine/kit.dart'
     show
         AccessEntry,
         FramedPresence,
+        TraceSpan,
         accessEntry,
         errorFrame,
         gapFrame,

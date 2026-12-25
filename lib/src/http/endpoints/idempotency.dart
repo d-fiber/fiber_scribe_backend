@@ -142,11 +142,7 @@ final class _IdempotencyLedger {
     }
     final maxBytes = request._maxBodyBytes ?? Request.defaultMaxBodyBytes;
     if (request._declaredOver(maxBytes)) throw _tooLarge(maxBytes);
-    final bytes = await _gathered(
-      request._takeBody(),
-      maxBytes,
-      request._bodyTimeout ?? Request.defaultBodyTimeout,
-    );
+    final bytes = await request._boundedBytes(maxBytes);
     request._holdBody(bytes);
     return sha256Hex(bytes);
   }

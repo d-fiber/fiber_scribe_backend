@@ -242,11 +242,16 @@ class Request with _MessageBody {
   /// arrive: refused at once when the declared `Content-Length` is over the
   /// bound, and counted as it arrives otherwise, since a middleware may have
   /// replaced the body and left the length it declared.
+  ///
+  /// A body the engine received is bounded by the engine itself, which
+  /// counts its bytes and keeps its time ([_RequestSource.boundedRead]);
+  /// any other is counted here ([_within]).
   @override
   Stream<List<int>> _readBody() {
     final maxBytes = _maxBodyBytes ?? defaultMaxBodyBytes;
     if (_declaredOver(maxBytes)) return Stream.error(_tooLarge(maxBytes));
-    return _within(_takeBody(), maxBytes, _bodyTimeout ?? defaultBodyTimeout);
+    final timeout = _bodyTimeout ?? defaultBodyTimeout;
+    return _source.boundedRead(maxBytes, timeout) ?? _within(_takeBody(), maxBytes, timeout);
   }
 
   /// The body read whole as text, within [_maxBodyBytes] and
@@ -255,12 +260,15 @@ class Request with _MessageBody {
   Future<String> _readBodyText() async {
     final maxBytes = _maxBodyBytes ?? defaultMaxBodyBytes;
     if (_declaredOver(maxBytes)) throw _tooLarge(maxBytes);
-    final bytes = await _gathered(
-      _takeBody(),
-      maxBytes,
-      _bodyTimeout ?? defaultBodyTimeout,
-    );
-    return _bodyText(bytes, headers);
+    return _bodyText(await _boundedBytes(maxBytes), headers);
+  }
+
+  /// The whole body within [maxBytes] and the deadline of its read, bounded
+  /// by the engine for a body it received, counted here otherwise.
+  Future<List<int>> _boundedBytes(int maxBytes) {
+    final timeout = _bodyTimeout ?? defaultBodyTimeout;
+    final bounded = _source.boundedRead(maxBytes, timeout);
+    return bounded == null ? _gathered(_takeBody(), maxBytes, timeout) : _collected(bounded);
   }
 
   /// Whether the `Content-Length` this request declares is over

@@ -82,6 +82,13 @@ sealed class _RequestSource {
   /// Throws a [StateError] when it was handed out already.
   Stream<List<int>> read();
 
+  /// The body, as its bytes arrive, bounded to [maxBytes] and to [timeout]
+  /// from now by the engine that received it, failing with the [Refusal]
+  /// of a body past either; or null when only Dart can bound it: a body
+  /// built in memory or replaced by a middleware, or one handed out
+  /// already, which [read] then refuses.
+  Stream<List<int>>? boundedRead(int maxBytes, Duration timeout) => null;
+
   /// The connection the request arrived on, or null for a request no
   /// server received.
   HttpConnectionInfo? get connectionInfo;
