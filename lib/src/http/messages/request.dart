@@ -201,7 +201,9 @@ class Request with _MessageBody {
   /// too. A route that takes larger uploads raises its own
   /// [Endpoint.maxBodyBytes]; a middleware that gathers such an upload
   /// before the route needs this raised as well, once, before the server
-  /// starts.
+  /// starts: the server hands it to the engine as the bound of a request
+  /// no engine route matches, so a value set after the start does not
+  /// reach those.
   ///
   /// ```dart
   /// Request.defaultMaxBodyBytes = 64 << 20; // 64 MiB
@@ -214,7 +216,8 @@ class Request with _MessageBody {
   ///
   /// `requestScope` drops an unread body within it as well, so a client
   /// that sends its body a byte at a time is cut off past it, whatever
-  /// route it asked for.
+  /// route it asked for. Like [defaultMaxBodyBytes], it is read when the
+  /// server starts, for the requests no engine route matches.
   ///
   /// ```dart
   /// Request.defaultBodyTimeout = const Duration(seconds: 10);

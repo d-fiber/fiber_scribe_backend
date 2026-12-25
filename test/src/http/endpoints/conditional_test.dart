@@ -59,7 +59,66 @@ final class _Signed extends Get<void> {
   );
 }
 
+final class _Cached extends Get<void> {
+  @override
+  Result<Map<String, Object?>> call(RequestContext<void> context) => const Ok(
+    {'cached': true},
+    headers: {
+      'cache-control': 'private, max-age=60',
+      'vary': ['accept-language', 'authorization'],
+      'expires': 'Thu, 01 Jan 2027 00:00:00 GMT',
+      'content-location': '/cached',
+      'x-request-cost': '3',
+    },
+  );
+}
+
+final class _Versioned extends Get<void> {
+  String version = '"v7"';
+
+  @override
+  Result<Map<String, Object?>> call(RequestContext<void> context) =>
+      Ok({'v': 7}, headers: {'etag': version, 'cache-control': 'no-cache'});
+}
+
 void main() {
+  test('answers a 304 with the headers of caching the 200 carried, and no other', () async {
+    // Arrange
+    final handler = Endpoints([_Cached()]).call;
+    final first = await send(handler, 'GET', '/');
+
+    // Act
+    final held = await send(handler, 'GET', '/', headers: {'if-none-match': first.headers['etag']!});
+
+    // Assert
+    expect(held.status, 304);
+    expect(held.headers['cache-control'], 'private, max-age=60');
+    expect(held.headers['vary'], first.headers['vary']);
+    expect(held.headers['expires'], 'Thu, 01 Jan 2027 00:00:00 GMT');
+    expect(held.headers['content-location'], '/cached');
+    expect(held.headers['x-request-cost'], isNull);
+  });
+
+  test('keeps the ETag of the endpoint and matches it against If-None-Match', () async {
+    // Arrange
+    final route = _Versioned();
+    final handler = Endpoints([route]).call;
+
+    // Act
+    final first = await send(handler, 'GET', '/');
+    final held = await send(handler, 'GET', '/', headers: {'if-none-match': 'W/"v7"'});
+    route.version = '"v8"';
+    final changed = await send(handler, 'GET', '/', headers: {'if-none-match': '"v7"'});
+
+    // Assert
+    expect(first.headers['etag'], '"v7"');
+    expect(held.status, 304);
+    expect(held.headers['etag'], '"v7"');
+    expect(held.headers['cache-control'], 'no-cache');
+    expect(changed.status, 200);
+    expect(changed.headers['etag'], '"v8"');
+  });
+
   test('tags a JSON read, and answers 304 to a client that holds it', () async {
     final route = _Count();
     final handler = Endpoints([route]).call;
