@@ -150,7 +150,8 @@ final class Endpoints {
   /// on every return to a screen. Only a `200` in JSON gets one, the value
   /// of an `Ok`, held whole in memory: a stream, such as server-sent
   /// events, is never read to the end to be hashed. The tag is the SHA-256
-  /// of the bytes, so two instances give the same. The chunks are gathered
+  /// of the bytes, so two instances give the same, and the kit answers it
+  /// with whether `If-None-Match` holds it ([conditionalRead]) in one call. The chunks are gathered
   /// without a copy of each ([BytesBuilder] with `copy: false`), which
   /// costs a sixtieth of a list of integers grown chunk by chunk. Each
   /// header keeps all its values, so two `Set-Cookie` stay two cookies.
@@ -165,20 +166,13 @@ final class Endpoints {
     final builder = BytesBuilder(copy: false);
     await response.bytes().forEach(builder.add);
     final bytes = builder.takeBytes();
-    final tag = '"${sha256Hex(bytes)}"';
-    final presented = context.request.headers['if-none-match'];
-    final held =
-        presented != null &&
-        presented.split(',').any((each) {
-          final value = each.trim();
-          return value == '*' || value == tag || value == 'W/$tag';
-        });
-    if (held) {
-      return Response(statusCode: 304, headers: {'etag': tag});
+    final read = conditionalRead(bytes, presented: context.request.headers['if-none-match']);
+    if (read.isHeld) {
+      return Response(statusCode: 304, headers: {'etag': read.tag});
     }
     return Response.bytes(
       body: bytes,
-      headers: <String, Object>{...response._headers, 'etag': tag},
+      headers: <String, Object>{...response._headers, 'etag': read.tag},
     );
   }
 
