@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.0.1
+
+- Takes `engine` 2.1.0 and `fiber_scribe_services` 7.0.1: the sign-up by password, how a device
+  stands, the token of a new trust and the small rules of `auth` (limiter keys and buckets, links,
+  secrets) are decided by the engine. Nothing changes for a project.
+
 ## 7.0.0
 
 - Breaking: takes `engine` 2.0.0 and `fiber_scribe_services` 7.0.0, whose record types are now
