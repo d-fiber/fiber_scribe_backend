@@ -2,9 +2,12 @@
 
 ## 7.1.2
 
-- Takes `engine` 3.2.0 and `fiber_scribe_services` 7.1.2: the `ETag` of the JSON answer of a `GET`
+- Takes `engine` 3.2.0 and `fiber_scribe_services` 7.1.3: the `ETag` of the JSON answer of a `GET`
   and whether its `If-None-Match` holds it come from one call of the kit (`conditionalRead`),
   where the backend hashed through the kit and matched the header itself. Answers are unchanged.
+- Tests only: the test of a socket older than `maxSocketAge` checks its close, code 4503 and
+  reason `reconnect`, and no longer bounds the wall clock to 2 s, which a loaded machine could
+  miss (#109).
 
 ## 7.1.1
 

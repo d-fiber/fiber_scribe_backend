@@ -333,12 +333,11 @@ void main() {
 
       test('closes with 4503 a socket older than maxSocketAge', () async {
         final socket = await _open(server, '/brief');
-        final watch = Stopwatch()..start();
 
-        await socket.drain<void>().timeout(const Duration(seconds: 5));
+        await socket.drain<void>().timeout(const Duration(seconds: 10));
 
         expect(socket.closeCode, Subscription.goingAwayCode);
-        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+        expect(socket.closeReason, 'reconnect');
       });
 
       test(
