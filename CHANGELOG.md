@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.1.0
+
+- Takes `engine` 4.1.0 and `fiber_scribe_services` 8.1.0. The engine reads the values of a Postgres
+  row (times, dates, intervals, `bytea`, date and time ranges, network card addresses) and writes the
+  SQL of upkeep (purges, history, row estimate, refresh) and the encryption of a database address.
+  Reading a row of these types is about 44% faster. Nothing changes for a project.
+
 ## 8.0.0
 
 Takes `engine` 4.0.0 and `fiber_scribe_services` 8.0.0, which fix old rules the move to Rust kept;
