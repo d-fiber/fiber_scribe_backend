@@ -155,6 +155,14 @@ final class Endpoints {
   /// without a copy of each ([BytesBuilder] with `copy: false`), which
   /// costs a sixtieth of a list of integers grown chunk by chunk. Each
   /// header keeps all its values, so two `Set-Cookie` stay two cookies.
+  ///
+  /// An `ETag` the endpoint set wins: it is kept and matched, the `W/` of
+  /// either side left out, and the body is neither read nor hashed. A `304`
+  /// carries, beside the `ETag`, the headers of [notModifiedHeaders] the
+  /// `200` had, so that a cache keeps its lifetime and its variants
+  /// (RFC 9110, section 15.4.5). The content type is matched by its start,
+  /// so `application/jsonx` is tagged too: a tag never makes an answer
+  /// wrong, it only costs a hash.
   static Future<Response> _conditional(
     RequestContext context,
     Response response,
@@ -163,18 +171,40 @@ final class Endpoints {
     if (response.statusCode != 200 || !type.startsWith('application/json')) {
       return response;
     }
+    final presented = context.request.headers['if-none-match'];
+    final own = response.headers['etag'];
+    if (own != null) {
+      final read = conditionalRead(_unread, presented: presented, own: own);
+      return read.isHeld ? _notModified(response, read.tag) : response;
+    }
     final builder = BytesBuilder(copy: false);
     await response.bytes().forEach(builder.add);
     final bytes = builder.takeBytes();
-    final read = conditionalRead(bytes, presented: context.request.headers['if-none-match']);
-    if (read.isHeld) {
-      return Response(statusCode: 304, headers: {'etag': read.tag});
-    }
+    final read = conditionalRead(bytes, presented: presented);
+    if (read.isHeld) return _notModified(response, read.tag);
     return Response.bytes(
       body: bytes,
       headers: <String, Object>{...response._headers, 'etag': read.tag},
     );
   }
+
+  /// The `304` that answers in place of [response], tagged [tag], with the
+  /// headers of [notModifiedHeaders] it carried, each with all its values.
+  static Response _notModified(Response response, String tag) {
+    final headers = response._headers;
+    return Response(
+      statusCode: 304,
+      headers: <String, Object>{
+        for (final name in notModifiedHeaders)
+          if (headers[name] case final values?) name: values,
+        'etag': tag,
+      },
+    );
+  }
+
+  /// The body handed to the kit when the endpoint set its own `ETag`: it
+  /// is not hashed.
+  static final Uint8List _unread = Uint8List(0);
 
   /// The response of [endpoint] to [context], a thrown [Refusal] answered
   /// as its [Failure], for an [_IdempotencyLedger] to remember.

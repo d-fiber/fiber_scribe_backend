@@ -59,6 +59,7 @@ import 'package:engine/kit.dart'
         conditionalRead,
         errorFrame,
         gapFrame,
+        notModifiedHeaders,
         openFrame,
         presenceJoinFrame,
         presenceLeaveFrame,
