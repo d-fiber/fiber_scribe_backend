@@ -2,9 +2,9 @@
 
 ## 7.1.2
 
-- Takes `engine` 3.2.0 and `fiber_scribe_services` 7.1.2: the `ETag` of the JSON answer of a `GET` and whether its `If-None-Match`
-  holds it come from one call of the kit (`conditionalRead`), where the backend hashed through the
-  kit and matched the header itself. Answers are unchanged.
+- Takes `engine` 3.2.0 and `fiber_scribe_services` 7.1.2: the `ETag` of the JSON answer of a `GET`
+  and whether its `If-None-Match` holds it come from one call of the kit (`conditionalRead`),
+  where the backend hashed through the kit and matched the header itself. Answers are unchanged.
 
 ## 7.1.1
 
