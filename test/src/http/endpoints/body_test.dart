@@ -30,6 +30,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:fiber_scribe_backend/fiber_scribe_backend.dart';
@@ -446,6 +447,46 @@ void main() {
 
       expect(exchange.text, startsWith('HTTP/1.1 413'));
       expect(exchange.isClosed, isTrue);
+    });
+  });
+
+  group('a raised bound above the endpoints', () {
+    late HttpServer server;
+    late int defaultBytes;
+
+    setUpAll(() async {
+      defaultBytes = Request.defaultMaxBodyBytes;
+      Request.defaultMaxBodyBytes = 20 << 20;
+      server = await serve(
+        (context) async =>
+            Response(body: '${await context.request.bytes().fold<int>(0, (count, chunk) => count + chunk.length)}'),
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+    });
+
+    tearDownAll(() async {
+      Request.defaultMaxBodyBytes = defaultBytes;
+      await server.close(force: true);
+    });
+
+    test('reaches the server past the 16 MiB of the engine', () async {
+      // Arrange
+      final body = Uint8List(17 << 20);
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+
+      // Act
+      final request = await client.post('127.0.0.1', server.port, '/upload');
+      request
+        ..contentLength = body.length
+        ..add(body);
+      final response = await request.close();
+      final text = await utf8.decodeStream(response);
+
+      // Assert
+      expect(response.statusCode, 200);
+      expect(text, '${17 << 20}');
     });
   });
 }

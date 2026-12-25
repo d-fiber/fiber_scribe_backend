@@ -246,6 +246,8 @@ final class ServerBoot {
       corsOrigins: environment.get<List<String>?>('CORS_ORIGINS'),
       trustedProxyHops: environment.get<int?>('TRUSTED_PROXY_HOPS'),
       fallback: table.dispatch.fallback != null,
+      fallbackMaxBodyBytes: Request.defaultMaxBodyBytes,
+      fallbackBodyTimeout: Request.defaultBodyTimeout,
       accessLog: false,
       metricsPrefix: 'scribe',
     );

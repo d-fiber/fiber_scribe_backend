@@ -1,5 +1,20 @@
 # Changelog
 
+## 8.0.0
+
+Takes `engine` 4.0.0 and `fiber_scribe_services` 8.0.0, which fix old rules the move to Rust kept;
+see the changelog of `fiber_scribe_services` 8.0.0 for the sign-in, sign-up, queue and SMS answers
+that change. In this package:
+
+- `Request.defaultMaxBodyBytes` and `Request.defaultBodyTimeout`, raised before the server starts,
+  now reach a request no engine route matches: the server hands them to the engine as the bounds of
+  its fallback, where the engine kept 16 MiB and 30 seconds of its own.
+- A `304` keeps the `Cache-Control`, `Content-Location`, `Date`, `Expires` and `Vary` of the `200` it
+  replaces (RFC 9110, section 15.4.5), each with all its values, rather than the `ETag` alone.
+- An `ETag` an endpoint sets on a JSON read is kept and matched against `If-None-Match`, weak or not,
+  and the body is no longer hashed; it used to be replaced by the SHA-256 of the body. A content type
+  that starts with `application/json`, `application/jsonx` included, is still tagged, as documented.
+
 ## 7.1.2
 
 - Takes `engine` 3.2.0 and `fiber_scribe_services` 7.1.3: the `ETag` of the JSON answer of a `GET`

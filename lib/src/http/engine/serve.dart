@@ -93,6 +93,8 @@ Future<HttpServer> serve(
       trustedProxyHops: Environment.lookup<int>('TRUSTED_PROXY_HOPS'),
       poweredBy: poweredByHeader,
       fallback: true,
+      fallbackMaxBodyBytes: Request.defaultMaxBodyBytes,
+      fallbackBodyTimeout: Request.defaultBodyTimeout,
       accessLog: false,
       metricsPrefix: 'scribe',
     ),
