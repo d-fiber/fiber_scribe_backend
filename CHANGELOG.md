@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.0.2
+
+- Takes `engine` 2.2.0 and `fiber_scribe_services` 7.0.2: the departure of a push outside a
+  transaction, the statements of the delayed jobs and of the outbox, the rules of the drain and of
+  the dead letters, and the locks of the cache store on Valkey are decided by the engine. Nothing
+  changes for a project.
+
 ## 7.0.1
 
 - Takes `engine` 2.1.0 and `fiber_scribe_services` 7.0.1: the sign-up by password, how a device
