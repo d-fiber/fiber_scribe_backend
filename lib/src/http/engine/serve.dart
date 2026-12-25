@@ -165,53 +165,12 @@ Response failedRequest(Request request, Object error, StackTrace stackTrace) {
   return _internalError();
 }
 
-/// The 500 of [failedRequest] and of a response the engine cannot send, the refusal of kind `internal` the engine itself answers, built
-/// for each failure since a body is read once.
+/// The 500 of [failedRequest] and of a response read before it was sent,
+/// the refusal of kind `internal` the engine itself answers, built for each
+/// failure since a body is read once.
 Response _internalError() => Response.json(
   statusCode: HttpStatus.internalServerError,
   body: const {
     'error': {'kind': 'internal', 'message': 'Internal Server Error'},
   },
 );
-
-/// The name of the first of [headers] with a value the engine cannot
-/// write, or null when it can write them all.
-///
-/// The engine refuses a value with a byte outside visible ASCII, space and
-/// tab: a line break, which would split the response, a NUL, a DEL, or a
-/// letter such as `é` in a file name or a redirect. The binding refuses
-/// such a value by throwing, with the value in its message, so the check
-/// runs before: the request is answered 500 at once, and the log names the
-/// header that a route copied from its input, never its value. A name that
-/// is not a token and a header that frames the message, which the engine
-/// writes itself, reach the engine, which answers 500 and logs the name
-/// the same way.
-///
-/// ```dart
-/// _unsendableHeader({'x-v': ['a\r\nb']}); // x-v
-/// ```
-String? _unsendableHeader(Map<String, List<String>> headers) {
-  for (final MapEntry(key: name, value: values) in headers.entries) {
-    if (!values.every(_isFieldValue)) return name;
-  }
-  return null;
-}
-
-/// Logs that the header [refused] could not be sent and the answer became
-/// a 500, naming the header and never its value.
-void _logUnsendable(String refused) {
-  _serveLog.error(
-    'a response header cannot be sent, answered 500 instead',
-    fields: {'header': refused},
-  );
-}
-
-/// Whether the engine writes [value] as a header value: every character a
-/// visible ASCII one, a space or a tab, DEL excluded.
-bool _isFieldValue(String value) {
-  for (var index = 0; index < value.length; index++) {
-    final unit = value.codeUnitAt(index);
-    if ((unit < 0x20 && unit != 0x09) || unit >= 0x7F) return false;
-  }
-  return true;
-}

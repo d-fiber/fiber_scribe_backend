@@ -74,9 +74,10 @@ final class _EngineSource extends _RequestSource {
   /// The address the client asked for, built once.
   late final Uri _requestedUri = _uriOf(exchange.head);
 
-  /// The connection of this request, read from the peer once.
-  late final _EngineConnection _connection = _EngineConnection.of(
-    exchange.head.peer,
+  /// The connection of this request, from the peer the engine read.
+  late final _EngineConnection _connection = _EngineConnection(
+    InternetAddress.tryParse(exchange.head.peerIp) ?? InternetAddress.anyIPv4,
+    exchange.head.peerPort,
   );
 
   @override
@@ -119,6 +120,10 @@ final class _EngineSource extends _RequestSource {
 
   @override
   Stream<List<int>> read() => _replaced?.read() ?? _shared.read();
+
+  @override
+  Stream<List<int>>? boundedRead(int maxBytes, Duration timeout) =>
+      _replaced == null ? _shared.bounded(maxBytes, timeout) : null;
 
   @override
   HttpConnectionInfo get connectionInfo => _connection;
@@ -188,16 +193,48 @@ final class _EngineBody {
       );
     }
     taken = true;
-    return _exchange.body().transform(
-      StreamTransformer<Uint8List, List<int>>.fromHandlers(
-        handleError: (error, stackTrace, sink) => sink.addError(_refusalOf(error), stackTrace),
-      ),
-    );
+    return _refused(null);
   }
 
+  /// The body, as its bytes arrive, bounded to [maxBytes] and to [timeout]
+  /// from now by the engine, or null when the engine can no longer bound
+  /// it, handed out already among the cases, for [read] to settle.
+  ///
+  /// A body that came with the request and is longer than [maxBytes] is
+  /// refused at once, as one that grows past it while it arrives: with the
+  /// [Refusal] of [maxBytes] when it is tighter than the bound of the
+  /// engine route, which then stands otherwise.
+  Stream<List<int>>? bounded(int maxBytes, Duration timeout) {
+    if (taken) return null;
+    final bound = _exchange.bound(maxBytes: maxBytes, timeout: timeout);
+    switch (bound) {
+      case engine.BodyBound.unknown:
+        return null;
+      case engine.BodyBound.tooLarge:
+        taken = true;
+        return Stream.error(_tooLarge(maxBytes));
+      case engine.BodyBound.tightened:
+        taken = true;
+        return _refused(maxBytes);
+      case engine.BodyBound.kept:
+        taken = true;
+        return _refused(null);
+    }
+  }
+
+  /// The body of the engine, each failure turned into its [Refusal], a
+  /// body past [maxBytes] refused as such when it is not null.
+  Stream<List<int>> _refused(int? maxBytes) => _exchange.body().transform(
+    StreamTransformer<Uint8List, List<int>>.fromHandlers(
+      handleError: (error, stackTrace, sink) => sink.addError(_refusalOf(error, maxBytes), stackTrace),
+    ),
+  );
+
   /// The [Refusal] of [error], the failure the engine reported for a
-  /// body, or [error] itself when it is another.
-  static Object _refusalOf(Object error) => switch (error) {
+  /// body, the bound [maxBytes] Dart set naming a body too large when it
+  /// is not null, or [error] itself when it is another.
+  static Object _refusalOf(Object error, int? maxBytes) => switch (error) {
+    engine.EngineBodyError(reason: engine.BodyErrorReason.tooLarge) when maxBytes != null => _tooLarge(maxBytes),
     engine.EngineBodyError(reason: engine.BodyErrorReason.tooLarge) => const Refusal.tooLarge(
       'The body is larger than this route accepts.',
     ),
@@ -209,27 +246,14 @@ final class _EngineBody {
 
 /// The connection a request reached the engine on, as
 /// [Request.connectionInfo] gives it: the address and the port of the
-/// peer.
+/// peer, which the engine hands apart, or the unspecified address when it
+/// does not parse.
 ///
 /// The engine does not say which port it listens on per request, so
 /// [localPort] is zero.
 final class _EngineConnection implements HttpConnectionInfo {
   /// The connection of the peer at [remoteAddress] and [remotePort].
   _EngineConnection(this.remoteAddress, this.remotePort);
-
-  /// The connection of [peer], written `127.0.0.1:5000` or `[::1]:5000`
-  /// as the engine writes a socket address, or the unspecified address on
-  /// port zero when it does not parse.
-  factory _EngineConnection.of(String peer) {
-    final colon = peer.lastIndexOf(':');
-    final host = colon < 0 ? peer : peer.substring(0, colon);
-    final port = colon < 0 ? null : int.tryParse(peer.substring(colon + 1));
-    final bare = host.startsWith('[') && host.endsWith(']') ? host.substring(1, host.length - 1) : host;
-    return _EngineConnection(
-      InternetAddress.tryParse(bare) ?? InternetAddress.anyIPv4,
-      port ?? 0,
-    );
-  }
 
   @override
   final InternetAddress remoteAddress;
@@ -240,6 +264,23 @@ final class _EngineConnection implements HttpConnectionInfo {
   @override
   int get localPort => 0;
 }
+
+/// The trace the engine opened for [request], or null for a request the
+/// engine did not receive, or one it could draw no identifier for.
+///
+/// The engine continues the trace of a `traceparent` behind
+/// `TRUSTED_PROXY_HOPS` and starts a new one otherwise, as
+/// `requestScope()` does for a request built in memory.
+///
+/// ```dart
+/// final span = engineTraceOf(context.request);
+/// span?.traceId; // 4bf92f3577b34da6a3ce929d0e0e4736
+/// ```
+@internal
+TraceSpan? engineTraceOf(Request request) => switch (request._source) {
+  _EngineSource(:final exchange) => exchange.head.trace,
+  _ => null,
+};
 
 /// The identifier and the client address the engine gave a request.
 ///
@@ -298,35 +339,23 @@ engine.EngineRequest? engineRequestOf(Request request) => switch (request._sourc
 ///
 /// The engine frames every answer itself: it drops the length scribe
 /// computed, except on the answer to a `HEAD`, which carries no body for
-/// the engine to measure and keeps the length the `GET` would have sent,
-/// and answers 500 to a framing header or a header name that is not a
-/// token, naming it in the log. A response that names no
+/// the engine to measure and keeps the length the `GET` would have sent.
+/// It answers 500 instead, the reason in its log, to a status outside 200
+/// to 599, to a framing header, a header name that is not a token, or a
+/// value holding anything but visible ASCII, spaces and tabs, naming the
+/// header and never its value. A response that names no
 /// type is sent as `text/plain; charset=utf-8`, so a browser never guesses
 /// the type of a body a route wrote as text. A body whose bytes are known
 /// goes in one call; a stream goes through an
 /// [engine.EngineBodySink], each chunk waiting for room in the engine,
 /// and is aborted when it fails, so the client sees the answer cut rather
-/// than complete. A header value the engine would refuse, a status
-/// outside 200 to 599, which the binding refuses by throwing, or a body
-/// read before by code that kept no text of it, answer 500 with the reason
-/// in the log.
+/// than complete. A body read before by code that kept no text of it
+/// answers 500 with the reason in the log.
 Future<void> _answerOnEngine(
   engine.EngineRequest exchange,
   Response response,
 ) async {
-  final refused = _unsendableHeader(response._headers);
-  if (refused != null) {
-    _logUnsendable(refused);
-    return _answerOnEngine(exchange, _internalError());
-  }
   final status = response.statusCode;
-  if (status < 200 || status > 599) {
-    _serveLog.error(
-      'a status the engine cannot send, answered 500 instead',
-      fields: {'status': status},
-    );
-    return _answerOnEngine(exchange, _internalError());
-  }
   final headers = [
     for (final MapEntry(key: name, value: values) in response._headers.entries)
       for (final value in values) HeaderField(name, value),

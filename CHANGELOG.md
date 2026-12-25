@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.1.0
+
+- Takes `engine` 3.0.0 and `fiber_scribe_services` 7.1.0. The engine bounds the body of a request
+  in flight under the bound of an endpoint or of `Request.defaultMaxBodyBytes`, carries the port
+  of the peer apart from its address, opens the trace of the request, and refuses a status or a
+  header it cannot send with a 500 and the reason in its log; the backend no longer checks them.
+  Answers are unchanged. The log of a status outside 200 to 599 now reads `a route answered a
+  status it may not send, answered 500`, with a status past 65535 logged as 65535 and one below
+  0 as 0, and the log of a value the engine cannot send names the status first when both fail.
+
 ## 7.0.2
 
 - Takes `engine` 2.2.0 and `fiber_scribe_services` 7.0.2: the departure of a push outside a

@@ -53,9 +53,10 @@ import '../web_socket/route_socket.dart';
 /// connection is kept.
 ///
 /// The request also runs inside a [TraceContext], whose trace and span
-/// identifiers the log writes on each of its lines. Behind trusted proxies,
-/// those `TRUSTED_PROXY_HOPS` declares, the trace of an incoming
-/// `traceparent` goes on, with its `tracestate`, and an incoming
+/// identifiers the log writes on each of its lines, the one the engine
+/// opened for it. Behind trusted proxies, those `TRUSTED_PROXY_HOPS`
+/// declares, the trace of an incoming `traceparent` goes on, with its
+/// `tracestate`, and an incoming
 /// `x-request-id` of at most 64 letters, digits, `-`, `_`, `.` or `:`
 /// becomes the identifier of the request, so that the log of the proxy and
 /// the log of the server name the request the same way. Anything else, or
@@ -87,14 +88,11 @@ Middleware requestScope() {
   return (handler) => (context) {
     final headers = context.request.headers;
     final agent = headers['user-agent'];
-    final trace =
-        (isTrusted
-            ? TraceContext.continuing(
-                headers['traceparent'],
-                headers['tracestate'],
-              )
-            : null) ??
-        TraceContext.start();
+    final span = engineTraceOf(context.request);
+    final trace = span != null
+        ? TraceContext.of(span)
+        : (isTrusted ? TraceContext.continuing(headers['traceparent'], headers['tracestate']) : null) ??
+              TraceContext.start();
     final identity = engineIdentityOf(context.request);
     final scope = RequestScope(
       requestId: identity?.requestId ?? Identifier.next(),
