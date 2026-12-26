@@ -345,7 +345,8 @@ engine.EngineRequest? engineRequestOf(Request request) => switch (request._sourc
 /// value holding anything but visible ASCII, spaces and tabs, naming the
 /// header and never its value. A response that names no
 /// type is sent as `text/plain; charset=utf-8`, so a browser never guesses
-/// the type of a body a route wrote as text. A body whose bytes are known
+/// the type of a body a route wrote as text, except a `304`, which has no
+/// content and so no type (RFC 9110, section 15.4.5). A body whose bytes are known
 /// goes in one call; a stream goes through an
 /// [engine.EngineBodySink], each chunk waiting for room in the engine,
 /// and is aborted when it fails, so the client sees the answer cut rather
@@ -359,7 +360,7 @@ Future<void> _answerOnEngine(
   final headers = [
     for (final MapEntry(key: name, value: values) in response._headers.entries)
       for (final value in values) HeaderField(name, value),
-    if (!response._headers.containsKey('content-type')) _plainText,
+    if (status != HttpStatus.notModified && !response._headers.containsKey('content-type')) _plainText,
   ];
   final body = response._body;
   if (body.takeBytes() case final bytes?) {

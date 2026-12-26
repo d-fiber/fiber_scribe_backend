@@ -1,5 +1,15 @@
 # Changelog
 
+## 10.0.0
+
+Takes `engine` 6.0.0 and `fiber_scribe_services` 10.0.0; see the changelog of `fiber_scribe_services`
+10.0.0 for the sign-in by an emailed code while the mail is closed, which now answers
+`SignInRefusal.mailUnavailable`, and the signatures of `StateStore` that change. In this package:
+
+- A `304` sends no `Content-Type`. It has no content, so no type (RFC 9110, section 15.4.5), but the
+  server gave it the `text/plain; charset=utf-8` of a response that names no type. A `304` a route
+  answers itself is sent without one too.
+
 ## 8.1.0
 
 - Takes `engine` 4.1.0 and `fiber_scribe_services` 8.1.0. The engine reads the values of a Postgres
