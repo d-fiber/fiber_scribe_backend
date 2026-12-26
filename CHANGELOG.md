@@ -1,5 +1,22 @@
 # Changelog
 
+## 9.0.0
+
+- **Breaking**: takes `engine` 5.0.0 and `fiber_scribe_services` 9.0.0 (core 1.40.0, contract
+  4.0.0). The values of a Postgres row read what they refused until now: a year before the era as its
+  proleptic year (1 BC is the year 0), an offset with seconds (the local mean time of an old instant,
+  a `timetz` such as `12:00:00+05:30:15`) to the second, and an interval under every `IntervalStyle`
+  (`postgres`, `sql_standard`, `postgres_verbose`, `iso_8601`). `infinity` throws
+  `infinity is not a DateTime` or `infinity is not a Duration`, and an interval in years
+  `An interval in years has no fixed length`, rather than the message of a text that does not read.
+- The time zones are those of IANA 2026f.
+- See the changelog of `fiber_scribe_services` 9.0.0 for the changes made there. A sign-in by a code
+  while the mail or the SMS is closed now answers `SignInRefusal.mailUnavailable` or
+  `smsUnavailable`, and some signatures of `StateStore` change.
+- A `304` sends no `Content-Type`. It has no content, so no type (RFC 9110, section 15.4.5), but the
+  server gave it the `text/plain; charset=utf-8` of a response that names no type. A `304` a route
+  answers itself is sent without one too.
+
 ## 8.2.0
 
 - Takes `engine` 4.2.0 and `fiber_scribe_services` 8.2.0. The engine reads the sealed file

@@ -97,6 +97,7 @@ void main() {
     expect(held.headers['expires'], 'Thu, 01 Jan 2027 00:00:00 GMT');
     expect(held.headers['content-location'], '/cached');
     expect(held.headers['x-request-cost'], isNull);
+    expect(held.headers['content-type'], isNull);
   });
 
   test('keeps the ETag of the endpoint and matches it against If-None-Match', () async {
@@ -115,6 +116,7 @@ void main() {
     expect(held.status, 304);
     expect(held.headers['etag'], '"v7"');
     expect(held.headers['cache-control'], 'no-cache');
+    expect(held.headers['content-type'], isNull);
     expect(changed.status, 200);
     expect(changed.headers['etag'], '"v8"');
   });
@@ -162,4 +164,21 @@ void main() {
     expect(reply.headers['etag'], isNotNull);
     expect(reply.cookies, ['session=a; HttpOnly', 'theme=dark']);
   });
+
+  test('sends no Content-Type with a 304 a route answers itself', () async {
+    // Arrange
+    final handler = Endpoints([_Unchanged()]).call;
+
+    // Act
+    final reply = await send(handler, 'GET', '/');
+
+    // Assert
+    expect(reply.status, 304);
+    expect(reply.headers['content-type'], isNull);
+  });
+}
+
+final class _Unchanged extends Get<void> {
+  @override
+  Result<Object?> call(RequestContext<void> context) => Response(statusCode: 304);
 }
