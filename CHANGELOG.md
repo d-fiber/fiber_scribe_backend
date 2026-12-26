@@ -1,5 +1,16 @@
 # Changelog
 
+## 9.0.0
+
+- **Breaking**: takes `engine` 5.0.0 and `fiber_scribe_services` 9.0.0 (core 1.39.0, contract
+  4.0.0). The values of a Postgres row read what they refused until now: a year before the era as its
+  proleptic year (1 BC is the year 0), an offset with seconds (the local mean time of an old instant,
+  a `timetz` such as `12:00:00+05:30:15`) to the second, and an interval under every `IntervalStyle`
+  (`postgres`, `sql_standard`, `postgres_verbose`, `iso_8601`). `infinity` throws
+  `infinity is not a DateTime` or `infinity is not a Duration`, and an interval in years
+  `An interval in years has no fixed length`, rather than the message of a text that does not read.
+- The time zones are those of IANA 2026f.
+
 ## 8.1.0
 
 - Takes `engine` 4.1.0 and `fiber_scribe_services` 8.1.0. The engine reads the values of a Postgres
