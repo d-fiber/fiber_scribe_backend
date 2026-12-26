@@ -11,6 +11,12 @@
   `An interval in years has no fixed length`, rather than the message of a text that does not read.
 - The time zones are those of IANA 2026f.
 
+## 8.2.0
+
+- Takes `engine` 4.2.0 and `fiber_scribe_services` 8.2.0. The engine reads the sealed file
+  `environment.sealed.json` (the environment, its key and the opening of each value) with the same
+  values and errors as before. Nothing changes for a project.
+
 ## 8.1.0
 
 - Takes `engine` 4.1.0 and `fiber_scribe_services` 8.1.0. The engine reads the values of a Postgres
